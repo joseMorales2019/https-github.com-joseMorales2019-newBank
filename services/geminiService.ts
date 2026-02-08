@@ -13,8 +13,8 @@ export const analyzeReliability = async (
   imageData?: string
 ): Promise<ReliabilityAnalysis> => {
   try {
-    // Se utiliza la clave de API proporcionada explícitamente para resolver el error "An API Key must be set"
-    const ai = new GoogleGenAI({ apiKey: "AIzaSyBgeuGJOmZ5ZndXedQvj6IFBrOHMTgnnw0" });
+    // La instancia se crea justo antes de la llamada para capturar la clave de API más reciente
+    const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
     
     // Usamos Gemini 3 Pro para tareas de razonamiento complejo sobre confiabilidad
     const model = 'gemini-3-pro-preview';

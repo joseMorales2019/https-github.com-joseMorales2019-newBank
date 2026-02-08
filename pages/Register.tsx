@@ -2,6 +2,7 @@
 import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../supabase';
+import { GoogleGenAI } from "@google/genai";
 
 interface RegisterProps {
   onRegistered: (profile: any) => void;
@@ -162,13 +163,30 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
     setError('');
     
     try {
-      // Alternativa gratuita: Validación local de presencia de archivos
-      if (!files.dui || !files.selfie) {
-        throw new Error('Faltan documentos obligatorios para completar la verificación biométrica.');
-      }
+      // Nueva instancia de GoogleGenAI para usar la clave más reciente
+      const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+      
+      const response = await ai.models.generateContent({
+        model: 'gemini-3-pro-preview',
+        contents: {
+          parts: [
+            { text: `Compara estas dos imágenes: la identificación DUI y la selfie. ¿Es la misma persona? Responde con un JSON { "match": boolean, "confidence": number }` },
+            { inlineData: { mimeType: 'image/webp', data: files.dui!.split(',')[1] } },
+            { inlineData: { mimeType: 'image/webp', data: files.selfie!.split(',')[1] } }
+          ]
+        },
+        config: { responseMimeType: "application/json" }
+      }).catch(async (err: any) => {
+        if (err.message?.includes("Requested entity was not found") && (window as any).aistudio) {
+          await (window as any).aistudio.openSelectKey();
+        }
+        throw err;
+      });
 
-      // Se asume éxito en la validación local de imágenes para evitar cargos de API externa
-      const aiResult = { match: true, confidence: 100 };
+      const aiResult = JSON.parse(response.text || '{}');
+      if (!aiResult.match && aiResult.confidence < 70) {
+        throw new Error('La verificación biométrica no coincide. Intenta tomar mejores fotos.');
+      }
 
       const duiBlob = base64ToBlob(files.dui!, 'image/webp');
       const selfieBlob = base64ToBlob(files.selfie!, 'image/webp');
