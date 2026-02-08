@@ -444,7 +444,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
                 <div className="bg-blue-600 p-6 rounded-[2rem] relative mt-4 shadow-lg shadow-blue-100">
                   <div className="flex items-center gap-2 mb-2">
                     <span className="text-[8px] font-black bg-white text-blue-600 px-2 py-0.5 rounded-md uppercase tracking-widest shadow-sm">Oficial</span>
-                    <span className="text-xs font-bold text-white/90">Respuesta de TrustLoan AI</span>
+                    <span className="text-xs font-bold text-white/90">Respuesta de NewBank AI</span>
                   </div>
                   <p className="text-white text-sm font-medium leading-relaxed">
                     {comment.reply_content}

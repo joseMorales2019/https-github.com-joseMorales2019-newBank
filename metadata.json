@@ -1,5 +1,5 @@
 {
-  "name": "TrustLoan AI - Microcréditos en El Salvador",
+  "name": "NewBank AI - Microcréditos en El Salvador",
   "description": "Sistema integral de micro-préstamos de $25 basado en análisis de confiabilidad con Inteligencia Artificial, biometría y referencias comunitarias. Utiliza Supabase para backend y Gemini para análisis emocional y de honestidad.",
   "requestFramePermissions": [
     "camera",

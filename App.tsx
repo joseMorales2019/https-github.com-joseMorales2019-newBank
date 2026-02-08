@@ -47,10 +47,10 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
         <div className="flex justify-between w-full max-w-7xl mx-auto items-center">
           <Link to="/" className="flex items-center space-x-2 flex-shrink-0">
             <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
-              <span className="text-white font-bold text-lg">P</span>
+              <span className="text-white font-bold text-lg">N</span>
             </div>
             <span className="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600">
-              Préstamo fiduciario
+              NewBank
             </span>
           </Link>
 
@@ -127,9 +127,9 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
         <div className="p-6 border-b border-slate-100 flex justify-between items-center">
           <div className="flex items-center space-x-2">
             <div className="w-6 h-6 bg-blue-600 rounded flex items-center justify-center">
-              <span className="text-white font-bold text-xs">P</span>
+              <span className="text-white font-bold text-xs">N</span>
             </div>
-            <span className="font-black text-slate-900 uppercase tracking-tighter">Préstamo fiduciario</span>
+            <span className="font-black text-slate-900 uppercase tracking-tighter">NewBank</span>
           </div>
           <button 
             onClick={() => setIsOpen(false)}
@@ -201,7 +201,7 @@ const App: React.FC = () => {
 
   useEffect(() => {
     const initApp = async () => {
-      const storedId = localStorage.getItem('trustloan_profile_id');
+      const storedId = localStorage.getItem('newbank_profile_id');
       if (storedId) {
         const { data } = await supabase
           .from('profiles')
@@ -211,7 +211,7 @@ const App: React.FC = () => {
         if (data) {
           setUserProfile(data);
         } else {
-          localStorage.removeItem('trustloan_profile_id');
+          localStorage.removeItem('newbank_profile_id');
         }
       }
       setLoading(false);
@@ -220,7 +220,7 @@ const App: React.FC = () => {
   }, []);
 
   const handleSignOut = () => {
-    localStorage.removeItem('trustloan_profile_id');
+    localStorage.removeItem('newbank_profile_id');
     setUserProfile(null);
     window.location.href = '/';
   };
@@ -246,7 +246,7 @@ const App: React.FC = () => {
         </main>
         <footer className="bg-white border-t border-slate-200 py-6 sm:py-8">
           <div className="max-w-7xl mx-auto px-4 text-center text-slate-500 text-[10px] sm:text-sm">
-            <p>© 2024 TrustLoan AI. Cumpliendo con la Ley de Protección de Datos de El Salvador.</p>
+            <p>© 2024 NewBank AI. Cumpliendo con la Ley de Protección de Datos de El Salvador.</p>
           </div>
         </footer>
       </div>

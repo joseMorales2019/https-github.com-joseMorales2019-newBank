@@ -24,6 +24,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
     address: '',
     workplace: '',
     bankAccount: '',
+    bankName: '',
   });
 
   const [files, setFiles] = useState<{dui?: string, workplace?: string, selfie?: string}>({});
@@ -32,6 +33,23 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
   
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  // Funciones de Validación
+  const validateName = (name: string) => {
+    const words = name.trim().split(/\s+/);
+    const noSpecialChars = /^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/.test(name);
+    return words.length >= 2 && noSpecialChars;
+  };
+
+  const validateAddress = (addr: string) => {
+    const words = addr.trim().split(/\s+/);
+    return words.length >= 2;
+  };
+
+  const validateDui = (dui: string) => /^\d{8}-\d$/.test(dui);
+  const validateEmail = (email: string) => email.includes('@');
+  const validatePhone = (phone: string) => /^\d{4}-\d{4}$/.test(phone);
+  const validateBankAccount = (acc: string) => /^\d+$/.test(acc);
 
   const base64ToBlob = (base64: string, contentType: string) => {
     const byteCharacters = atob(base64.split(',')[1]);
@@ -124,12 +142,10 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
     const cleanQuery = query.replace(/[-\s]/g, '');
     if (cleanQuery.length < 3) return;
 
-    // Reset current found for this index
     const resetFound = [...foundRefs];
     resetFound[index] = null;
     setFoundRefs(resetFound);
 
-    // 1. Verificar si el DUI ya fue ingresado en otro campo (Evitar duplicados)
     const otherReferences = references.filter((r, idx) => idx !== index && r.trim() !== '');
     if (otherReferences.some(r => r.replace(/[-\s]/g, '') === cleanQuery)) {
       const newFound = [...foundRefs];
@@ -138,16 +154,14 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
       return;
     }
 
-    // 2. Buscar perfil
     const { data: profile } = await supabase
       .from('profiles')
-      .select('id, full_name, dui')
+      .select('id, full_name, dui, email')
       .or(`dui.eq.${query},dui.eq.${cleanQuery},full_name.ilike.%${query}%`)
       .limit(1)
       .single();
     
     if (profile) {
-      // 3. Validar si el perfil es el mismo usuario
       if (profile.dui.replace(/[-\s]/g, '') === formData.dui.replace(/[-\s]/g, '')) {
         const newFound = [...foundRefs];
         newFound[index] = { is_invalid: true, error_msg: 'Eres tú' };
@@ -155,7 +169,6 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
         return;
       }
 
-      // 4. Verificar si la cuenta de la referencia está inactiva por no ser confiable
       const { data: rejections } = await supabase
         .from('community_references')
         .select('id')
@@ -206,7 +219,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
         throw new Error("No se encontró ningún perfil con ese número de DUI.");
       }
 
-      localStorage.setItem('trustloan_profile_id', data.id);
+      localStorage.setItem('newbank_profile_id', data.id);
       onRegistered(data);
       navigate('/');
     } catch (err: any) {
@@ -216,8 +229,45 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
     }
   };
 
+  const goToStep2 = () => {
+    if (!validateName(formData.fullName)) {
+      setError('El nombre completo debe tener al menos 2 palabras y no contener números ni caracteres especiales.');
+      return;
+    }
+    if (!validateDui(formData.dui)) {
+      setError('El DUI debe tener el formato 00000000-0.');
+      return;
+    }
+    if (!validateEmail(formData.email)) {
+      setError('El correo electrónico debe incluir un @.');
+      return;
+    }
+    if (!validatePhone(formData.phone)) {
+      setError('El teléfono debe tener el formato 0000-0000.');
+      return;
+    }
+    if (!validateBankAccount(formData.bankAccount)) {
+      setError('El número de cuenta debe ser un número entero positivo.');
+      return;
+    }
+    if (!formData.bankName.trim()) {
+      setError('El nombre del banco es obligatorio.');
+      return;
+    }
+    setError('');
+    setStep(2);
+  };
+
+  const goToStep4 = () => {
+    if (!validateAddress(formData.address)) {
+      setError('La ubicación debe tener al menos 2 palabras como mínimo.');
+      return;
+    }
+    setError('');
+    setStep(4);
+  };
+
   const finalRegister = async () => {
-    // Validar duplicados de nuevo por seguridad
     const cleanRefs = references.map(r => r.replace(/[-\s]/g, '')).filter(r => r !== '');
     if (new Set(cleanRefs).size !== cleanRefs.length) {
       setError('No puedes usar el mismo DUI en varios campos de aval.');
@@ -275,7 +325,22 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
         await supabase.from('community_references').insert(refsToInsert);
       }
 
-      localStorage.setItem('trustloan_profile_id', newProfile.id);
+      // Enviar correo de notificación a los avales
+      const refereeEmails = foundRefs
+        .filter(ref => ref && ref.email)
+        .map(ref => ref.email)
+        .join(',');
+
+      if (refereeEmails) {
+        const subject = encodeURIComponent(`Solicitud de Verificación - NewBank AI`);
+        const body = encodeURIComponent(
+          `Hola,\n\nEl usuario ${formData.fullName} ha solicitado su verificación para formar parte de la comunidad NewBank AI y te ha designado como aval.\n\nInformación del Solicitante:\nNombre: ${formData.fullName}\nDUI: ${formData.dui}\nCorreo: ${formData.email}\nTeléfono: ${formData.phone}\nDirección: ${formData.address}\nBanco: ${formData.bankName}\nCuenta: ${formData.bankAccount}\n\nDocumentación Adjunta:\nFoto DUI: ${duiUrl}\nFoto Perfil: ${selfieUrl}\n\nPor favor, ingresa a la plataforma para validar esta solicitud.`
+        );
+        const mailto = `mailto:${refereeEmails}?subject=${subject}&body=${body}`;
+        window.location.href = mailto;
+      }
+
+      localStorage.setItem('newbank_profile_id', newProfile.id);
       onRegistered(newProfile);
       navigate('/');
     } catch (e: any) {
@@ -292,7 +357,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
           <div>
             <h2 className="text-xl sm:text-3xl font-black">{isLoginMode ? 'Bienvenido de nuevo' : 'Registro Comunitario'}</h2>
             <p className="opacity-80 text-[10px] sm:text-sm mt-1">
-              {isLoginMode ? 'Ingresa tus credenciales de acceso' : `Paso ${step} de 5 para tu cuenta TrustLoan`}
+              {isLoginMode ? 'Ingresa tus credenciales de acceso' : `Paso ${step} de 5 para tu cuenta NewBank`}
             </p>
           </div>
           <button 
@@ -316,8 +381,6 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                 <input 
                   type="text" 
                   placeholder="00000000-0" 
-                  pattern="\d{8}-\d"
-                  title="Formato: 00000000-0"
                   className="w-full px-4 sm:px-6 py-3 sm:py-4 rounded-2xl border border-slate-200 outline-none focus:ring-4 focus:ring-blue-100 transition-all text-base sm:text-lg font-bold"
                   value={loginDui}
                   onChange={e => setLoginDui(e.target.value)}
@@ -338,19 +401,38 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
             <>
               {step === 1 && (
                 <div className="space-y-4">
-                  <input type="text" placeholder="Nombre Completo" required className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.fullName} onChange={e => setFormData({...formData, fullName: e.target.value})} />
-                  <input type="text" placeholder="DUI (00000000-0)" required pattern="\d{8}-\d" className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.dui} onChange={e => setFormData({...formData, dui: e.target.value})} />
-                  <input type="email" placeholder="Correo Electrónico" required className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
-                  <input type="tel" placeholder="Teléfono" required className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
-                  <input type="text" placeholder="Número de Cuenta (Donde recibirás el dinero)" required className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.bankAccount} onChange={e => setFormData({...formData, bankAccount: e.target.value})} />
-                  <button onClick={() => setStep(2)} className="w-full bg-blue-600 text-white py-3 sm:py-4 rounded-xl font-bold hover:bg-blue-700 transition shadow-lg shadow-blue-100 text-sm sm:text-base">Siguiente: Documentos</button>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Nombre Completo (Mín. 2 palabras, sin números)</label>
+                    <input type="text" placeholder="Juan Pérez" required className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.fullName} onChange={e => setFormData({...formData, fullName: e.target.value})} />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">DUI (00000000-0)</label>
+                    <input type="text" placeholder="00000000-0" required className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.dui} onChange={e => setFormData({...formData, dui: e.target.value})} />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Correo Electrónico (Debe llevar @)</label>
+                    <input type="email" placeholder="ejemplo@correo.com" required className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Teléfono (0000-0000)</label>
+                    <input type="tel" placeholder="0000-0000" required className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Nombre del Banco</label>
+                    <input type="text" placeholder="Ej: Banco Agrícola" required className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.bankName} onChange={e => setFormData({...formData, bankName: e.target.value})} />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Número de Cuenta (Solo números enteros positivos)</label>
+                    <input type="text" placeholder="0000000000" required className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.bankAccount} onChange={e => setFormData({...formData, bankAccount: e.target.value})} />
+                  </div>
+                  <button onClick={goToStep2} className="w-full bg-blue-600 text-white py-3 sm:py-4 rounded-xl font-bold hover:bg-blue-700 transition shadow-lg shadow-blue-100 text-sm sm:text-base">Siguiente: Documentos</button>
                 </div>
               )}
 
               {step === 2 && (
                 <div className="space-y-6">
                   <div className="p-4 sm:p-6 border-2 border-dashed border-slate-200 rounded-2xl text-center hover:border-blue-300 transition cursor-pointer">
-                    <p className="text-xs sm:text-sm font-bold text-slate-500 mb-4 uppercase tracking-widest">Foto de tu DUI (WebP)</p>
+                    <p className="text-xs sm:text-sm font-bold text-slate-500 mb-4 uppercase tracking-widest">Foto de tu DUI (Obligatorio)</p>
                     <input type="file" onChange={e => handleFileUpload(e, 'dui')} className="text-[10px] w-full" accept="image/*" />
                     {files.dui && <img src={files.dui} className="mt-4 h-24 sm:h-32 mx-auto rounded-lg shadow-md object-contain" alt="DUI WebP" />}
                   </div>
@@ -364,7 +446,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
               {step === 3 && (
                 <div className="space-y-6">
                   <div className="bg-slate-50 p-4 sm:p-6 rounded-2xl border border-slate-100">
-                    <h4 className="font-bold text-slate-900 mb-2 text-sm sm:text-base">Ubicación Residencial</h4>
+                    <h4 className="font-bold text-slate-900 mb-2 text-sm sm:text-base">Ubicación Residencial (Mín. 2 palabras)</h4>
                     <button 
                       onClick={handleGeo} 
                       disabled={geoLoading}
@@ -381,7 +463,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                     />
                   </div>
                   <div className="flex flex-col space-y-3 sm:space-y-4">
-                    <button disabled={!formData.address} onClick={() => setStep(4)} className={`w-full py-3 sm:py-4 rounded-xl font-bold transition text-sm sm:text-base ${!formData.address ? 'bg-slate-200 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>Siguiente: Verificación</button>
+                    <button onClick={goToStep4} className={`w-full py-3 sm:py-4 rounded-xl font-bold transition text-sm sm:text-base ${!formData.address ? 'bg-slate-200 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>Siguiente: Verificación</button>
                     <button onClick={() => setStep(2)} className="text-slate-400 hover:text-slate-600 text-[10px] font-black uppercase tracking-widest transition text-center">Regresar</button>
                   </div>
                 </div>
@@ -441,7 +523,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                 <div className="space-y-4 sm:space-y-6">
                   <div className="bg-blue-50 p-4 sm:p-6 rounded-2xl border border-blue-100 text-center">
                     <h3 className="text-sm sm:text-base font-bold text-blue-900 mb-2">Aval Comunitario Obligatorio</h3>
-                    <p className="text-[10px] sm:text-xs text-blue-700 font-medium">Busca y agrega a 5 usuarios existentes para que respalden tu registro. Tu cuenta no podrá pedir préstamos hasta que los 5 acepten.</p>
+                    <p className="text-[10px] sm:text-xs text-blue-700 font-medium">Busca y agrega a 5 usuarios existentes para que respalden tu registro. Se les enviará un correo con tus datos para verificación.</p>
                   </div>
                   
                   <div className="space-y-3">
