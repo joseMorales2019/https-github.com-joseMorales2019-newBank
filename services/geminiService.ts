@@ -1,8 +1,4 @@
-
 import { GoogleGenAI, Type } from "@google/genai";
-
-// Obtenemos la API Key exclusivamente de la variable de entorno configurada
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
 export interface ReliabilityAnalysis {
   is_trustworthy: boolean;
@@ -15,6 +11,11 @@ export const analyzeReliability = async (
   prompt: string,
   imageData?: string
 ): Promise<ReliabilityAnalysis> => {
+  // Se obtiene la API Key exclusivamente de la variable de entorno configurada.
+  // La instancia se crea dentro de la función para asegurar que el error de inicialización
+  // no bloquee la carga de toda la aplicación si la clave es indefinida al inicio.
+  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  
   // Usamos Gemini 3 Pro para tareas de razonamiento complejo sobre confiabilidad
   const model = 'gemini-3-pro-preview';
   
