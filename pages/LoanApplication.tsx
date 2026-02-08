@@ -10,6 +10,7 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
   const [analysis, setAnalysis] = useState<ReliabilityAnalysis | null>(null);
   const [error, setError] = useState('');
   const [approvedCount, setApprovedCount] = useState(0);
+  const [isRejected, setIsRejected] = useState(false);
   const [checkingReqs, setCheckingReqs] = useState(true);
   const [references, setReferences] = useState<string[]>(['', '', '', '', '']);
   const [foundRefs, setFoundRefs] = useState<(any | null)[]>([null, null, null, null, null]);
@@ -21,6 +22,22 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
     const checkTrustStatus = async () => {
       setCheckingReqs(true);
       try {
+        // 1. Verificar si ha sido reportado negativamente
+        const { data: rejections } = await supabase
+          .from('community_references')
+          .select('id')
+          .eq('applicant_id', user.id)
+          .eq('is_trustworthy', false)
+          .not('comments', 'is', null)
+          .limit(1);
+
+        if (rejections && rejections.length > 0) {
+          setIsRejected(true);
+          setStep(-2); // Explicit rejection state
+          return;
+        }
+
+        // 2. Verificar conteo de avales aprobados
         const { count, error: countErr } = await supabase
           .from('community_references')
           .select('*', { count: 'exact', head: true })
@@ -33,7 +50,7 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
         if ((count || 0) >= 5) {
           setStep(1);
         } else {
-          setStep(-1); // Blocked state
+          setStep(-1); // Insufficient validation state
         }
       } catch (err) {
         console.error("Error verificando estatus de confianza:", err);
@@ -143,6 +160,27 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
     );
   }
 
+  if (step === -2) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-12 sm:py-24">
+        <div className="bg-white rounded-[2.5rem] shadow-2xl border-4 border-red-500 p-8 sm:p-16 text-center">
+          <div className="w-20 h-20 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-8 shadow-inner">
+            <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+          </div>
+          <h2 className="text-2xl sm:text-4xl font-black text-slate-900 mb-4 tracking-tighter uppercase">Cuenta Inhabilitada</h2>
+          <p className="text-slate-500 mb-8 text-sm sm:text-base leading-relaxed max-w-lg mx-auto font-medium">
+            Tu cuenta no está habilitada para realizar préstamos por no haber tenido un resultado favorable en la verificación comunitaria.
+          </p>
+          <div className="space-y-4">
+            <Link to="/comunidad" className="block w-full bg-slate-900 text-white py-4 rounded-xl font-black uppercase tracking-widest shadow-xl hover:bg-black transition text-sm">
+              Ver Detalles en Validaciones
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (step === -1) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-12 sm:py-24">
@@ -156,10 +194,7 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
           </p>
           <div className="space-y-4">
             <Link to="/comunidad" className="block w-full bg-blue-600 text-white py-4 rounded-xl font-black uppercase tracking-widest shadow-xl shadow-blue-100 hover:bg-blue-700 transition text-sm">
-              Ver Mis Avales en el Muro
-            </Link>
-            <Link to="/" className="block w-full text-slate-400 font-black uppercase tracking-widest text-[10px] hover:text-slate-600 transition">
-              Volver al Inicio
+              Ver Mis Avales
             </Link>
           </div>
         </div>

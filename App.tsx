@@ -31,7 +31,7 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
     { to: "/", label: "Inicio", icon: "🏠" },
     { to: "/morosos", label: "Lista pública", icon: "📋" },
     ...(user ? [
-      { to: "/comunidad", label: "Comunidad", icon: "🤝" },
+      { to: "/comunidad", label: "Validaciones", icon: "🤝" },
       { to: "/apply", label: "Pedido", icon: "💸" },
       { to: "/payments", label: "Mis Pagos", icon: "💳" },
       { to: "/profile", label: "Mi Perfil", icon: "👤" },
