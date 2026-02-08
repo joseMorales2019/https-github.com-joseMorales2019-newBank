@@ -1,5 +1,5 @@
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../supabase';
 
@@ -34,22 +34,38 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  // Funciones de Validación
-  const validateName = (name: string) => {
-    const words = name.trim().split(/\s+/);
-    const noSpecialChars = /^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/.test(name);
+  // Funciones de Validación Estrictas
+  const validateFullName = (name: string) => {
+    const trimmed = name.trim();
+    const words = trimmed.split(/\s+/);
+    const noSpecialChars = /^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/.test(trimmed);
     return words.length >= 2 && noSpecialChars;
   };
 
+  const validateDui = (dui: string) => /^\d{8}-\d$/.test(dui);
+  
+  const validateEmail = (email: string) => email.includes('@');
+  
+  const validatePhone = (phone: string) => /^\d{4}-\d{4}$/.test(phone);
+  
+  const validateBankAccount = (acc: string) => /^\d+$/.test(acc) && parseInt(acc) > 0;
+
+  const validateBankName = (name: string) => name.trim().length > 0;
+
   const validateAddress = (addr: string) => {
-    const words = addr.trim().split(/\s+/);
+    const trimmed = addr.trim();
+    const words = trimmed.split(/\s+/);
     return words.length >= 2;
   };
 
-  const validateDui = (dui: string) => /^\d{8}-\d$/.test(dui);
-  const validateEmail = (email: string) => email.includes('@');
-  const validatePhone = (phone: string) => /^\d{4}-\d{4}$/.test(phone);
-  const validateBankAccount = (acc: string) => /^\d+$/.test(acc);
+  // Validación de paso 1
+  const isStep1Valid = 
+    validateFullName(formData.fullName) &&
+    validateDui(formData.dui) &&
+    validateEmail(formData.email) &&
+    validatePhone(formData.phone) &&
+    validateBankName(formData.bankName) &&
+    validateBankAccount(formData.bankAccount);
 
   const base64ToBlob = (base64: string, contentType: string) => {
     const byteCharacters = atob(base64.split(',')[1]);
@@ -229,44 +245,6 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
     }
   };
 
-  const goToStep2 = () => {
-    if (!validateName(formData.fullName)) {
-      setError('El nombre completo debe tener al menos 2 palabras y no contener números ni caracteres especiales.');
-      return;
-    }
-    if (!validateDui(formData.dui)) {
-      setError('El DUI debe tener el formato 00000000-0.');
-      return;
-    }
-    if (!validateEmail(formData.email)) {
-      setError('El correo electrónico debe incluir un @.');
-      return;
-    }
-    if (!validatePhone(formData.phone)) {
-      setError('El teléfono debe tener el formato 0000-0000.');
-      return;
-    }
-    if (!validateBankAccount(formData.bankAccount)) {
-      setError('El número de cuenta debe ser un número entero positivo.');
-      return;
-    }
-    if (!formData.bankName.trim()) {
-      setError('El nombre del banco es obligatorio.');
-      return;
-    }
-    setError('');
-    setStep(2);
-  };
-
-  const goToStep4 = () => {
-    if (!validateAddress(formData.address)) {
-      setError('La ubicación debe tener al menos 2 palabras como mínimo.');
-      return;
-    }
-    setError('');
-    setStep(4);
-  };
-
   const finalRegister = async () => {
     const cleanRefs = references.map(r => r.replace(/[-\s]/g, '')).filter(r => r !== '');
     if (new Set(cleanRefs).size !== cleanRefs.length) {
@@ -325,18 +303,35 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
         await supabase.from('community_references').insert(refsToInsert);
       }
 
-      // Enviar correo de notificación a los avales
-      const refereeEmails = foundRefs
+      // Notificación vía correo a los avales
+      const evaluatorsEmails = foundRefs
         .filter(ref => ref && ref.email)
-        .map(ref => ref.email)
-        .join(',');
+        .map(ref => ref.email);
 
-      if (refereeEmails) {
-        const subject = encodeURIComponent(`Solicitud de Verificación - NewBank AI`);
-        const body = encodeURIComponent(
-          `Hola,\n\nEl usuario ${formData.fullName} ha solicitado su verificación para formar parte de la comunidad NewBank AI y te ha designado como aval.\n\nInformación del Solicitante:\nNombre: ${formData.fullName}\nDUI: ${formData.dui}\nCorreo: ${formData.email}\nTeléfono: ${formData.phone}\nDirección: ${formData.address}\nBanco: ${formData.bankName}\nCuenta: ${formData.bankAccount}\n\nDocumentación Adjunta:\nFoto DUI: ${duiUrl}\nFoto Perfil: ${selfieUrl}\n\nPor favor, ingresa a la plataforma para validar esta solicitud.`
-        );
-        const mailto = `mailto:${refereeEmails}?subject=${subject}&body=${body}`;
+      if (evaluatorsEmails.length > 0) {
+        const subject = `Solicitud de Verificación Comunitaria: ${formData.fullName}`;
+        const body = `
+Hola, NewBanker.
+
+El usuario ${formData.fullName} ha solicitado unirse a nuestra comunidad y te ha designado como uno de sus 5 avales obligatorios.
+
+DATOS DEL SOLICITANTE:
+Nombre: ${formData.fullName}
+DUI: ${formData.dui}
+Correo: ${formData.email}
+Teléfono: ${formData.phone}
+Ubicación: ${formData.address}
+Banco: ${formData.bankName}
+Cuenta: ${formData.bankAccount}
+
+DOCUMENTACIÓN ADJUNTA:
+Foto DUI: ${duiUrl}
+Foto Biométrica: ${selfieUrl}
+
+Por favor, ingresa a NewBank AI para validar o reportar esta solicitud. Tu acción protege el fondo común.
+        `;
+
+        const mailto = `mailto:${evaluatorsEmails.join(',')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
         window.location.href = mailto;
       }
 
@@ -402,42 +397,96 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
               {step === 1 && (
                 <div className="space-y-4">
                   <div className="space-y-1">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Nombre Completo (Mín. 2 palabras, sin números)</label>
-                    <input type="text" placeholder="Juan Pérez" required className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.fullName} onChange={e => setFormData({...formData, fullName: e.target.value})} />
+                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Nombre Completo (Mín. 2 palabras, solo letras)</label>
+                    <input 
+                      type="text" 
+                      placeholder="Ej: Juan Pérez" 
+                      className={`w-full px-4 py-2.5 sm:py-3 rounded-xl border outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base transition-colors ${formData.fullName && !validateFullName(formData.fullName) ? 'border-red-500 bg-red-50' : 'border-slate-200'}`}
+                      value={formData.fullName} 
+                      onChange={e => setFormData({...formData, fullName: e.target.value})} 
+                    />
                   </div>
+
                   <div className="space-y-1">
                     <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">DUI (00000000-0)</label>
-                    <input type="text" placeholder="00000000-0" required className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.dui} onChange={e => setFormData({...formData, dui: e.target.value})} />
+                    <input 
+                      type="text" 
+                      placeholder="00000000-0" 
+                      className={`w-full px-4 py-2.5 sm:py-3 rounded-xl border outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base transition-colors ${formData.dui && !validateDui(formData.dui) ? 'border-red-500 bg-red-50' : 'border-slate-200'}`}
+                      value={formData.dui} 
+                      onChange={e => setFormData({...formData, dui: e.target.value})} 
+                    />
                   </div>
+
                   <div className="space-y-1">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Correo Electrónico (Debe llevar @)</label>
-                    <input type="email" placeholder="ejemplo@correo.com" required className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
+                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Correo Electrónico (Debe incluir @)</label>
+                    <input 
+                      type="email" 
+                      placeholder="ejemplo@correo.com" 
+                      className={`w-full px-4 py-2.5 sm:py-3 rounded-xl border outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base transition-colors ${formData.email && !validateEmail(formData.email) ? 'border-red-500 bg-red-50' : 'border-slate-200'}`}
+                      value={formData.email} 
+                      onChange={e => setFormData({...formData, email: e.target.value})} 
+                    />
                   </div>
+
                   <div className="space-y-1">
                     <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Teléfono (0000-0000)</label>
-                    <input type="tel" placeholder="0000-0000" required className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
+                    <input 
+                      type="tel" 
+                      placeholder="0000-0000" 
+                      className={`w-full px-4 py-2.5 sm:py-3 rounded-xl border outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base transition-colors ${formData.phone && !validatePhone(formData.phone) ? 'border-red-500 bg-red-50' : 'border-slate-200'}`}
+                      value={formData.phone} 
+                      onChange={e => setFormData({...formData, phone: e.target.value})} 
+                    />
                   </div>
+
                   <div className="space-y-1">
                     <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Nombre del Banco</label>
-                    <input type="text" placeholder="Ej: Banco Agrícola" required className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.bankName} onChange={e => setFormData({...formData, bankName: e.target.value})} />
+                    <input 
+                      type="text" 
+                      placeholder="Ej: Banco Agrícola" 
+                      className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" 
+                      value={formData.bankName} 
+                      onChange={e => setFormData({...formData, bankName: e.target.value})} 
+                    />
                   </div>
+
                   <div className="space-y-1">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Número de Cuenta (Solo números enteros positivos)</label>
-                    <input type="text" placeholder="0000000000" required className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.bankAccount} onChange={e => setFormData({...formData, bankAccount: e.target.value})} />
+                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Número de Cuenta (Solo números positivos)</label>
+                    <input 
+                      type="text" 
+                      placeholder="0000000000" 
+                      className={`w-full px-4 py-2.5 sm:py-3 rounded-xl border outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base transition-colors ${formData.bankAccount && !validateBankAccount(formData.bankAccount) ? 'border-red-500 bg-red-50' : 'border-slate-200'}`}
+                      value={formData.bankAccount} 
+                      onChange={e => setFormData({...formData, bankAccount: e.target.value})} 
+                    />
                   </div>
-                  <button onClick={goToStep2} className="w-full bg-blue-600 text-white py-3 sm:py-4 rounded-xl font-bold hover:bg-blue-700 transition shadow-lg shadow-blue-100 text-sm sm:text-base">Siguiente: Documentos</button>
+
+                  <button 
+                    disabled={!isStep1Valid}
+                    onClick={() => setStep(2)} 
+                    className={`w-full py-3 sm:py-4 rounded-xl font-bold transition shadow-lg text-sm sm:text-base ${isStep1Valid ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-blue-100' : 'bg-slate-100 text-slate-400 cursor-not-allowed'}`}
+                  >
+                    Siguiente: Documentos
+                  </button>
                 </div>
               )}
 
               {step === 2 && (
                 <div className="space-y-6">
                   <div className="p-4 sm:p-6 border-2 border-dashed border-slate-200 rounded-2xl text-center hover:border-blue-300 transition cursor-pointer">
-                    <p className="text-xs sm:text-sm font-bold text-slate-500 mb-4 uppercase tracking-widest">Foto de tu DUI (Obligatorio)</p>
+                    <p className="text-xs sm:text-sm font-bold text-slate-500 mb-4 uppercase tracking-widest">Foto de tu DUI (OBLIGATORIO)</p>
                     <input type="file" onChange={e => handleFileUpload(e, 'dui')} className="text-[10px] w-full" accept="image/*" />
-                    {files.dui && <img src={files.dui} className="mt-4 h-24 sm:h-32 mx-auto rounded-lg shadow-md object-contain" alt="DUI WebP" />}
+                    {files.dui && <img src={files.dui} className="mt-4 h-24 sm:h-32 mx-auto rounded-lg shadow-md object-contain" alt="DUI Preview" />}
                   </div>
                   <div className="flex flex-col space-y-3 sm:space-y-4">
-                    <button disabled={!files.dui} onClick={() => setStep(3)} className={`w-full py-3 sm:py-4 rounded-xl font-bold transition text-sm sm:text-base ${!files.dui ? 'bg-slate-200 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>Siguiente: Ubicación</button>
+                    <button 
+                      disabled={!files.dui} 
+                      onClick={() => setStep(3)} 
+                      className={`w-full py-3 sm:py-4 rounded-xl font-bold transition text-sm sm:text-base ${!files.dui ? 'bg-slate-200 cursor-not-allowed text-slate-400' : 'bg-blue-600 text-white hover:bg-blue-700 shadow-xl shadow-blue-100'}`}
+                    >
+                      Siguiente: Ubicación
+                    </button>
                     <button onClick={() => setStep(1)} className="text-slate-400 hover:text-slate-600 text-[10px] font-black uppercase tracking-widest transition text-center">Regresar</button>
                   </div>
                 </div>
@@ -455,7 +504,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                       {geoLoading ? '📍 Obteniendo...' : '📍 Mi ubicación'}
                     </button>
                     <textarea 
-                      className="w-full p-3 sm:p-4 text-xs sm:text-sm rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium" 
+                      className={`w-full p-3 sm:p-4 text-xs sm:text-sm rounded-xl border outline-none focus:ring-2 focus:ring-blue-500 font-medium transition-colors ${formData.address && !validateAddress(formData.address) ? 'border-red-500 bg-red-50' : 'border-slate-200'}`}
                       rows={3} 
                       value={formData.address} 
                       onChange={e => setFormData({...formData, address: e.target.value})} 
@@ -463,7 +512,13 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                     />
                   </div>
                   <div className="flex flex-col space-y-3 sm:space-y-4">
-                    <button onClick={goToStep4} className={`w-full py-3 sm:py-4 rounded-xl font-bold transition text-sm sm:text-base ${!formData.address ? 'bg-slate-200 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>Siguiente: Verificación</button>
+                    <button 
+                      disabled={!validateAddress(formData.address)} 
+                      onClick={() => setStep(4)} 
+                      className={`w-full py-3 sm:py-4 rounded-xl font-bold transition text-sm sm:text-base ${!validateAddress(formData.address) ? 'bg-slate-200 cursor-not-allowed text-slate-400' : 'bg-blue-600 text-white hover:bg-blue-700 shadow-xl shadow-blue-100'}`}
+                    >
+                      Siguiente: Verificación
+                    </button>
                     <button onClick={() => setStep(2)} className="text-slate-400 hover:text-slate-600 text-[10px] font-black uppercase tracking-widest transition text-center">Regresar</button>
                   </div>
                 </div>
@@ -484,7 +539,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                     </div>
                   ) : (
                     <div className="space-y-4">
-                      <img src={files.selfie} className="w-32 h-32 sm:w-48 sm:h-48 mx-auto rounded-full object-cover border-4 border-blue-600 shadow-2xl" alt="Selfie WebP" />
+                      <img src={files.selfie} className="w-32 h-32 sm:w-48 sm:h-48 mx-auto rounded-full object-cover border-4 border-blue-600 shadow-2xl" alt="Selfie Preview" />
                       <div className="flex flex-col space-y-3">
                         <button 
                           onClick={() => { setStep(5); stopCamera(); }}
@@ -523,7 +578,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                 <div className="space-y-4 sm:space-y-6">
                   <div className="bg-blue-50 p-4 sm:p-6 rounded-2xl border border-blue-100 text-center">
                     <h3 className="text-sm sm:text-base font-bold text-blue-900 mb-2">Aval Comunitario Obligatorio</h3>
-                    <p className="text-[10px] sm:text-xs text-blue-700 font-medium">Busca y agrega a 5 usuarios existentes para que respalden tu registro. Se les enviará un correo con tus datos para verificación.</p>
+                    <p className="text-[10px] sm:text-xs text-blue-700 font-medium">Busca y agrega a 5 usuarios existentes para que respalden tu registro. Tu cuenta no podrá pedir préstamos hasta que los 5 acepten.</p>
                   </div>
                   
                   <div className="space-y-3">
