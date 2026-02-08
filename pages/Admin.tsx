@@ -103,25 +103,32 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
   };
 
   const handleSetTrustworthy = async (profileId: string) => {
-    // Solo ejecuta inmediatamente sin alert/confirm
     setActionLoading(profileId);
     
-    // Actualización optimista para asegurar que el cambio se vea "al instante"
-    setUsers(prev => prev.map(u => u.id === profileId ? { ...u, reliability_score: 100 } : u));
+    // Actualización optimista: asumimos éxito para respuesta inmediata en UI
+    setUsers(prev => prev.map(u => u.id === profileId ? { ...u, reliability_score: 100, calculated_status: 'Solvente' } : u));
     
     try {
-      const { error } = await supabase
+      // 1. Actualizar el score de confiabilidad en el perfil
+      const { error: profileError } = await supabase
         .from('profiles')
         .update({ reliability_score: 100 })
         .eq('id', profileId);
       
-      if (error) throw error;
-      
-      // Sincronizar datos finales con el servidor
+      if (profileError) throw profileError;
+
+      // 2. Rehabilitar al usuario: convertir sus deudas en mora a PAGADO
+      // Esto hace que el 'calculated_status' en el dashboard cambie de 'Moroso' a 'Solvente'
+      await supabase
+        .from('loans')
+        .update({ status: 'PAID' })
+        .eq('user_id', profileId)
+        .eq('status', 'DEFAULTED');
+
+      // 3. Sincronizar datos para asegurar integridad
       await fetchAdminData();
     } catch (err) {
-      console.error("Error al actualizar score de confiabilidad:", err);
-      // Revertir en caso de error extremo
+      console.error("Error al rehabilitar usuario:", err);
       await fetchAdminData();
     } finally {
       setActionLoading(null);
