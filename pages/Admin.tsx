@@ -4,7 +4,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { supabase } from '../supabase';
 
 const Admin: React.FC<{ user: any }> = ({ user }) => {
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'disputes' | 'approvals'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'disputes' | 'approvals' | 'active_loans' | 'verify_payments'>('dashboard');
   const [stats, setStats] = useState({
     total_loans: 0,
     active_loans: 0,
@@ -14,18 +14,75 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
   const [users, setUsers] = useState<any[]>([]);
   const [disputes, setDisputes] = useState<any[]>([]);
   const [approvedLoans, setApprovedLoans] = useState<any[]>([]);
+  const [activeLoansList, setActiveLoansList] = useState<any[]>([]);
+  const [verifyPaymentsList, setVerifyPaymentsList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [vouchers, setVouchers] = useState<Record<string, string>>({});
 
-  const base64ToBlob = (base64: string, contentType: string) => {
-    const byteCharacters = atob(base64.split(',')[1]);
-    const byteNumbers = new Array(byteCharacters.length);
-    for (let i = 0; i < byteCharacters.length; i++) {
-      byteNumbers[i] = byteCharacters.charCodeAt(i);
+  const calculateTotalDue = (loan: any) => {
+    const baseAmount = 25;
+    const interest = 5;
+    let penalty = 0;
+    const dueDate = new Date(loan.due_date);
+    const now = new Date();
+    if (now > dueDate) {
+      const monthsDiff = (now.getFullYear() - dueDate.getFullYear()) * 12 + (now.getMonth() - dueDate.getMonth());
+      penalty = (Math.max(0, monthsDiff) + 1) * 10;
     }
-    const byteArray = new Uint8Array(byteNumbers);
-    return new Blob([byteArray], { type: contentType });
+    return baseAmount + interest + penalty;
+  };
+
+  const handleSendReminder = (loan: any) => {
+    const total = calculateTotalDue(loan);
+    const message = `Hola ${loan.user?.full_name}, te recordamos que tu préstamo de $25.00 en TrustLoan AI venció el ${new Date(loan.due_date).toLocaleDateString()}. El total adeudado a la fecha es de $${total.toFixed(2)} (Incluye 20% interes y mora acumulada). Por favor realiza el pago a la cuenta del Banco Agrícola 3720591608 y sube tu comprobante en la app.`;
+    
+    // Abrir cliente de correo o whatsapp (simulado con mailto)
+    const mailto = `mailto:${loan.user?.email}?subject=Recordatorio de Pago TrustLoan&body=${encodeURIComponent(message)}`;
+    window.location.href = mailto;
+  };
+
+  const handleReportInconsistency = async (loan: any) => {
+    if (!confirm(`¿Reportar inconsistencia para ${loan.user?.full_name}? El préstamo volverá a estado Pendiente de Pago.`)) return;
+    
+    setActionLoading(loan.id);
+    try {
+      const { error } = await supabase
+        .from('loans')
+        .update({ status: 'APPROVED', payment_voucher_url: null })
+        .eq('id', loan.id);
+      
+      if (error) throw error;
+      
+      const message = `Hola ${loan.user?.full_name}, hemos detectado una inconsistencia en el comprobante de pago enviado para tu préstamo. Tu solicitud ha sido marcada nuevamente como PENDIENTE DE PAGO. Por favor revisa los datos y vuelve a subir el comprobante correcto.`;
+      const mailto = `mailto:${loan.user?.email}?subject=Inconsistencia en Pago TrustLoan&body=${encodeURIComponent(message)}`;
+      window.location.href = mailto;
+      
+      fetchAdminData();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleConfirmPayment = async (loanId: string) => {
+    if (!confirm("¿Confirmar que este pago se ha recibido correctamente en el banco?")) return;
+    
+    setActionLoading(loanId);
+    try {
+      const { error } = await supabase
+        .from('loans')
+        .update({ status: 'VERIFIED' })
+        .eq('id', loanId);
+      
+      if (error) throw error;
+      fetchAdminData();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActionLoading(null);
+    }
   };
 
   const fetchAdminData = async () => {
@@ -46,7 +103,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
       });
 
       const { data: profiles } = await supabase.from('profiles').select('*');
-      const { data: allLoans } = await supabase.from('loans').select('id, user_id, status, analysis_score, created_at');
+      const { data: allLoans } = await supabase.from('loans').select('*').order('created_at', { ascending: false });
 
       if (profiles && allLoans) {
         const usersWithStatus = profiles.map(profile => {
@@ -60,13 +117,29 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
         setUsers(usersWithStatus);
 
         const toApprove = allLoans
-          .filter(l => (l.status === 'APPROVED' || l.status === 'PENDING'))
+          .filter(l => l.status === 'PENDING')
           .map(l => ({
             ...l,
             user: profiles.find(p => p.id === l.user_id)
           }))
           .filter(l => l.user && (l.analysis_score || 0) >= 50);
         setApprovedLoans(toApprove);
+
+        const activeList = allLoans
+          .filter(l => l.status === 'APPROVED' || l.status === 'DEFAULTED')
+          .map(l => ({
+            ...l,
+            user: profiles.find(p => p.id === l.user_id)
+          }));
+        setActiveLoansList(activeList);
+
+        const verifyList = allLoans
+          .filter(l => l.status === 'PAID')
+          .map(l => ({
+            ...l,
+            user: profiles.find(p => p.id === l.user_id)
+          }));
+        setVerifyPaymentsList(verifyList);
       }
 
       const { data: refs } = await supabase
@@ -114,44 +187,6 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
     }
   };
 
-  const convertToWebP = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onload = (event) => {
-        const img = new Image();
-        img.src = event.target?.result as string;
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          canvas.width = img.width;
-          canvas.height = img.height;
-          const ctx = canvas.getContext('2d');
-          if (!ctx) return reject('No ctx');
-          ctx.drawImage(img, 0, 0);
-          resolve(canvas.toDataURL('image/webp', 0.8));
-        };
-      };
-      reader.onerror = reject;
-    });
-  };
-
-  const handleVoucherUpload = async (loanId: string, e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      try {
-        const webpData = await convertToWebP(file);
-        setVouchers(prev => ({ ...prev, [loanId]: webpData }));
-        const blob = base64ToBlob(webpData, 'image/webp');
-        const fileName = `${loanId}_aprobado.webp`;
-        await supabase.storage.from('newBankImagesPrestamoAprobado').upload(fileName, blob, { upsert: true });
-        const publicUrl = supabase.storage.from('newBankImagesPrestamoAprobado').getPublicUrl(fileName).data.publicUrl;
-        await supabase.from('loans').update({ approved_voucher_url: publicUrl }).eq('id', loanId);
-      } catch (err) {
-        console.error("Error upload:", err);
-      }
-    }
-  };
-
   const updateLoanSpecificStatus = async (loanId: string, status: string) => {
     setActionLoading(loanId);
     try {
@@ -192,8 +227,10 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
         <div className="flex bg-white p-1 rounded-xl sm:rounded-2xl border border-slate-200 shadow-sm overflow-x-auto w-full lg:w-auto">
           {[
             { id: 'dashboard', label: 'Dashboard', icon: '📊' },
+            { id: 'approvals', label: 'Nuevos', icon: '✨' },
+            { id: 'active_loans', label: 'Activos', icon: '💸' },
+            { id: 'verify_payments', label: 'Vouchers', icon: '💳' },
             { id: 'users', label: 'Usuarios', icon: '👥' },
-            { id: 'approvals', label: 'Aprobaciones', icon: '✅' },
             { id: 'disputes', label: 'Logs', icon: '📝' }
           ].map(tab => (
             <button
@@ -278,51 +315,151 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
       {activeTab !== 'dashboard' && (
         <div className="bg-white rounded-[1.5rem] sm:rounded-[2.5rem] shadow-xl border border-slate-100 overflow-hidden animate-fade-in">
           <div className="p-6 sm:p-8 border-b border-slate-50 bg-slate-50/30">
-            <h3 className="text-base sm:text-xl font-bold text-slate-900 uppercase tracking-tight">Gestión Activa</h3>
+            <h3 className="text-base sm:text-xl font-bold text-slate-900 uppercase tracking-tight">
+              {activeTab === 'users' && 'Usuarios Registrados'}
+              {activeTab === 'approvals' && 'Solicitudes Nuevas'}
+              {activeTab === 'active_loans' && 'Préstamos Desembolsados (Activos)'}
+              {activeTab === 'verify_payments' && 'Verificación de Comprobantes'}
+              {activeTab === 'disputes' && 'Logs de Comunidad'}
+            </h3>
           </div>
           <div className="overflow-x-auto">
-            <div className="min-w-[700px]">
-              {/* Contenido condicional de las tablas según la pestaña, pero asegurando el scroll horizontal */}
+            <div className="min-w-[800px]">
               <table className="w-full text-left">
-                {/* Cabeceras compartidas o dinámicas */}
                 <thead className="bg-slate-50 text-[8px] sm:text-[10px] text-slate-400 uppercase font-black tracking-widest">
                   <tr>
-                    <th className="px-6 sm:px-8 py-4">Usuario / Ref</th>
-                    <th className="px-6 sm:px-8 py-4">Dato Clave</th>
-                    <th className="px-6 sm:px-8 py-4">Estado / Score</th>
-                    <th className="px-6 sm:px-8 py-4">Acción</th>
+                    {activeTab === 'users' && (
+                      <>
+                        <th className="px-6 sm:px-8 py-4">Usuario</th>
+                        <th className="px-6 sm:px-8 py-4">DUI</th>
+                        <th className="px-6 sm:px-8 py-4">Confianza</th>
+                        <th className="px-6 sm:px-8 py-4">Acción</th>
+                      </>
+                    )}
+                    {activeTab === 'approvals' && (
+                      <>
+                        <th className="px-6 sm:px-8 py-4">Usuario</th>
+                        <th className="px-6 sm:px-8 py-4">Monto</th>
+                        <th className="px-6 sm:px-8 py-4">IA Score</th>
+                        <th className="px-6 sm:px-8 py-4">Acción</th>
+                      </>
+                    )}
+                    {activeTab === 'active_loans' && (
+                      <>
+                        <th className="px-6 sm:px-8 py-4">Usuario</th>
+                        <th className="px-6 sm:px-8 py-4">Aprobación</th>
+                        <th className="px-6 sm:px-8 py-4">Vencimiento</th>
+                        <th className="px-6 sm:px-8 py-4">Acción</th>
+                      </>
+                    )}
+                    {activeTab === 'verify_payments' && (
+                      <>
+                        <th className="px-6 sm:px-8 py-4">Usuario</th>
+                        <th className="px-6 sm:px-8 py-4">Aprobado el</th>
+                        <th className="px-6 sm:px-8 py-4">Deuda Total</th>
+                        <th className="px-6 sm:px-8 py-4">Comprobante</th>
+                        <th className="px-6 sm:px-8 py-4">Validación</th>
+                      </>
+                    )}
+                    {activeTab === 'disputes' && (
+                      <>
+                        <th className="px-6 sm:px-8 py-4">Fecha</th>
+                        <th className="px-6 sm:px-8 py-4">Referente</th>
+                        <th className="px-6 sm:px-8 py-4">Solicitante</th>
+                        <th className="px-6 sm:px-8 py-4">Estado</th>
+                      </>
+                    )}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50">
-                  {/* Simplificación para el espacio: se itera sobre los datos activos */}
                   {activeTab === 'users' && users.map(u => (
-                    <tr key={u.id} className="text-xs sm:text-sm">
+                    <tr key={u.id} className="text-xs sm:text-sm hover:bg-slate-50/50 transition">
                       <td className="px-6 sm:px-8 py-4 font-bold">{u.full_name}</td>
                       <td className="px-6 sm:px-8 py-4 text-slate-500 font-mono">{u.dui}</td>
-                      <td className="px-6 sm:px-8 py-4"><span className="px-2 py-0.5 bg-blue-100 text-blue-700 rounded text-[10px]">{u.reliability_score}%</span></td>
+                      <td className="px-6 sm:px-8 py-4"><span className="px-2 py-0.5 bg-blue-100 text-blue-700 rounded text-[10px] font-black">{u.reliability_score}%</span></td>
                       <td className="px-6 sm:px-8 py-4">
-                        <button 
-                          onClick={() => handleUpdateUserStatus(u.id, 'Solvente')}
-                          className="px-2 py-1 bg-green-50 text-green-600 rounded text-[10px] font-black"
-                        >OK</button>
+                        <button className="px-2 py-1 bg-slate-100 text-slate-600 rounded text-[10px] font-black uppercase">Ver Perfil</button>
                       </td>
                     </tr>
                   ))}
                   {activeTab === 'approvals' && approvedLoans.map(loan => (
-                    <tr key={loan.id} className="text-xs sm:text-sm">
+                    <tr key={loan.id} className="text-xs sm:text-sm hover:bg-slate-50/50 transition">
                       <td className="px-6 sm:px-8 py-4 font-bold">{loan.user?.full_name}</td>
-                      <td className="px-6 sm:px-8 py-4 text-slate-500">Solicitud $25</td>
-                      <td className="px-6 sm:px-8 py-4 font-black text-blue-600">{loan.analysis_score}% IA</td>
+                      <td className="px-6 sm:px-8 py-4 text-slate-500">$25.00</td>
+                      <td className="px-6 sm:px-8 py-4 font-black text-blue-600">{loan.analysis_score}% Honestidad</td>
                       <td className="px-6 sm:px-8 py-4">
                         <button 
                           onClick={() => updateLoanSpecificStatus(loan.id, 'APPROVED')}
-                          className="px-2 py-1 bg-blue-600 text-white rounded text-[10px] font-black"
-                        >Aprobar</button>
+                          className="px-4 py-2 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase shadow-lg shadow-blue-100"
+                        >Desembolsar</button>
+                      </td>
+                    </tr>
+                  ))}
+                  {activeTab === 'active_loans' && activeLoansList.map(loan => (
+                    <tr key={loan.id} className="text-xs sm:text-sm hover:bg-slate-50/50 transition">
+                      <td className="px-6 sm:px-8 py-4">
+                        <div className="font-bold">{loan.user?.full_name}</div>
+                        <div className="text-[10px] text-slate-400 font-mono">{loan.user?.dui}</div>
+                      </td>
+                      <td className="px-6 sm:px-8 py-4 text-slate-500 font-medium">{new Date(loan.created_at).toLocaleDateString()}</td>
+                      <td className="px-6 sm:px-8 py-4">
+                        <span className={`font-black ${new Date(loan.due_date) < new Date() ? 'text-red-600' : 'text-slate-900'}`}>
+                          {new Date(loan.due_date).toLocaleDateString()}
+                        </span>
+                      </td>
+                      <td className="px-6 sm:px-8 py-4">
+                        <button 
+                          onClick={() => handleSendReminder(loan)}
+                          className="px-3 py-2 bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-black transition"
+                        >🔔 Recordar</button>
+                      </td>
+                    </tr>
+                  ))}
+                  {activeTab === 'verify_payments' && verifyPaymentsList.map(loan => (
+                    <tr key={loan.id} className="text-xs sm:text-sm hover:bg-slate-50/50 transition">
+                      <td className="px-6 sm:px-8 py-4 font-bold">{loan.user?.full_name}</td>
+                      <td className="px-6 sm:px-8 py-4 text-slate-500">{new Date(loan.created_at).toLocaleDateString()}</td>
+                      <td className="px-6 sm:px-8 py-4 font-black text-slate-900">${calculateTotalDue(loan).toFixed(2)}</td>
+                      <td className="px-6 sm:px-8 py-4">
+                        {loan.payment_voucher_url ? (
+                          <a href={loan.payment_voucher_url} target="_blank" rel="noreferrer" className="block w-12 h-12 rounded-lg border border-slate-200 overflow-hidden hover:scale-110 transition">
+                            <img src={loan.payment_voucher_url} className="w-full h-full object-cover" alt="Voucher" />
+                          </a>
+                        ) : 'Sin Voucher'}
+                      </td>
+                      <td className="px-6 sm:px-8 py-4 flex items-center gap-2">
+                        <button 
+                          onClick={() => handleConfirmPayment(loan.id)}
+                          className="px-3 py-2 bg-green-500 text-white rounded-xl text-[10px] font-black uppercase"
+                        >Confirmar</button>
+                        <button 
+                          onClick={() => handleReportInconsistency(loan)}
+                          className="px-3 py-2 bg-red-50 text-red-600 border border-red-100 rounded-xl text-[10px] font-black uppercase"
+                        >Reportar</button>
+                      </td>
+                    </tr>
+                  ))}
+                  {activeTab === 'disputes' && disputes.map(log => (
+                    <tr key={log.id} className="text-xs sm:text-sm hover:bg-slate-50/50 transition">
+                      <td className="px-6 sm:px-8 py-4 text-slate-400 font-mono text-[10px]">{new Date(log.created_at).toLocaleString()}</td>
+                      <td className="px-6 sm:px-8 py-4 font-bold">{log.referrer?.full_name}</td>
+                      <td className="px-6 sm:px-8 py-4 font-bold">{log.applicant?.full_name}</td>
+                      <td className="px-6 sm:px-8 py-4">
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${log.is_trustworthy ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                          {log.is_trustworthy ? 'Respaldado' : 'Rechazado'}
+                        </span>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              {((activeTab === 'approvals' && approvedLoans.length === 0) || 
+                (activeTab === 'verify_payments' && verifyPaymentsList.length === 0) ||
+                (activeTab === 'active_loans' && activeLoansList.length === 0)) && (
+                <div className="py-20 text-center text-slate-400 font-bold uppercase tracking-widest text-[10px]">
+                  No hay procesos pendientes en esta sección.
+                </div>
+              )}
             </div>
           </div>
         </div>

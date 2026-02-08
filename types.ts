@@ -1,5 +1,5 @@
 
-export type LoanStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'PAID' | 'DEFAULTED';
+export type LoanStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'PAID' | 'DEFAULTED' | 'VERIFIED';
 
 export interface UserProfile {
   id: string;
