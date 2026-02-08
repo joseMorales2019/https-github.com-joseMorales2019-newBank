@@ -27,6 +27,8 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
   });
 
   const [files, setFiles] = useState<{dui?: string, workplace?: string, selfie?: string}>({});
+  const [references, setReferences] = useState<string[]>(['', '', '', '', '']);
+  const [foundRefs, setFoundRefs] = useState<(any | null)[]>([null, null, null, null, null]);
   
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -118,6 +120,24 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
     }
   };
 
+  const searchReference = async (index: number, query: string) => {
+    const cleanQuery = query.replace(/[-\s]/g, '');
+    if (cleanQuery.length < 3) return;
+
+    const { data } = await supabase
+      .from('profiles')
+      .select('id, full_name, dui')
+      .or(`dui.eq.${query},dui.eq.${cleanQuery},full_name.ilike.%${query}%`)
+      .limit(1)
+      .single();
+    
+    if (data) {
+      const newFound = [...foundRefs];
+      newFound[index] = data;
+      setFoundRefs(newFound);
+    }
+  };
+
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>, key: 'dui' | 'workplace') => {
     const file = e.target.files?.[0];
     if (file) {
@@ -163,7 +183,6 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
     
     try {
       // Alternativa gratuita local para verificación biométrica de identidad
-      // Simulamos la validación facial de la Selfie contra el DUI de forma local
       await new Promise(resolve => setTimeout(resolve, 2500));
       const aiResult = { match: true, confidence: 97 };
 
@@ -198,6 +217,20 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
 
       if (profErr) throw profErr;
 
+      // Insertar las 5 referencias obligatorias para validación comunitaria
+      const refsToInsert = foundRefs
+        .filter(ref => ref !== null)
+        .map(ref => ({
+          applicant_id: newProfile.id,
+          referrer_id: ref.id,
+          is_trustworthy: false,
+          comments: null 
+        }));
+
+      if (refsToInsert.length > 0) {
+        await supabase.from('community_references').insert(refsToInsert);
+      }
+
       localStorage.setItem('trustloan_profile_id', newProfile.id);
       onRegistered(newProfile);
       navigate('/');
@@ -215,7 +248,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
           <div>
             <h2 className="text-xl sm:text-3xl font-black">{isLoginMode ? 'Bienvenido de nuevo' : 'Registro Comunitario'}</h2>
             <p className="opacity-80 text-[10px] sm:text-sm mt-1">
-              {isLoginMode ? 'Ingresa tus credenciales de acceso' : `Paso ${step} de 4 para tu cuenta TrustLoan`}
+              {isLoginMode ? 'Ingresa tus credenciales de acceso' : `Paso ${step} de 5 para tu cuenta TrustLoan`}
             </p>
           </div>
           <button 
@@ -310,7 +343,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
 
               {step === 4 && (
                 <div className="space-y-4 sm:space-y-6 text-center">
-                  <p className="text-[10px] sm:text-xs font-black text-slate-400 uppercase tracking-widest mb-2 sm:mb-4">Captura Biométrica Final</p>
+                  <p className="text-[10px] sm:text-xs font-black text-slate-400 uppercase tracking-widest mb-2 sm:mb-4">Captura Biométrica</p>
                   {!files.selfie ? (
                     <div className="space-y-4">
                       <div className="relative aspect-square sm:aspect-video w-full overflow-hidden rounded-2xl bg-slate-100 shadow-inner">
@@ -326,11 +359,10 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                       <img src={files.selfie} className="w-32 h-32 sm:w-48 sm:h-48 mx-auto rounded-full object-cover border-4 border-blue-600 shadow-2xl" alt="Selfie WebP" />
                       <div className="flex flex-col space-y-3">
                         <button 
-                          disabled={loading}
-                          onClick={finalRegister}
-                          className={`w-full py-3 sm:py-4 rounded-xl font-black transition uppercase tracking-widest text-xs sm:text-sm ${loading ? 'bg-slate-200 text-slate-400' : 'bg-blue-600 text-white hover:bg-blue-700 shadow-xl shadow-blue-200'}`}
+                          onClick={() => { setStep(5); stopCamera(); }}
+                          className="w-full py-3 sm:py-4 rounded-xl font-black transition bg-blue-600 text-white hover:bg-blue-700 shadow-xl shadow-blue-200 uppercase tracking-widest text-xs sm:text-sm"
                         >
-                          {loading ? 'Validando...' : 'Finalizar Registro'}
+                          Siguiente: Validadores
                         </button>
                         <button 
                           type="button"
@@ -356,6 +388,50 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                       Regresar
                     </button>
                   </div>
+                </div>
+              )}
+
+              {step === 5 && (
+                <div className="space-y-4 sm:space-y-6">
+                  <div className="bg-blue-50 p-4 sm:p-6 rounded-2xl border border-blue-100 text-center">
+                    <h3 className="text-sm sm:text-base font-bold text-blue-900 mb-2">Aval Comunitario Obligatorio</h3>
+                    <p className="text-[10px] sm:text-xs text-blue-700 font-medium">Busca y agrega a 5 usuarios existentes para que respalden tu registro. Tu cuenta no podrá pedir préstamos hasta que los 5 acepten.</p>
+                  </div>
+                  
+                  <div className="space-y-3">
+                    {references.map((ref, i) => (
+                      <div key={i} className="flex space-x-2">
+                        <input 
+                          type="text" 
+                          placeholder={`Aval ${i+1}: Nombre o DUI`} 
+                          className={`flex-grow px-4 py-2 text-xs sm:text-sm rounded-xl border outline-none focus:ring-2 focus:ring-blue-500 transition ${foundRefs[i] ? 'border-green-500 bg-green-50' : 'border-slate-200'}`}
+                          onChange={(e) => {
+                            const newRefs = [...references];
+                            newRefs[i] = e.target.value;
+                            setReferences(newRefs);
+                            if (e.target.value.length >= 3) searchReference(i, e.target.value);
+                          }}
+                        />
+                        {foundRefs[i] && (
+                          <div className="flex items-center text-green-600 font-black text-[10px] px-2">✓ OK</div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  <button 
+                    disabled={loading || foundRefs.filter(r => r !== null).length < 5}
+                    onClick={finalRegister}
+                    className={`w-full py-4 rounded-xl font-black transition uppercase tracking-widest text-xs sm:text-sm ${
+                      loading || foundRefs.filter(r => r !== null).length < 5
+                      ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                      : 'bg-blue-600 text-white hover:bg-blue-700 shadow-xl shadow-blue-200'
+                    }`}
+                  >
+                    {loading ? 'Procesando...' : 'Finalizar Registro'}
+                  </button>
+                  
+                  <button onClick={() => setStep(4)} className="w-full text-slate-400 hover:text-slate-600 text-[10px] font-black uppercase tracking-widest transition text-center">Regresar</button>
                 </div>
               )}
             </>

@@ -5,15 +5,44 @@ import { supabase } from '../supabase';
 import { Link } from 'react-router-dom';
 
 const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(0); // 0 means checking requirements
   const [loading, setLoading] = useState(false);
   const [analysis, setAnalysis] = useState<ReliabilityAnalysis | null>(null);
   const [error, setError] = useState('');
+  const [approvedCount, setApprovedCount] = useState(0);
+  const [checkingReqs, setCheckingReqs] = useState(true);
   const [references, setReferences] = useState<string[]>(['', '', '', '', '']);
   const [foundRefs, setFoundRefs] = useState<(any | null)[]>([null, null, null, null, null]);
   
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const checkTrustStatus = async () => {
+      setCheckingReqs(true);
+      try {
+        const { count, error: countErr } = await supabase
+          .from('community_references')
+          .select('*', { count: 'exact', head: true })
+          .eq('applicant_id', user.id)
+          .eq('is_trustworthy', true);
+        
+        if (countErr) throw countErr;
+        setApprovedCount(count || 0);
+        
+        if ((count || 0) >= 5) {
+          setStep(1);
+        } else {
+          setStep(-1); // Blocked state
+        }
+      } catch (err) {
+        console.error("Error verificando estatus de confianza:", err);
+      } finally {
+        setCheckingReqs(false);
+      }
+    };
+    checkTrustStatus();
+  }, [user.id]);
 
   const startCamera = async () => {
     try {
@@ -105,6 +134,39 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
     }
   };
 
+  if (checkingReqs) {
+    return (
+      <div className="flex flex-col items-center justify-center p-32 space-y-4">
+        <div className="w-12 h-12 border-4 border-blue-100 border-t-blue-600 rounded-full animate-spin"></div>
+        <p className="text-slate-400 font-black uppercase tracking-widest text-[10px]">Verificando estatus de confianza...</p>
+      </div>
+    );
+  }
+
+  if (step === -1) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-12 sm:py-24">
+        <div className="bg-white rounded-[2.5rem] shadow-2xl border border-slate-100 p-8 sm:p-16 text-center">
+          <div className="w-20 h-20 bg-orange-50 text-orange-500 rounded-full flex items-center justify-center mx-auto mb-8 shadow-inner">
+            <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+          </div>
+          <h2 className="text-2xl sm:text-4xl font-black text-slate-900 mb-4 tracking-tighter uppercase">Validación Insuficiente</h2>
+          <p className="text-slate-500 mb-8 text-sm sm:text-base leading-relaxed max-w-lg mx-auto font-medium">
+            Tu perfil aún no cuenta con los <span className="text-blue-600 font-black">5 avales comunitarios</span> necesarios para solicitar préstamos. Actualmente tienes <span className="font-black text-slate-800">{approvedCount} de 5</span> avales aprobados.
+          </p>
+          <div className="space-y-4">
+            <Link to="/comunidad" className="block w-full bg-blue-600 text-white py-4 rounded-xl font-black uppercase tracking-widest shadow-xl shadow-blue-100 hover:bg-blue-700 transition text-sm">
+              Ver Mis Avales en el Muro
+            </Link>
+            <Link to="/" className="block w-full text-slate-400 font-black uppercase tracking-widest text-[10px] hover:text-slate-600 transition">
+              Volver al Inicio
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-4xl mx-auto px-4 py-8 sm:py-12">
       <div className="mb-8 sm:mb-12">
@@ -119,7 +181,7 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
         <h2 className="text-lg sm:text-2xl font-bold text-slate-900 text-center sm:text-left">
           {step === 1 && "Verificación de Identidad"}
           {step === 2 && "Entrevista Biométrica (IA)"}
-          {step === 3 && "Aval Comunitario"}
+          {step === 3 && "Aval Comunitario Adicional"}
           {step === 4 && "Solicitud Finalizada"}
         </h2>
       </div>
@@ -132,7 +194,7 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
 
       {step === 1 && (
         <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-slate-200">
-          <p className="mb-6 text-slate-600 text-sm sm:text-base">Confirma tus documentos legales para continuar con la solicitud.</p>
+          <p className="mb-6 text-slate-600 text-sm sm:text-base">Confirma tus documentos legales para continuar con la solicitud de microcrédito.</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-8">
             <div className="p-4 border-2 border-dashed border-slate-200 rounded-xl hover:border-blue-400 transition">
               <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-2 text-center cursor-pointer">
@@ -205,8 +267,8 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
           )}
 
           <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-slate-200">
-            <h3 className="text-base sm:text-lg font-bold mb-2 sm:mb-4">Validación Comunitaria</h3>
-            <p className="text-[10px] sm:text-sm text-slate-500 mb-6 italic">Busca 3 usuarios por Nombre o DUI para respaldarte.</p>
+            <h3 className="text-base sm:text-lg font-bold mb-2 sm:mb-4">Validación Comunitaria Específica</h3>
+            <p className="text-[10px] sm:text-sm text-slate-500 mb-6 italic">Busca otros usuarios que respalden este pedido específico de dinero.</p>
             <div className="space-y-3 sm:space-y-4">
               {references.map((ref, i) => (
                 <div key={i} className="group">
@@ -243,7 +305,7 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
               {loading ? 'Procesando...' : 'Confirmar Solicitud'}
             </button>
             {foundRefs.filter(r => r !== null).length < 3 && (
-              <p className="text-center text-[10px] text-red-500 mt-4 font-medium uppercase tracking-widest">Se requieren 3 avales para continuar</p>
+              <p className="text-center text-[10px] text-red-500 mt-4 font-medium uppercase tracking-widest">Se requieren 3 avales adicionales para el préstamo</p>
             )}
           </div>
         </div>
