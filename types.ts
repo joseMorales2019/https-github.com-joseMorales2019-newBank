@@ -1,5 +1,6 @@
 
 export type LoanStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'PAID' | 'DEFAULTED' | 'VERIFIED';
+export type SavingStatus = 'PENDING' | 'ACTIVE' | 'RETURNED';
 
 export interface UserProfile {
   id: string;
@@ -28,6 +29,22 @@ export interface Loan {
   analysis_score?: number;
   analysis_summary?: string;
   user_profile?: UserProfile;
+}
+
+export interface Saving {
+  id: string;
+  user_id: string;
+  amount: number;
+  status: SavingStatus;
+  voucher_url: string;
+  return_voucher_url?: string;
+  deposit_date: string;
+  deposit_time: string;
+  depositor_name: string;
+  depositor_dui: string;
+  approved_at?: string;
+  created_at: string;
+  user?: UserProfile;
 }
 
 export interface Reference {

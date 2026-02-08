@@ -10,6 +10,7 @@ import Admin from './pages/Admin';
 import Register from './pages/Register';
 import CommunityActivity from './pages/CommunityActivity';
 import Profile from './pages/Profile';
+import Savings from './pages/Savings';
 
 const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, onSignOut }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -29,10 +30,11 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
 
   const navLinks = [
     { to: "/", label: "Inicio", icon: "🏠" },
-    { to: "/morosos", label: "Lista pública", icon: "📋" },
     ...(user ? [
+      { to: "/morosos", label: "Lista pública", icon: "📋" },
       { to: "/comunidad", label: "Validaciones", icon: "🤝" },
       { to: "/apply", label: "Pedido", icon: "💸" },
+      { to: "/ahorros", label: "Mis Ahorros", icon: "💰" },
       { to: "/payments", label: "Mis Pagos", icon: "💳" },
       { to: "/profile", label: "Mi Perfil", icon: "👤" },
       ...(user.is_admin ? [{ to: "/admin", label: "Admin", icon: "⚙️" }] : [])
@@ -54,9 +56,8 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
 
           <div className="hidden md:flex items-center space-x-1 lg:space-x-4">
             <Link to="/" className={`px-3 py-2 rounded-xl text-xs lg:text-sm font-bold transition-all ${location.pathname === '/' ? 'text-blue-600 bg-blue-50' : 'text-slate-600 hover:text-blue-600 hover:bg-slate-50'}`}>Inicio</Link>
-            <Link to="/morosos" className={`px-3 py-2 rounded-xl text-xs lg:text-sm font-bold transition-all ${location.pathname === '/morosos' ? 'text-blue-600 bg-blue-50' : 'text-slate-600 hover:text-blue-600 hover:bg-slate-50'}`}>Lista pública</Link>
             
-            {user && navLinks.slice(2).map((link) => (
+            {user && navLinks.slice(1).map((link) => (
               <Link 
                 key={link.to} 
                 to={link.to}
@@ -233,10 +234,11 @@ const App: React.FC = () => {
         <main className="flex-grow">
           <Routes>
             <Route path="/" element={<Dashboard user={userProfile} />} />
-            <Route path="/morosos" element={<PublicDefaulters />} />
+            <Route path="/morosos" element={<PublicDefaulters user={userProfile} />} />
             <Route path="/register" element={<Register onRegistered={(p) => setUserProfile(p)} />} />
             <Route path="/comunidad" element={userProfile ? <CommunityActivity user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/apply" element={userProfile ? <LoanApplication user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/ahorros" element={userProfile ? <Savings user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/payments" element={userProfile ? <Payments user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/profile" element={userProfile ? <Profile user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/admin" element={userProfile?.is_admin ? <Admin user={userProfile} /> : <Navigate to="/" />} />
