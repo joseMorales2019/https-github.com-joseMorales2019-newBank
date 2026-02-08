@@ -24,6 +24,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
     phone: '',
     address: '',
     workplace: '',
+    bankAccount: '',
   });
 
   const [files, setFiles] = useState<{dui?: string, workplace?: string, selfie?: string}>({});
@@ -162,11 +163,10 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
     setError('');
     
     try {
-      // Inicialización siguiendo el estándar de seguridad y despliegue
       const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
       
       const response = await ai.models.generateContent({
-        model: 'gemini-3-pro-preview', // Uso de Pro para mayor confianza en el match biométrico
+        model: 'gemini-3-pro-preview',
         contents: {
           parts: [
             { text: `Compara estas dos imágenes: la identificación DUI y la selfie. ¿Es la misma persona? Responde con un JSON { "match": boolean, "confidence": number }` },
@@ -201,6 +201,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
         phone: formData.phone,
         address: formData.address,
         workplace: formData.workplace,
+        bank_account: formData.bankAccount,
         reliability_score: 50,
         dui_url: duiUrl,
         profile_image_url: selfieUrl
@@ -273,6 +274,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                   <input type="text" placeholder="DUI (00000000-0)" className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.dui} onChange={e => setFormData({...formData, dui: e.target.value})} />
                   <input type="email" placeholder="Correo Electrónico" className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
                   <input type="tel" placeholder="Teléfono" className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
+                  <input type="text" placeholder="Número de Cuenta (Donde recibirás el dinero)" className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.bankAccount} onChange={e => setFormData({...formData, bankAccount: e.target.value})} />
                   <button onClick={() => setStep(2)} className="w-full bg-blue-600 text-white py-3 sm:py-4 rounded-xl font-bold hover:bg-blue-700 transition shadow-lg shadow-blue-100 text-sm sm:text-base">Siguiente: Documentos</button>
                 </div>
               )}

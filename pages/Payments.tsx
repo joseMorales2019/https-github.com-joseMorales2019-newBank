@@ -9,6 +9,31 @@ const Payments: React.FC<{ user: any }> = ({ user }) => {
   const [processing, setProcessing] = useState<string | null>(null);
   const [paymentVouchers, setPaymentVouchers] = useState<Record<string, string>>({});
 
+  const calculateTotal = (loan: any) => {
+    const baseAmount = 25;
+    const interest = 5; // 20% de $25
+    let penalty = 0;
+    
+    const dueDate = new Date(loan.due_date);
+    const now = new Date();
+    
+    if (now > dueDate) {
+      // Calcular diferencia en meses
+      const monthsDiff = (now.getFullYear() - dueDate.getFullYear()) * 12 + (now.getMonth() - dueDate.getMonth());
+      // Si ya pasó al menos un día del vencimiento, se aplica la primera multa
+      // y se incrementa cada mes calendario
+      penalty = (Math.max(0, monthsDiff) + 1) * 10;
+    }
+    
+    return {
+      total: baseAmount + interest + penalty,
+      capital: baseAmount,
+      interest: interest,
+      penalty: penalty,
+      isLate: penalty > 0
+    };
+  };
+
   const base64ToBlob = (base64: string, contentType: string) => {
     const byteCharacters = atob(base64.split(',')[1]);
     const byteNumbers = new Array(byteCharacters.length);
@@ -77,8 +102,6 @@ const Payments: React.FC<{ user: any }> = ({ user }) => {
         const blob = base64ToBlob(voucherBase64, 'image/webp');
         const fileName = `${loanId}_pagado.webp`;
         await supabase.storage.from('newBankImagesComprobantePagadoPrestamo').upload(fileName, blob, { upsert: true });
-        
-        // Obtener la URL pública para vincularla al préstamo
         paymentVoucherUrl = supabase.storage.from('newBankImagesComprobantePagadoPrestamo').getPublicUrl(fileName).data.publicUrl;
       }
 
@@ -112,71 +135,86 @@ const Payments: React.FC<{ user: any }> = ({ user }) => {
 
       {activeLoans.length > 0 ? (
         <div className="space-y-6">
-          {activeLoans.map(loan => (
-            <div key={loan.id} className="bg-white rounded-[2rem] shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden">
-              <div className="p-8">
-                <div className="flex justify-between items-start mb-10">
-                  <div>
-                    <span className={`inline-block px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest mb-3 ${
-                      loan.status === 'APPROVED' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
-                    }`}>
-                      {loan.status === 'APPROVED' ? 'Desembolsado' : 'En Revisión'}
-                    </span>
-                    <h3 className="text-3xl font-black text-slate-900">ID: {loan.id.slice(0,8).toUpperCase()}</h3>
+          {activeLoans.map(loan => {
+            const breakdown = calculateTotal(loan);
+            return (
+              <div key={loan.id} className="bg-white rounded-[2rem] shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden">
+                <div className="p-8">
+                  <div className="flex justify-between items-start mb-10">
+                    <div>
+                      <span className={`inline-block px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest mb-3 ${
+                        loan.status === 'APPROVED' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
+                      }`}>
+                        {loan.status === 'APPROVED' ? 'Desembolsado' : 'En Revisión'}
+                      </span>
+                      <h3 className="text-3xl font-black text-slate-900">ID: {loan.id.slice(0,8).toUpperCase()}</h3>
+                      <p className="text-xs text-slate-400 mt-1 font-bold">Vence: {new Date(loan.due_date).toLocaleDateString()}</p>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-xs font-bold text-slate-400 uppercase mb-1">Total a Pagar</div>
+                      <div className={`text-4xl font-black ${breakdown.isLate ? 'text-red-600' : 'text-slate-900'}`}>${breakdown.total.toFixed(2)}</div>
+                    </div>
                   </div>
-                  <div className="text-right">
-                    <div className="text-xs font-bold text-slate-400 uppercase mb-1">Total a Pagar</div>
-                    <div className="text-4xl font-black text-slate-900">${loan.amount.toFixed(2)}</div>
-                  </div>
-                </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-10">
-                  <div className="bg-slate-50 p-6 rounded-3xl border border-slate-100">
-                    <h4 className="text-[10px] font-black text-slate-400 uppercase mb-4 tracking-widest">Canales de Pago</h4>
-                    <ul className="space-y-3">
-                      <li className="flex justify-between items-center text-sm">
-                        <span className="font-bold text-slate-600">Chivo Wallet:</span>
-                        <span className="font-mono text-blue-600 font-black">7788-9900</span>
-                      </li>
-                      <li className="flex justify-between items-center text-sm">
-                        <span className="font-bold text-slate-600">Tigo Money:</span>
-                        <span className="font-mono text-blue-600 font-black">7700-1122</span>
-                      </li>
-                    </ul>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-10">
+                    <div className="bg-slate-50 p-6 rounded-3xl border border-slate-100">
+                      <h4 className="text-[10px] font-black text-slate-400 uppercase mb-4 tracking-widest">Canales de Pago Oficiales</h4>
+                      <ul className="space-y-3">
+                        <li className="flex justify-between items-center text-sm p-3 bg-white rounded-xl border border-blue-100">
+                          <span className="font-bold text-slate-600">Banco Agrícola:</span>
+                          <span className="font-mono text-blue-600 font-black">3720591608</span>
+                        </li>
+                        <li className="flex justify-between items-center text-xs p-2">
+                          <span className="font-bold text-slate-500 italic">Desglose:</span>
+                          <span className="text-slate-400">$25 Cap + $5 Int {breakdown.penalty > 0 && `+ $${breakdown.penalty} Mora`}</span>
+                        </li>
+                        <li className="flex justify-between items-center text-sm">
+                          <span className="font-bold text-slate-600">Chivo / Tigo:</span>
+                          <span className="font-mono text-slate-400">7788-9900</span>
+                        </li>
+                      </ul>
+                    </div>
+                    
+                    <div className="bg-white p-6 rounded-3xl border border-slate-100 flex flex-col items-center justify-center border-dashed border-2">
+                      <p className="text-[10px] font-black text-slate-400 uppercase mb-4 text-center">Sube tu Comprobante</p>
+                      <label className="cursor-pointer bg-slate-900 text-white px-6 py-2 rounded-xl text-xs font-black uppercase tracking-widest hover:bg-black transition text-center">
+                        Seleccionar Archivo
+                        <input type="file" className="hidden" accept="image/*" onChange={(e) => handleVoucherFile(loan.id, e)} />
+                      </label>
+                      {paymentVouchers[loan.id] && (
+                        <div className="mt-4 flex items-center gap-2">
+                          <img src={paymentVouchers[loan.id]} alt="Voucher" className="w-10 h-10 object-cover rounded-lg border" />
+                          <span className="text-[10px] font-black text-green-600 uppercase">✓ Cargado</span>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  
-                  <div className="bg-white p-6 rounded-3xl border border-slate-100 flex flex-col items-center justify-center border-dashed border-2">
-                    <p className="text-[10px] font-black text-slate-400 uppercase mb-4 text-center">Sube tu Comprobante</p>
-                    <label className="cursor-pointer bg-slate-900 text-white px-6 py-2 rounded-xl text-xs font-black uppercase tracking-widest hover:bg-black transition">
-                      Seleccionar Archivo
-                      <input type="file" className="hidden" accept="image/*" onChange={(e) => handleVoucherFile(loan.id, e)} />
-                    </label>
-                    {paymentVouchers[loan.id] && (
-                      <div className="mt-4 flex items-center gap-2">
-                        <img src={paymentVouchers[loan.id]} alt="Voucher" className="w-10 h-10 object-cover rounded-lg border" />
-                        <span className="text-[10px] font-black text-green-600 uppercase">✓ Cargado</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
 
-                <button 
-                  onClick={() => handlePayment(loan.id)}
-                  disabled={processing === loan.id || !paymentVouchers[loan.id]}
-                  className={`w-full py-5 rounded-2xl font-black uppercase tracking-widest transition shadow-xl ${
-                    processing === loan.id || !paymentVouchers[loan.id]
-                    ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                    : 'bg-blue-600 text-white hover:bg-blue-700 shadow-blue-100'
-                  }`}
-                >
-                  {processing === loan.id ? 'Sincronizando Transacción...' : 'Confirmar Pago Efectuado'}
-                </button>
-                {!paymentVouchers[loan.id] && (
-                  <p className="text-center text-[10px] text-red-400 font-black uppercase mt-4 tracking-widest">Debes subir el comprobante para habilitar el pago</p>
-                )}
+                  <button 
+                    onClick={() => handlePayment(loan.id)}
+                    disabled={processing === loan.id || !paymentVouchers[loan.id]}
+                    className={`w-full py-5 rounded-2xl font-black uppercase tracking-widest transition shadow-xl ${
+                      processing === loan.id || !paymentVouchers[loan.id]
+                      ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                      : 'bg-blue-600 text-white hover:bg-blue-700 shadow-blue-100'
+                    }`}
+                  >
+                    {processing === loan.id ? 'Sincronizando Transacción...' : 'Confirmar Pago Efectuado'}
+                  </button>
+                  {breakdown.isLate && (
+                    <div className="mt-4 p-3 bg-red-50 rounded-xl border border-red-100">
+                      <p className="text-[10px] text-red-600 font-black uppercase text-center tracking-widest">
+                        Préstamo vencido: Se aplicó penalización de $10.00 por mes de mora.
+                      </p>
+                    </div>
+                  )}
+                  {!paymentVouchers[loan.id] && (
+                    <p className="text-center text-[10px] text-red-400 font-black uppercase mt-4 tracking-widest">Debes subir el comprobante para habilitar el pago</p>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <div className="bg-white p-16 rounded-[3rem] border-2 border-dashed border-slate-100 text-center">

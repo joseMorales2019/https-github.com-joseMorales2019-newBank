@@ -9,9 +9,12 @@ export interface UserProfile {
   phone: string;
   address: string;
   workplace?: string;
+  bank_account?: string;
   is_admin: boolean;
   reliability_score: number;
   created_at: string;
+  profile_image_url?: string;
+  dui_url?: string;
 }
 
 export interface Loan {

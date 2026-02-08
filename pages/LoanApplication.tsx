@@ -261,9 +261,9 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
             Tu solicitud de <strong>$25.00</strong> ha sido procesada correctamente.
           </p>
           <div className="bg-blue-600 text-white p-5 sm:p-6 rounded-2xl mb-8 sm:mb-10 shadow-xl shadow-blue-200">
-            <h4 className="font-bold text-[10px] uppercase tracking-[0.2em] mb-2 sm:mb-4 opacity-80">Total a Pagar</h4>
-            <div className="text-2xl sm:text-3xl font-black">$25.25</div>
-            <div className="text-[10px] mt-2 opacity-80">Vence en 7 días hábiles.</div>
+            <h4 className="font-bold text-[10px] uppercase tracking-[0.2em] mb-2 sm:mb-4 opacity-80">Total a Pagar (Incluye 20% Interés)</h4>
+            <div className="text-2xl sm:text-3xl font-black">$30.00</div>
+            <div className="text-[10px] mt-2 opacity-80">Vence en 7 días hábiles. Penalidad de $10/mes tras el corte.</div>
           </div>
           <Link to="/" className="inline-block bg-slate-900 text-white px-8 sm:px-10 py-3 sm:py-4 rounded-xl font-bold hover:bg-black transition transform text-sm sm:text-base">
             Volver al Inicio
