@@ -1,0 +1,196 @@
+
+import React, { useState, useEffect } from 'react';
+import { supabase } from '../supabase';
+import { Link } from 'react-router-dom';
+
+const Payments: React.FC<{ user: any }> = ({ user }) => {
+  const [activeLoans, setActiveLoans] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [processing, setProcessing] = useState<string | null>(null);
+  const [paymentVouchers, setPaymentVouchers] = useState<Record<string, string>>({});
+
+  const base64ToBlob = (base64: string, contentType: string) => {
+    const byteCharacters = atob(base64.split(',')[1]);
+    const byteNumbers = new Array(byteCharacters.length);
+    for (let i = 0; i < byteCharacters.length; i++) {
+      byteNumbers[i] = byteCharacters.charCodeAt(i);
+    }
+    const byteArray = new Uint8Array(byteNumbers);
+    return new Blob([byteArray], { type: contentType });
+  };
+
+  const convertToWebP = (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = (event) => {
+        const img = new Image();
+        img.src = event.target?.result as string;
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.width;
+          canvas.height = img.height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return reject('No ctx');
+          ctx.drawImage(img, 0, 0);
+          resolve(canvas.toDataURL('image/webp', 0.8));
+        };
+      };
+      reader.onerror = reject;
+    });
+  };
+
+  useEffect(() => {
+    const fetchLoans = async () => {
+      const { data } = await supabase
+        .from('loans')
+        .select('*')
+        .eq('user_id', user.id)
+        .in('status', ['APPROVED', 'PENDING'])
+        .order('created_at', { ascending: false });
+      
+      if (data) setActiveLoans(data);
+      setLoading(false);
+    };
+    fetchLoans();
+  }, [user.id]);
+
+  const handleVoucherFile = async (loanId: string, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      try {
+        const webpData = await convertToWebP(file);
+        setPaymentVouchers(prev => ({ ...prev, [loanId]: webpData }));
+      } catch (err) {
+        console.error("Error converting to WebP:", err);
+      }
+    }
+  };
+
+  const handlePayment = async (loanId: string) => {
+    setProcessing(loanId);
+    try {
+      const voucherBase64 = paymentVouchers[loanId];
+      let paymentVoucherUrl = null;
+
+      if (voucherBase64) {
+        const blob = base64ToBlob(voucherBase64, 'image/webp');
+        const fileName = `${loanId}_pagado.webp`;
+        await supabase.storage.from('newBankImagesComprobantePagadoPrestamo').upload(fileName, blob, { upsert: true });
+        
+        // Obtener la URL pública para vincularla al préstamo
+        paymentVoucherUrl = supabase.storage.from('newBankImagesComprobantePagadoPrestamo').getPublicUrl(fileName).data.publicUrl;
+      }
+
+      const { error } = await supabase
+        .from('loans')
+        .update({ 
+          status: 'PAID',
+          payment_voucher_url: paymentVoucherUrl
+        })
+        .eq('id', loanId);
+      
+      if (error) throw error;
+      setActiveLoans(prev => prev.filter(l => l.id !== loanId));
+      alert('Pago registrado con éxito. Gracias por mantener tu confiabilidad.');
+    } catch (err: any) {
+      console.error(err);
+      alert('Error al procesar el pago.');
+    } finally {
+      setProcessing(null);
+    }
+  };
+
+  if (loading) return <div className="p-20 text-center animate-pulse font-black uppercase tracking-widest text-slate-400 text-xs">Sincronizando estados financieros...</div>;
+
+  return (
+    <div className="max-w-4xl mx-auto px-4 py-12">
+      <div className="mb-10">
+        <h2 className="text-4xl font-black text-slate-900 tracking-tighter">Mi Billetera</h2>
+        <p className="text-slate-500 font-medium mt-2">Mantén tu score de confiabilidad alto pagando a tiempo.</p>
+      </div>
+
+      {activeLoans.length > 0 ? (
+        <div className="space-y-6">
+          {activeLoans.map(loan => (
+            <div key={loan.id} className="bg-white rounded-[2rem] shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden">
+              <div className="p-8">
+                <div className="flex justify-between items-start mb-10">
+                  <div>
+                    <span className={`inline-block px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest mb-3 ${
+                      loan.status === 'APPROVED' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
+                    }`}>
+                      {loan.status === 'APPROVED' ? 'Desembolsado' : 'En Revisión'}
+                    </span>
+                    <h3 className="text-3xl font-black text-slate-900">ID: {loan.id.slice(0,8).toUpperCase()}</h3>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-xs font-bold text-slate-400 uppercase mb-1">Total a Pagar</div>
+                    <div className="text-4xl font-black text-slate-900">${loan.amount.toFixed(2)}</div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-10">
+                  <div className="bg-slate-50 p-6 rounded-3xl border border-slate-100">
+                    <h4 className="text-[10px] font-black text-slate-400 uppercase mb-4 tracking-widest">Canales de Pago</h4>
+                    <ul className="space-y-3">
+                      <li className="flex justify-between items-center text-sm">
+                        <span className="font-bold text-slate-600">Chivo Wallet:</span>
+                        <span className="font-mono text-blue-600 font-black">7788-9900</span>
+                      </li>
+                      <li className="flex justify-between items-center text-sm">
+                        <span className="font-bold text-slate-600">Tigo Money:</span>
+                        <span className="font-mono text-blue-600 font-black">7700-1122</span>
+                      </li>
+                    </ul>
+                  </div>
+                  
+                  <div className="bg-white p-6 rounded-3xl border border-slate-100 flex flex-col items-center justify-center border-dashed border-2">
+                    <p className="text-[10px] font-black text-slate-400 uppercase mb-4 text-center">Sube tu Comprobante</p>
+                    <label className="cursor-pointer bg-slate-900 text-white px-6 py-2 rounded-xl text-xs font-black uppercase tracking-widest hover:bg-black transition">
+                      Seleccionar Archivo
+                      <input type="file" className="hidden" accept="image/*" onChange={(e) => handleVoucherFile(loan.id, e)} />
+                    </label>
+                    {paymentVouchers[loan.id] && (
+                      <div className="mt-4 flex items-center gap-2">
+                        <img src={paymentVouchers[loan.id]} alt="Voucher" className="w-10 h-10 object-cover rounded-lg border" />
+                        <span className="text-[10px] font-black text-green-600 uppercase">✓ Cargado</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <button 
+                  onClick={() => handlePayment(loan.id)}
+                  disabled={processing === loan.id || !paymentVouchers[loan.id]}
+                  className={`w-full py-5 rounded-2xl font-black uppercase tracking-widest transition shadow-xl ${
+                    processing === loan.id || !paymentVouchers[loan.id]
+                    ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                    : 'bg-blue-600 text-white hover:bg-blue-700 shadow-blue-100'
+                  }`}
+                >
+                  {processing === loan.id ? 'Sincronizando Transacción...' : 'Confirmar Pago Efectuado'}
+                </button>
+                {!paymentVouchers[loan.id] && (
+                  <p className="text-center text-[10px] text-red-400 font-black uppercase mt-4 tracking-widest">Debes subir el comprobante para habilitar el pago</p>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="bg-white p-16 rounded-[3rem] border-2 border-dashed border-slate-100 text-center">
+          <div className="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-6">
+            <svg className="w-10 h-10 text-slate-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <h3 className="text-xl font-bold text-slate-400">No tienes pagos pendientes</h3>
+          <Link to="/apply" className="mt-4 inline-block text-blue-600 font-black uppercase tracking-widest text-xs hover:underline">¿Necesitas un nuevo crédito de $25?</Link>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default Payments;
