@@ -1,7 +1,8 @@
 
 import { GoogleGenAI, Type } from "@google/genai";
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY || '' });
+// Obtenemos la API Key exclusivamente de la variable de entorno configurada
+const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
 export interface ReliabilityAnalysis {
   is_trustworthy: boolean;
@@ -14,11 +15,12 @@ export const analyzeReliability = async (
   prompt: string,
   imageData?: string
 ): Promise<ReliabilityAnalysis> => {
-  const model = 'gemini-3-flash-preview';
+  // Usamos Gemini 3 Pro para tareas de razonamiento complejo sobre confiabilidad
+  const model = 'gemini-3-pro-preview';
   
-  const contents: any[] = [{ text: prompt }];
+  const parts: any[] = [{ text: prompt }];
   if (imageData) {
-    contents.push({
+    parts.push({
       inlineData: {
         mimeType: 'image/jpeg',
         data: imageData.split(',')[1],
@@ -28,7 +30,7 @@ export const analyzeReliability = async (
 
   const response = await ai.models.generateContent({
     model,
-    contents: { parts: contents },
+    contents: { parts },
     config: {
       responseMimeType: "application/json",
       responseSchema: {
@@ -47,5 +49,6 @@ export const analyzeReliability = async (
     }
   });
 
+  // La propiedad .text devuelve el string generado directamente
   return JSON.parse(response.text || '{}');
 };

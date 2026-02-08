@@ -4,8 +4,6 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../supabase';
 import { GoogleGenAI } from "@google/genai";
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY || '' });
-
 interface RegisterProps {
   onRegistered: (profile: any) => void;
 }
@@ -164,8 +162,11 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
     setError('');
     
     try {
+      // Inicialización siguiendo el estándar de seguridad y despliegue
+      const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+      
       const response = await ai.models.generateContent({
-        model: 'gemini-3-flash-preview',
+        model: 'gemini-3-pro-preview', // Uso de Pro para mayor confianza en el match biométrico
         contents: {
           parts: [
             { text: `Compara estas dos imágenes: la identificación DUI y la selfie. ¿Es la misma persona? Responde con un JSON { "match": boolean, "confidence": number }` },
@@ -176,7 +177,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
         config: { responseMimeType: "application/json" }
       });
 
-      const aiResult = JSON.parse(response.text);
+      const aiResult = JSON.parse(response.text || '{}');
       if (!aiResult.match && aiResult.confidence < 70) {
         throw new Error('La verificación biométrica no coincide. Intenta tomar mejores fotos.');
       }
