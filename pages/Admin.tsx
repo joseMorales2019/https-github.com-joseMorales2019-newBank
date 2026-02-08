@@ -102,6 +102,24 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
     }
   };
 
+  const handleSetTrustworthy = async (profileId: string) => {
+    if (!confirm("¿Marcar a este usuario como 100% confiable manualmente?")) return;
+    setActionLoading(profileId);
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ reliability_score: 100 })
+        .eq('id', profileId);
+      
+      if (error) throw error;
+      fetchAdminData();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   const fetchAdminData = async () => {
     setLoading(true);
     try {
@@ -397,6 +415,13 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                       <td className="px-6 sm:px-8 py-4">
                         <div className="flex items-center gap-2">
                           <button className="px-2 py-1 bg-slate-100 text-slate-600 rounded text-[10px] font-black uppercase">Ver Perfil</button>
+                          <button 
+                            disabled={actionLoading === u.id}
+                            onClick={() => handleSetTrustworthy(u.id)}
+                            className="px-2 py-1 bg-green-100 text-green-700 rounded text-[10px] font-black uppercase hover:bg-green-200 transition"
+                          >
+                            Hacer Confiable
+                          </button>
                           <button 
                             disabled={actionLoading === u.id}
                             onClick={() => handleToggleHide(u.id, u.is_hidden)}

@@ -197,18 +197,9 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
 const App: React.FC = () => {
   const [userProfile, setUserProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [needsApiKey, setNeedsApiKey] = useState(false);
 
   useEffect(() => {
     const initApp = async () => {
-      // Verificación de clave de API obligatoria para producción en AI Studio
-      if (typeof window !== 'undefined' && (window as any).aistudio) {
-        const hasKey = await (window as any).aistudio.hasSelectedApiKey();
-        if (!hasKey) {
-          setNeedsApiKey(true);
-        }
-      }
-
       const storedId = localStorage.getItem('trustloan_profile_id');
       if (storedId) {
         const { data } = await supabase
@@ -233,46 +224,7 @@ const App: React.FC = () => {
     window.location.href = '/';
   };
 
-  const handleOpenKeySelector = async () => {
-    if ((window as any).aistudio) {
-      await (window as any).aistudio.openSelectKey();
-      setNeedsApiKey(false);
-    }
-  };
-
   if (loading) return null;
-
-  if (needsApiKey) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="bg-white p-8 sm:p-12 rounded-[2.5rem] shadow-2xl border border-slate-100 max-w-md w-full text-center">
-          <div className="w-20 h-20 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-8 shadow-inner">
-            <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17.001l-2 1a1 1 0 01-1.118-1.553L9.122 15h-.244a2 2 0 01-1.789-1.106l-1.447-2.894A2 2 0 016.142 9V7a2 2 0 012-2h.93a4 4 0 017.14 0h.93a2 2 0 012 2v2z" /></svg>
-          </div>
-          <h2 className="text-2xl font-black text-slate-900 mb-4 tracking-tighter uppercase">Clave de API Requerida</h2>
-          <p className="text-slate-500 mb-10 text-sm leading-relaxed font-medium">
-            Para garantizar la seguridad y el funcionamiento de la Inteligencia Artificial en producción, debes seleccionar una clave de API válida vinculada a un proyecto con facturación.
-          </p>
-          <button 
-            onClick={handleOpenKeySelector}
-            className="w-full bg-blue-600 text-white py-5 rounded-2xl font-black uppercase tracking-widest shadow-xl shadow-blue-100 hover:bg-blue-700 transition active:scale-[0.98]"
-          >
-            Configurar Clave Ahora
-          </button>
-          <div className="mt-8">
-            <a 
-              href="https://ai.google.dev/gemini-api/docs/billing" 
-              target="_blank" 
-              rel="noreferrer"
-              className="text-[10px] font-black text-slate-400 uppercase tracking-widest hover:text-blue-600 transition underline"
-            >
-              Documentación sobre Facturación
-            </a>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <HashRouter>
