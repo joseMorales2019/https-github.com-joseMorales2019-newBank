@@ -105,27 +105,33 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
   const handleSetTrustworthy = async (profileId: string) => {
     setActionLoading(profileId);
     
-    // Actualización optimista: asumimos éxito para respuesta inmediata en UI
+    // Actualización optimista inmediata
     setUsers(prev => prev.map(u => u.id === profileId ? { ...u, reliability_score: 100, calculated_status: 'Solvente' } : u));
     
     try {
-      // 1. Actualizar el score de confiabilidad en el perfil
-      const { error: profileError } = await supabase
+      // 1. Actualizar el score de confiabilidad
+      await supabase
         .from('profiles')
         .update({ reliability_score: 100 })
         .eq('id', profileId);
       
-      if (profileError) throw profileError;
-
-      // 2. Rehabilitar al usuario: convertir sus deudas en mora a PAGADO
-      // Esto hace que el 'calculated_status' en el dashboard cambie de 'Moroso' a 'Solvente'
+      // 2. Limpiar préstamos en mora (esto quita el estado "Moroso" de la lista pública y dashboard)
       await supabase
         .from('loans')
         .update({ status: 'PAID' })
         .eq('user_id', profileId)
         .eq('status', 'DEFAULTED');
 
-      // 3. Sincronizar datos para asegurar integridad
+      // 3. Limpiar referencias negativas (esto quita el bloqueo de "Cuenta Inhabilitada" en LoanApplication.tsx)
+      await supabase
+        .from('community_references')
+        .update({ 
+          is_trustworthy: true, 
+          comments: 'Perfil rehabilitado manualmente por Administración.' 
+        })
+        .eq('applicant_id', profileId);
+
+      // Sincronizar datos globales
       await fetchAdminData();
     } catch (err) {
       console.error("Error al rehabilitar usuario:", err);
