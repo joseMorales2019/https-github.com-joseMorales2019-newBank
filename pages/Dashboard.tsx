@@ -27,21 +27,24 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
     const fetchTrustNetwork = async () => {
       setLoadingMap(true);
       try {
-        // Obtener perfiles
-        const { data: profiles } = await supabase.from('profiles').select('id, full_name, profile_image_url');
+        // Obtener perfiles incluyendo el estado de visibilidad
+        const { data: profiles } = await supabase.from('profiles').select('id, full_name, profile_image_url, is_hidden');
         // Obtener préstamos para determinar morosidad
         const { data: loans } = await supabase.from('loans').select('user_id, status');
         // Obtener referencias para las conexiones
         const { data: references } = await supabase.from('community_references').select('applicant_id, referrer_id');
 
         if (profiles) {
+          // Filtrar usuarios ocultos del mapa
+          const visibleProfiles = profiles.filter(p => !p.is_hidden);
+          
           const defaulterIds = new Set(
             loans?.filter(l => l.status === 'DEFAULTED').map(l => l.user_id) || []
           );
 
-          // Generar posiciones semi-aleatorias para el mapa
-          const newNodes: Node[] = profiles.map((p, i) => {
-            const angle = (i / profiles.length) * 2 * Math.PI;
+          // Generar posiciones semi-aleatorias para el mapa basado solo en perfiles visibles
+          const newNodes: Node[] = visibleProfiles.map((p, i) => {
+            const angle = (i / visibleProfiles.length) * 2 * Math.PI;
             const radius = 180 + Math.random() * 40;
             return {
               id: p.id,
@@ -53,6 +56,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
             };
           });
 
+          // Solo crear aristas entre nodos que son visibles
           const newEdges: Edge[] = (references || [])
             .filter(r => newNodes.find(n => n.id === r.applicant_id) && newNodes.find(n => n.id === r.referrer_id))
             .map(r => ({

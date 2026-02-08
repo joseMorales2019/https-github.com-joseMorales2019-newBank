@@ -85,6 +85,23 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
     }
   };
 
+  const handleToggleHide = async (profileId: string, currentStatus: boolean) => {
+    setActionLoading(profileId);
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ is_hidden: !currentStatus })
+        .eq('id', profileId);
+      
+      if (error) throw error;
+      fetchAdminData();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   const fetchAdminData = async () => {
     setLoading(true);
     try {
@@ -378,7 +395,18 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                       <td className="px-6 sm:px-8 py-4 text-slate-500 font-mono">{u.dui}</td>
                       <td className="px-6 sm:px-8 py-4"><span className="px-2 py-0.5 bg-blue-100 text-blue-700 rounded text-[10px] font-black">{u.reliability_score}%</span></td>
                       <td className="px-6 sm:px-8 py-4">
-                        <button className="px-2 py-1 bg-slate-100 text-slate-600 rounded text-[10px] font-black uppercase">Ver Perfil</button>
+                        <div className="flex items-center gap-2">
+                          <button className="px-2 py-1 bg-slate-100 text-slate-600 rounded text-[10px] font-black uppercase">Ver Perfil</button>
+                          <button 
+                            disabled={actionLoading === u.id}
+                            onClick={() => handleToggleHide(u.id, u.is_hidden)}
+                            className={`px-2 py-1 rounded text-[10px] font-black uppercase transition ${
+                              u.is_hidden ? 'bg-orange-600 text-white shadow-md' : 'bg-slate-200 text-slate-600 hover:bg-slate-300'
+                            }`}
+                          >
+                            {u.is_hidden ? 'Mostrar Mapa' : 'Ocultar Mapa'}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}

@@ -15,6 +15,7 @@ export interface UserProfile {
   created_at: string;
   profile_image_url?: string;
   dui_url?: string;
+  is_hidden?: boolean;
 }
 
 export interface Loan {
