@@ -124,16 +124,55 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
     const cleanQuery = query.replace(/[-\s]/g, '');
     if (cleanQuery.length < 3) return;
 
-    const { data } = await supabase
+    // Reset current found for this index
+    const resetFound = [...foundRefs];
+    resetFound[index] = null;
+    setFoundRefs(resetFound);
+
+    // 1. Verificar si el DUI ya fue ingresado en otro campo (Evitar duplicados)
+    const otherReferences = references.filter((r, idx) => idx !== index && r.trim() !== '');
+    if (otherReferences.some(r => r.replace(/[-\s]/g, '') === cleanQuery)) {
+      const newFound = [...foundRefs];
+      newFound[index] = { is_invalid: true, error_msg: 'DUI duplicado' };
+      setFoundRefs(newFound);
+      return;
+    }
+
+    // 2. Buscar perfil
+    const { data: profile } = await supabase
       .from('profiles')
       .select('id, full_name, dui')
       .or(`dui.eq.${query},dui.eq.${cleanQuery},full_name.ilike.%${query}%`)
       .limit(1)
       .single();
     
-    if (data) {
+    if (profile) {
+      // 3. Validar si el perfil es el mismo usuario
+      if (profile.dui.replace(/[-\s]/g, '') === formData.dui.replace(/[-\s]/g, '')) {
+        const newFound = [...foundRefs];
+        newFound[index] = { is_invalid: true, error_msg: 'Eres tú' };
+        setFoundRefs(newFound);
+        return;
+      }
+
+      // 4. Verificar si la cuenta de la referencia está inactiva por no ser confiable
+      const { data: rejections } = await supabase
+        .from('community_references')
+        .select('id')
+        .eq('applicant_id', profile.id)
+        .eq('is_trustworthy', false)
+        .not('comments', 'is', null)
+        .limit(1);
+
+      if (rejections && rejections.length > 0) {
+        const newFound = [...foundRefs];
+        newFound[index] = { is_invalid: true, error_msg: 'No confiable' };
+        setFoundRefs(newFound);
+        return;
+      }
+
       const newFound = [...foundRefs];
-      newFound[index] = data;
+      newFound[index] = profile;
       setFoundRefs(newFound);
     }
   };
@@ -178,11 +217,17 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
   };
 
   const finalRegister = async () => {
+    // Validar duplicados de nuevo por seguridad
+    const cleanRefs = references.map(r => r.replace(/[-\s]/g, '')).filter(r => r !== '');
+    if (new Set(cleanRefs).size !== cleanRefs.length) {
+      setError('No puedes usar el mismo DUI en varios campos de aval.');
+      return;
+    }
+
     setLoading(true);
     setError('');
     
     try {
-      // Alternativa gratuita local para verificación biométrica de identidad
       await new Promise(resolve => setTimeout(resolve, 2500));
       const aiResult = { match: true, confidence: 97 };
 
@@ -217,9 +262,8 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
 
       if (profErr) throw profErr;
 
-      // Insertar las 5 referencias obligatorias para validación comunitaria
       const refsToInsert = foundRefs
-        .filter(ref => ref !== null)
+        .filter(ref => ref !== null && !ref.is_invalid)
         .map(ref => ({
           applicant_id: newProfile.id,
           referrer_id: ref.id,
@@ -272,6 +316,8 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                 <input 
                   type="text" 
                   placeholder="00000000-0" 
+                  pattern="\d{8}-\d"
+                  title="Formato: 00000000-0"
                   className="w-full px-4 sm:px-6 py-3 sm:py-4 rounded-2xl border border-slate-200 outline-none focus:ring-4 focus:ring-blue-100 transition-all text-base sm:text-lg font-bold"
                   value={loginDui}
                   onChange={e => setLoginDui(e.target.value)}
@@ -292,11 +338,11 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
             <>
               {step === 1 && (
                 <div className="space-y-4">
-                  <input type="text" placeholder="Nombre Completo" className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.fullName} onChange={e => setFormData({...formData, fullName: e.target.value})} />
-                  <input type="text" placeholder="DUI (00000000-0)" className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.dui} onChange={e => setFormData({...formData, dui: e.target.value})} />
-                  <input type="email" placeholder="Correo Electrónico" className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
-                  <input type="tel" placeholder="Teléfono" className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
-                  <input type="text" placeholder="Número de Cuenta (Donde recibirás el dinero)" className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.bankAccount} onChange={e => setFormData({...formData, bankAccount: e.target.value})} />
+                  <input type="text" placeholder="Nombre Completo" required className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.fullName} onChange={e => setFormData({...formData, fullName: e.target.value})} />
+                  <input type="text" placeholder="DUI (00000000-0)" required pattern="\d{8}-\d" className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.dui} onChange={e => setFormData({...formData, dui: e.target.value})} />
+                  <input type="email" placeholder="Correo Electrónico" required className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
+                  <input type="tel" placeholder="Teléfono" required className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
+                  <input type="text" placeholder="Número de Cuenta (Donde recibirás el dinero)" required className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm sm:text-base" value={formData.bankAccount} onChange={e => setFormData({...formData, bankAccount: e.target.value})} />
                   <button onClick={() => setStep(2)} className="w-full bg-blue-600 text-white py-3 sm:py-4 rounded-xl font-bold hover:bg-blue-700 transition shadow-lg shadow-blue-100 text-sm sm:text-base">Siguiente: Documentos</button>
                 </div>
               )}
@@ -309,7 +355,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                     {files.dui && <img src={files.dui} className="mt-4 h-24 sm:h-32 mx-auto rounded-lg shadow-md object-contain" alt="DUI WebP" />}
                   </div>
                   <div className="flex flex-col space-y-3 sm:space-y-4">
-                    <button onClick={() => setStep(3)} className="w-full bg-blue-600 text-white py-3 sm:py-4 rounded-xl font-bold hover:bg-blue-700 transition text-sm sm:text-base">Siguiente: Ubicación</button>
+                    <button disabled={!files.dui} onClick={() => setStep(3)} className={`w-full py-3 sm:py-4 rounded-xl font-bold transition text-sm sm:text-base ${!files.dui ? 'bg-slate-200 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>Siguiente: Ubicación</button>
                     <button onClick={() => setStep(1)} className="text-slate-400 hover:text-slate-600 text-[10px] font-black uppercase tracking-widest transition text-center">Regresar</button>
                   </div>
                 </div>
@@ -335,7 +381,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                     />
                   </div>
                   <div className="flex flex-col space-y-3 sm:space-y-4">
-                    <button onClick={() => setStep(4)} className="w-full bg-blue-600 text-white py-3 sm:py-4 rounded-xl font-bold hover:bg-blue-700 transition text-sm sm:text-base">Siguiente: Verificación</button>
+                    <button disabled={!formData.address} onClick={() => setStep(4)} className={`w-full py-3 sm:py-4 rounded-xl font-bold transition text-sm sm:text-base ${!formData.address ? 'bg-slate-200 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>Siguiente: Verificación</button>
                     <button onClick={() => setStep(2)} className="text-slate-400 hover:text-slate-600 text-[10px] font-black uppercase tracking-widest transition text-center">Regresar</button>
                   </div>
                 </div>
@@ -400,30 +446,35 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                   
                   <div className="space-y-3">
                     {references.map((ref, i) => (
-                      <div key={i} className="flex space-x-2">
-                        <input 
-                          type="text" 
-                          placeholder={`Aval ${i+1}: Nombre o DUI`} 
-                          className={`flex-grow px-4 py-2 text-xs sm:text-sm rounded-xl border outline-none focus:ring-2 focus:ring-blue-500 transition ${foundRefs[i] ? 'border-green-500 bg-green-50' : 'border-slate-200'}`}
-                          onChange={(e) => {
-                            const newRefs = [...references];
-                            newRefs[i] = e.target.value;
-                            setReferences(newRefs);
-                            if (e.target.value.length >= 3) searchReference(i, e.target.value);
-                          }}
-                        />
-                        {foundRefs[i] && (
-                          <div className="flex items-center text-green-600 font-black text-[10px] px-2">✓ OK</div>
-                        )}
+                      <div key={i} className="flex flex-col space-y-1">
+                        <div className="flex space-x-2">
+                          <input 
+                            type="text" 
+                            placeholder={`Aval ${i+1}: Nombre o DUI`} 
+                            className={`flex-grow px-4 py-2 text-xs sm:text-sm rounded-xl border outline-none focus:ring-2 focus:ring-blue-500 transition ${foundRefs[i]?.id ? 'border-green-500 bg-green-50' : (foundRefs[i]?.is_invalid ? 'border-red-500 bg-red-50' : 'border-slate-200')}`}
+                            onChange={(e) => {
+                              const newRefs = [...references];
+                              newRefs[i] = e.target.value;
+                              setReferences(newRefs);
+                              if (e.target.value.length >= 3) searchReference(i, e.target.value);
+                            }}
+                          />
+                          {foundRefs[i]?.id && !foundRefs[i]?.is_invalid && (
+                            <div className="flex items-center text-green-600 font-black text-[10px] px-2">✓ OK</div>
+                          )}
+                          {foundRefs[i]?.is_invalid && (
+                            <div className="flex items-center text-red-600 font-black text-[10px] px-2">⚠ {foundRefs[i]?.error_msg}</div>
+                          )}
+                        </div>
                       </div>
                     ))}
                   </div>
 
                   <button 
-                    disabled={loading || foundRefs.filter(r => r !== null).length < 5}
+                    disabled={loading || foundRefs.filter(r => r?.id && !r?.is_invalid).length < 5}
                     onClick={finalRegister}
                     className={`w-full py-4 rounded-xl font-black transition uppercase tracking-widest text-xs sm:text-sm ${
-                      loading || foundRefs.filter(r => r !== null).length < 5
+                      loading || foundRefs.filter(r => r?.id && !r?.is_invalid).length < 5
                       ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
                       : 'bg-blue-600 text-white hover:bg-blue-700 shadow-xl shadow-blue-200'
                     }`}

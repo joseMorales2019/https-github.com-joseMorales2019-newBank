@@ -101,21 +101,67 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
     const cleanQuery = query.replace(/[-\s]/g, '');
     if (cleanQuery.length < 3) return;
 
-    const { data } = await supabase
+    // Reset current found for this index
+    const resetFound = [...foundRefs];
+    resetFound[index] = null;
+    setFoundRefs(resetFound);
+
+    // 1. Evitar duplicados en los campos de referencia
+    const otherReferences = references.filter((r, idx) => idx !== index && r.trim() !== '');
+    if (otherReferences.some(r => r.replace(/[-\s]/g, '') === cleanQuery)) {
+      const newFound = [...foundRefs];
+      newFound[index] = { is_invalid: true, error_msg: 'Duplicado' };
+      setFoundRefs(newFound);
+      return;
+    }
+
+    // 2. Buscar perfil
+    const { data: profile } = await supabase
       .from('profiles')
       .select('id, full_name, dui')
       .or(`dui.eq.${query},dui.eq.${cleanQuery},full_name.ilike.%${query}%`)
       .limit(1)
       .single();
     
-    if (data) {
+    if (profile) {
+      // 3. Validar si el perfil es el mismo usuario
+      if (profile.id === user.id) {
+        const newFound = [...foundRefs];
+        newFound[index] = { is_invalid: true, error_msg: 'Eres tú' };
+        setFoundRefs(newFound);
+        return;
+      }
+
+      // 4. Verificar si la cuenta de la referencia está inactiva por no ser confiable
+      const { data: rejections } = await supabase
+        .from('community_references')
+        .select('id')
+        .eq('applicant_id', profile.id)
+        .eq('is_trustworthy', false)
+        .not('comments', 'is', null)
+        .limit(1);
+
+      if (rejections && rejections.length > 0) {
+        const newFound = [...foundRefs];
+        newFound[index] = { is_invalid: true, error_msg: 'Inactiva/No confiable' };
+        setFoundRefs(newFound);
+        return;
+      }
+
       const newFound = [...foundRefs];
-      newFound[index] = data;
+      newFound[index] = profile;
       setFoundRefs(newFound);
     }
   };
 
   const submitApplication = async () => {
+    // Validar duplicados finales por seguridad
+    const cleanRefs = references.map(r => r.replace(/[-\s]/g, '')).filter(r => r !== '');
+    if (new Set(cleanRefs).size !== cleanRefs.length) {
+      setError('No puedes usar el mismo DUI para múltiples referencias.');
+      return;
+    }
+
     setLoading(true);
     try {
       const { data: loan, error: loanError } = await supabase.from('loans').insert({
@@ -130,7 +176,7 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
       if (loanError) throw loanError;
 
       const refsToInsert = foundRefs
-        .filter(ref => ref !== null && ref.id !== user.id)
+        .filter(ref => ref !== null && ref.id && !ref.is_invalid)
         .map(ref => ({
           applicant_id: user.id,
           referrer_id: ref.id,
@@ -306,12 +352,12 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
             <p className="text-[10px] sm:text-sm text-slate-500 mb-6 italic">Busca otros usuarios que respalden este pedido específico de dinero.</p>
             <div className="space-y-3 sm:space-y-4">
               {references.map((ref, i) => (
-                <div key={i} className="group">
+                <div key={i} className="group flex flex-col space-y-1">
                   <div className="flex space-x-2">
                     <input 
                       type="text" 
                       placeholder={`Ref ${i+1}: Nombre o DUI`} 
-                      className={`flex-grow px-3 py-2 text-xs sm:text-sm rounded-lg border outline-none focus:ring-2 focus:ring-blue-500 transition ${foundRefs[i] ? 'border-green-500 bg-green-50' : 'border-slate-300'}`}
+                      className={`flex-grow px-3 py-2 text-xs sm:text-sm rounded-lg border outline-none focus:ring-2 focus:ring-blue-500 transition ${foundRefs[i]?.id && !foundRefs[i]?.is_invalid ? 'border-green-500 bg-green-50' : (foundRefs[i]?.is_invalid ? 'border-red-500 bg-red-50' : 'border-slate-300')}`}
                       onChange={(e) => {
                         const newRefs = [...references];
                         newRefs[i] = e.target.value;
@@ -319,9 +365,14 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
                         if (e.target.value.length >= 3) searchReference(i, e.target.value);
                       }}
                     />
-                    {foundRefs[i] && (
+                    {foundRefs[i]?.id && !foundRefs[i]?.is_invalid && (
                       <div className="flex items-center text-green-600 font-bold text-[10px] px-1">
                         ✓ OK
+                      </div>
+                    )}
+                    {foundRefs[i]?.is_invalid && (
+                      <div className="flex items-center text-red-600 font-bold text-[10px] px-1">
+                        ⚠ {foundRefs[i]?.error_msg}
                       </div>
                     )}
                   </div>
@@ -329,18 +380,18 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
               ))}
             </div>
             <button 
-              disabled={loading || foundRefs.filter(r => r !== null).length < 3}
+              disabled={loading || foundRefs.filter(r => r?.id && !r?.is_invalid).length < 3}
               onClick={submitApplication}
               className={`w-full mt-6 sm:mt-8 py-3 sm:py-4 rounded-xl font-bold transition shadow-lg text-sm sm:text-base ${
-                loading || foundRefs.filter(r => r !== null).length < 3
+                loading || foundRefs.filter(r => r?.id && !r?.is_invalid).length < 3
                 ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
                 : 'bg-blue-600 text-white hover:bg-blue-700 shadow-blue-100'
               }`}
             >
               {loading ? 'Procesando...' : 'Confirmar Solicitud'}
             </button>
-            {foundRefs.filter(r => r !== null).length < 3 && (
-              <p className="text-center text-[10px] text-red-500 mt-4 font-medium uppercase tracking-widest">Se requieren 3 avales adicionales para el préstamo</p>
+            {foundRefs.filter(r => r?.id && !r?.is_invalid).length < 3 && (
+              <p className="text-center text-[10px] text-red-500 mt-4 font-medium uppercase tracking-widest">Se requieren 3 avales válidos adicionales para el préstamo</p>
             )}
           </div>
         </div>
