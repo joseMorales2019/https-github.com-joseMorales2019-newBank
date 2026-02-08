@@ -103,8 +103,12 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
   };
 
   const handleSetTrustworthy = async (profileId: string) => {
-    if (!confirm("¿Marcar a este usuario como 100% confiable manualmente?")) return;
+    // Solo ejecuta inmediatamente sin alert/confirm
     setActionLoading(profileId);
+    
+    // Actualización optimista para asegurar que el cambio se vea "al instante"
+    setUsers(prev => prev.map(u => u.id === profileId ? { ...u, reliability_score: 100 } : u));
+    
     try {
       const { error } = await supabase
         .from('profiles')
@@ -112,9 +116,13 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
         .eq('id', profileId);
       
       if (error) throw error;
-      fetchAdminData();
+      
+      // Sincronizar datos finales con el servidor
+      await fetchAdminData();
     } catch (err) {
-      console.error(err);
+      console.error("Error al actualizar score de confiabilidad:", err);
+      // Revertir en caso de error extremo
+      await fetchAdminData();
     } finally {
       setActionLoading(null);
     }
@@ -210,7 +218,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
       const { error } = await supabase
         .from('loans')
         .update({ status: loanStatus })
-        .eq('id', userId)
+        .eq('user_id', userId)
         .in('status', ['APPROVED', 'PENDING', 'DEFAULTED']);
       
       if (error) throw error;
@@ -418,7 +426,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                           <button 
                             disabled={actionLoading === u.id}
                             onClick={() => handleSetTrustworthy(u.id)}
-                            className="px-2 py-1 bg-green-100 text-green-700 rounded text-[10px] font-black uppercase hover:bg-green-200 transition"
+                            className="px-2 py-1 bg-green-600 text-white rounded text-[10px] font-black uppercase hover:bg-green-700 transition shadow-sm active:scale-95"
                           >
                             Hacer Confiable
                           </button>
