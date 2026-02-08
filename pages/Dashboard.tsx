@@ -17,32 +17,41 @@ interface Edge {
   target: string;
 }
 
+interface Comment {
+  id: string;
+  author_name: string;
+  content: string;
+  reply_content: string | null;
+  created_at: string;
+}
+
 const Dashboard: React.FC<{ user: any }> = ({ user }) => {
   const [nodes, setNodes] = useState<Node[]>([]);
   const [edges, setEdges] = useState<Edge[]>([]);
   const [loadingMap, setLoadingMap] = useState(true);
   const [focusedNodeId, setFocusedNodeId] = useState<string | null>(null);
 
+  // Estados para el Muro de la Comunidad
+  const [comments, setComments] = useState<Comment[]>([]);
+  const [newComment, setNewComment] = useState('');
+  const [visitorName, setVisitorName] = useState('');
+  const [replyText, setReplyText] = useState<Record<string, string>>({});
+  const [isPosting, setIsPosting] = useState(false);
+
   useEffect(() => {
     const fetchTrustNetwork = async () => {
       setLoadingMap(true);
       try {
-        // Obtener perfiles incluyendo el estado de visibilidad
         const { data: profiles } = await supabase.from('profiles').select('id, full_name, profile_image_url, is_hidden');
-        // Obtener préstamos para determinar morosidad
         const { data: loans } = await supabase.from('loans').select('user_id, status');
-        // Obtener referencias para las conexiones
         const { data: references } = await supabase.from('community_references').select('applicant_id, referrer_id');
 
         if (profiles) {
-          // Filtrar usuarios ocultos del mapa
           const visibleProfiles = profiles.filter(p => !p.is_hidden);
-          
           const defaulterIds = new Set(
             loans?.filter(l => l.status === 'DEFAULTED').map(l => l.user_id) || []
           );
 
-          // Generar posiciones semi-aleatorias para el mapa basado solo en perfiles visibles
           const newNodes: Node[] = visibleProfiles.map((p, i) => {
             const angle = (i / visibleProfiles.length) * 2 * Math.PI;
             const radius = 180 + Math.random() * 40;
@@ -56,7 +65,6 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
             };
           });
 
-          // Solo crear aristas entre nodos que son visibles
           const newEdges: Edge[] = (references || [])
             .filter(r => newNodes.find(n => n.id === r.applicant_id) && newNodes.find(n => n.id === r.referrer_id))
             .map(r => ({
@@ -75,7 +83,66 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
     };
 
     fetchTrustNetwork();
+    fetchComments();
   }, []);
+
+  const fetchComments = async () => {
+    const { data } = await supabase
+      .from('dashboard_comments')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (data) setComments(data);
+  };
+
+  const handlePostComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newComment.trim()) return;
+    if (!user && !visitorName.trim()) {
+      alert("Por favor ingresa tu nombre para publicar el comentario.");
+      return;
+    }
+
+    setIsPosting(true);
+    const author = user ? user.full_name : visitorName;
+
+    try {
+      const { error } = await supabase.from('dashboard_comments').insert({
+        author_name: author,
+        content: newComment
+      });
+
+      if (error) throw error;
+      setNewComment('');
+      if (!user) setVisitorName('');
+      fetchComments();
+    } catch (err) {
+      console.error(err);
+      alert("Error al publicar. Verifica que hayas ejecutado el SQL de la tabla dashboard_comments.");
+    } finally {
+      setIsPosting(false);
+    }
+  };
+
+  const handleDeleteComment = async (id: string) => {
+    if (!confirm("¿Deseas eliminar este comentario de forma permanente?")) return;
+    const { error } = await supabase.from('dashboard_comments').delete().eq('id', id);
+    if (!error) fetchComments();
+  };
+
+  const handleReply = async (id: string) => {
+    const text = replyText[id];
+    if (!text?.trim()) return;
+
+    const { error } = await supabase
+      .from('dashboard_comments')
+      .update({ reply_content: text })
+      .eq('id', id);
+
+    if (!error) {
+      setReplyText(prev => ({ ...prev, [id]: '' }));
+      fetchComments();
+    }
+  };
 
   const isNodeVisible = (nodeId: string) => {
     if (!focusedNodeId) return true;
@@ -287,6 +354,133 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
             <div className="h-px bg-slate-100 my-1"></div>
             <p className="text-[9px] font-bold text-slate-400 uppercase text-center italic">Presiona y mantén un usuario</p>
           </div>
+        </div>
+      </div>
+
+      {/* Muro de la Comunidad - NUEVA SECCIÓN */}
+      <div className="mt-24 max-w-4xl mx-auto pb-12">
+        <div className="text-center mb-12">
+          <h2 className="text-3xl font-black text-slate-900 mb-2 uppercase tracking-tighter">Muro de la Comunidad</h2>
+          <p className="text-slate-500 font-medium">Espacio abierto para testimonios, dudas y experiencias.</p>
+        </div>
+
+        {/* Formulario de Comentario */}
+        <div className="bg-white p-8 rounded-[2rem] shadow-xl border border-slate-100 mb-12 relative overflow-hidden">
+          <div className="absolute top-0 left-0 w-2 h-full bg-blue-600"></div>
+          <form onSubmit={handlePostComment} className="space-y-6">
+            {!user && (
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Tu Nombre (Visitante)</label>
+                <input 
+                  type="text" 
+                  className="w-full px-5 py-4 rounded-xl border border-slate-200 outline-none focus:ring-4 focus:ring-blue-100 transition-all font-bold text-sm"
+                  placeholder="Ej: Juan Pérez"
+                  value={visitorName}
+                  onChange={e => setVisitorName(e.target.value)}
+                />
+              </div>
+            )}
+            {user && (
+              <div className="flex items-center gap-2 px-1">
+                <div className="w-2 h-2 rounded-full bg-green-500"></div>
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Publicando como {user.full_name}</span>
+              </div>
+            )}
+            <div className="space-y-1">
+              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Mensaje</label>
+              <textarea 
+                className="w-full px-5 py-4 rounded-2xl border border-slate-200 outline-none focus:ring-4 focus:ring-blue-100 transition-all font-medium text-sm min-h-[120px] resize-none"
+                placeholder="¿Qué te gustaría compartir con la comunidad?"
+                value={newComment}
+                onChange={e => setNewComment(e.target.value)}
+              />
+            </div>
+            <div className="flex justify-end">
+              <button 
+                type="submit"
+                disabled={isPosting}
+                className="bg-slate-900 text-white px-10 py-4 rounded-xl font-black uppercase tracking-widest text-xs shadow-xl hover:bg-black transition w-full sm:w-auto transform active:scale-95"
+              >
+                {isPosting ? 'Enviando...' : 'Publicar en el Muro'}
+              </button>
+            </div>
+          </form>
+        </div>
+
+        {/* Lista de Comentarios */}
+        <div className="space-y-8">
+          {comments.map(comment => (
+            <div key={comment.id} className="bg-white p-6 sm:p-8 rounded-[2.5rem] border border-slate-50 shadow-sm relative group animate-fade-in">
+              <div className="flex justify-between items-start mb-4">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 bg-slate-100 rounded-2xl flex items-center justify-center font-black text-slate-400 text-sm shadow-inner">
+                    {comment.author_name[0].toUpperCase()}
+                  </div>
+                  <div>
+                    <h4 className="font-black text-slate-900 text-sm tracking-tight">{comment.author_name}</h4>
+                    <p className="text-[9px] text-slate-400 font-bold uppercase tracking-widest mt-0.5">
+                      {new Date(comment.created_at).toLocaleDateString()} • {new Date(comment.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                    </p>
+                  </div>
+                </div>
+                {user?.is_admin && (
+                  <button 
+                    onClick={() => handleDeleteComment(comment.id)}
+                    className="p-2.5 text-red-300 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all"
+                    title="Eliminar permanentemente"
+                  >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                  </button>
+                )}
+              </div>
+              <p className="text-slate-600 text-sm font-medium leading-relaxed mb-6 px-1">
+                {comment.content}
+              </p>
+
+              {/* Respuesta del Administrador */}
+              {comment.reply_content ? (
+                <div className="bg-blue-600 p-6 rounded-[2rem] relative mt-4 shadow-lg shadow-blue-100">
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="text-[8px] font-black bg-white text-blue-600 px-2 py-0.5 rounded-md uppercase tracking-widest shadow-sm">Oficial</span>
+                    <span className="text-xs font-bold text-white/90">Respuesta de TrustLoan AI</span>
+                  </div>
+                  <p className="text-white text-sm font-medium leading-relaxed">
+                    {comment.reply_content}
+                  </p>
+                </div>
+              ) : user?.is_admin && (
+                <div className="mt-4 pt-6 border-t border-slate-50">
+                  <div className="flex gap-2">
+                    <input 
+                      type="text"
+                      className="flex-grow px-5 py-3 rounded-xl border border-slate-200 outline-none text-xs font-bold focus:ring-2 focus:ring-blue-400 transition-all"
+                      placeholder="Escribe una respuesta oficial..."
+                      value={replyText[comment.id] || ''}
+                      onChange={e => setReplyText(prev => ({ ...prev, [comment.id]: e.target.value }))}
+                    />
+                    <button 
+                      onClick={() => handleReply(comment.id)}
+                      className="bg-blue-600 text-white px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest shadow-md hover:bg-blue-700 transition transform active:scale-95"
+                    >
+                      Responder
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
+          
+          {comments.length === 0 && (
+            <div className="text-center py-20 bg-slate-50/50 rounded-[3rem] border-2 border-dashed border-slate-100">
+              <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center mx-auto mb-4 shadow-sm">
+                <span className="text-2xl opacity-40">💬</span>
+              </div>
+              <p className="text-slate-400 font-bold uppercase tracking-widest text-[10px]">El muro está tranquilo por ahora</p>
+              <p className="text-slate-300 text-xs mt-1">¡Sé el primero en compartir tu opinión!</p>
+            </div>
+          )}
         </div>
       </div>
     </div>
