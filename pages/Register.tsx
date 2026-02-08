@@ -163,6 +163,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
     setError('');
     
     try {
+      // Nueva instancia de GoogleGenAI para usar la clave más reciente
       const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
       
       const response = await ai.models.generateContent({
@@ -175,6 +176,11 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
           ]
         },
         config: { responseMimeType: "application/json" }
+      }).catch(async (err: any) => {
+        if (err.message?.includes("Requested entity was not found") && (window as any).aistudio) {
+          await (window as any).aistudio.openSelectKey();
+        }
+        throw err;
       });
 
       const aiResult = JSON.parse(response.text || '{}');

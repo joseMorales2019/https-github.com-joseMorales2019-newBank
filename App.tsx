@@ -15,12 +15,10 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
   const [isOpen, setIsOpen] = useState(false);
   const location = useLocation();
 
-  // Cerrar menú al cambiar de ruta
   useEffect(() => {
     setIsOpen(false);
   }, [location]);
 
-  // Bloquear scroll cuando el menú móvil está abierto
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
@@ -43,10 +41,8 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
 
   return (
     <>
-      {/* Main Navbar (Híbrida) */}
       <nav className="bg-white border-b border-slate-200 sticky top-0 z-40 h-16 flex items-center px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between w-full max-w-7xl mx-auto items-center">
-          {/* Logo */}
           <Link to="/" className="flex items-center space-x-2 flex-shrink-0">
             <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
               <span className="text-white font-bold text-lg">P</span>
@@ -56,7 +52,6 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
             </span>
           </Link>
 
-          {/* MENÚ NORMAL (PC y Tablets) - md:flex */}
           <div className="hidden md:flex items-center space-x-1 lg:space-x-4">
             <Link to="/" className={`px-3 py-2 rounded-xl text-xs lg:text-sm font-bold transition-all ${location.pathname === '/' ? 'text-blue-600 bg-blue-50' : 'text-slate-600 hover:text-blue-600 hover:bg-slate-50'}`}>Inicio</Link>
             <Link to="/morosos" className={`px-3 py-2 rounded-xl text-xs lg:text-sm font-bold transition-all ${location.pathname === '/morosos' ? 'text-blue-600 bg-blue-50' : 'text-slate-600 hover:text-blue-600 hover:bg-slate-50'}`}>Lista pública</Link>
@@ -106,7 +101,6 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
             )}
           </div>
 
-          {/* BOTÓN BURGER (Móviles) - md:hidden */}
           <button 
             onClick={() => setIsOpen(true)}
             className="md:hidden p-2 hover:bg-slate-100 rounded-xl transition-colors group"
@@ -121,7 +115,6 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
         </div>
       </nav>
 
-      {/* SMART SLIDE MENU (Solo Móvil) */}
       <div 
         className={`fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 transition-opacity duration-300 md:hidden ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
         onClick={() => setIsOpen(false)}
@@ -204,9 +197,18 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
 const App: React.FC = () => {
   const [userProfile, setUserProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [needsApiKey, setNeedsApiKey] = useState(false);
 
   useEffect(() => {
-    const loadProfile = async () => {
+    const initApp = async () => {
+      // Verificación de clave de API obligatoria para producción en AI Studio
+      if (typeof window !== 'undefined' && (window as any).aistudio) {
+        const hasKey = await (window as any).aistudio.hasSelectedApiKey();
+        if (!hasKey) {
+          setNeedsApiKey(true);
+        }
+      }
+
       const storedId = localStorage.getItem('trustloan_profile_id');
       if (storedId) {
         const { data } = await supabase
@@ -222,7 +224,7 @@ const App: React.FC = () => {
       }
       setLoading(false);
     };
-    loadProfile();
+    initApp();
   }, []);
 
   const handleSignOut = () => {
@@ -231,7 +233,46 @@ const App: React.FC = () => {
     window.location.href = '/';
   };
 
+  const handleOpenKeySelector = async () => {
+    if ((window as any).aistudio) {
+      await (window as any).aistudio.openSelectKey();
+      setNeedsApiKey(false);
+    }
+  };
+
   if (loading) return null;
+
+  if (needsApiKey) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+        <div className="bg-white p-8 sm:p-12 rounded-[2.5rem] shadow-2xl border border-slate-100 max-w-md w-full text-center">
+          <div className="w-20 h-20 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-8 shadow-inner">
+            <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17.001l-2 1a1 1 0 01-1.118-1.553L9.122 15h-.244a2 2 0 01-1.789-1.106l-1.447-2.894A2 2 0 016.142 9V7a2 2 0 012-2h.93a4 4 0 017.14 0h.93a2 2 0 012 2v2z" /></svg>
+          </div>
+          <h2 className="text-2xl font-black text-slate-900 mb-4 tracking-tighter uppercase">Clave de API Requerida</h2>
+          <p className="text-slate-500 mb-10 text-sm leading-relaxed font-medium">
+            Para garantizar la seguridad y el funcionamiento de la Inteligencia Artificial en producción, debes seleccionar una clave de API válida vinculada a un proyecto con facturación.
+          </p>
+          <button 
+            onClick={handleOpenKeySelector}
+            className="w-full bg-blue-600 text-white py-5 rounded-2xl font-black uppercase tracking-widest shadow-xl shadow-blue-100 hover:bg-blue-700 transition active:scale-[0.98]"
+          >
+            Configurar Clave Ahora
+          </button>
+          <div className="mt-8">
+            <a 
+              href="https://ai.google.dev/gemini-api/docs/billing" 
+              target="_blank" 
+              rel="noreferrer"
+              className="text-[10px] font-black text-slate-400 uppercase tracking-widest hover:text-blue-600 transition underline"
+            >
+              Documentación sobre Facturación
+            </a>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <HashRouter>
