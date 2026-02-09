@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabase';
 
@@ -6,6 +5,7 @@ const Profile: React.FC<{ user: any }> = ({ user }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [validationDuis, setValidationDuis] = useState<string[]>([]);
+  const [hasPendingLoan, setHasPendingLoan] = useState(false);
   const [editedUser, setEditedUser] = useState({
     full_name: user?.full_name || '',
     email: user?.email || '',
@@ -17,18 +17,29 @@ const Profile: React.FC<{ user: any }> = ({ user }) => {
   const [newProfileImage, setNewProfileImage] = useState<string | null>(null);
 
   useEffect(() => {
-    const fetchValidationDuis = async () => {
+    const checkUserStatus = async () => {
       if (!user?.id) return;
-      const { data } = await supabase
+      
+      // Obtener DUIs de avales
+      const { data: refData } = await supabase
         .from('community_references')
         .select('profiles!community_references_referrer_id_fkey(dui)')
         .eq('applicant_id', user.id);
       
-      if (data) {
-        setValidationDuis(data.map((r: any) => r.profiles?.dui).filter(Boolean));
+      if (refData) {
+        setValidationDuis(refData.map((r: any) => r.profiles?.dui).filter(Boolean));
       }
+
+      // Verificar préstamos pendientes (Cualquier préstamo que no esté VERIFIED)
+      const { data: loans } = await supabase
+        .from('loans')
+        .select('id')
+        .eq('user_id', user.id)
+        .neq('status', 'VERIFIED');
+      
+      setHasPendingLoan(loans && loans.length > 0);
     };
-    fetchValidationDuis();
+    checkUserStatus();
   }, [user?.id]);
 
   if (!user) return null;
@@ -74,6 +85,14 @@ const Profile: React.FC<{ user: any }> = ({ user }) => {
         console.error("Error procesando imagen:", err);
       }
     }
+  };
+
+  const handleEditClick = () => {
+    if (hasPendingLoan) {
+      alert("No puedes editar tu perfil mientras tengas un préstamo pendiente de pago o en proceso de verificación.");
+      return;
+    }
+    setIsEditing(true);
   };
 
   const handleSave = async () => {
@@ -157,7 +176,7 @@ const Profile: React.FC<{ user: any }> = ({ user }) => {
             </div>
             <div className="flex gap-2 w-full sm:w-auto">
               <button 
-                onClick={() => isEditing ? handleSave() : setIsEditing(true)}
+                onClick={() => isEditing ? handleSave() : handleEditClick()}
                 disabled={loading}
                 className={`flex-grow sm:flex-none px-4 sm:px-6 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition shadow-lg ${
                   isEditing ? 'bg-green-500 text-white hover:bg-green-600' : 'bg-white/20 hover:bg-white/30 text-white'
@@ -175,6 +194,11 @@ const Profile: React.FC<{ user: any }> = ({ user }) => {
               )}
             </div>
           </div>
+          {hasPendingLoan && !isEditing && (
+            <div className="mt-4 p-2 bg-yellow-400/20 rounded-xl border border-yellow-400/30 text-center">
+              <p className="text-[10px] font-black uppercase tracking-tighter">Edición bloqueada: Tienes un préstamo activo</p>
+            </div>
+          )}
         </div>
 
         <div className="p-6 sm:p-10">
@@ -230,20 +254,22 @@ const Profile: React.FC<{ user: any }> = ({ user }) => {
                       <span className="text-slate-900 font-medium text-xs leading-relaxed">{user.address || 'N/A'}</span>
                     )}
                   </div>
-                  <div className="flex flex-col">
-                    <span className="text-[8px] font-black text-slate-400 uppercase">DUIs de Validación (Avales)</span>
-                    <div className="flex flex-wrap gap-2 mt-1">
-                      {validationDuis.length > 0 ? (
-                        validationDuis.map((dui, idx) => (
-                          <span key={idx} className="text-slate-900 font-bold text-[10px] bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                            {dui}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-slate-400 text-[10px] font-bold">Sin avales registrados</span>
-                      )}
+                  {!user.is_hidden && (
+                    <div className="flex flex-col">
+                      <span className="text-[8px] font-black text-slate-400 uppercase">DUIs de Validación (Avales)</span>
+                      <div className="flex flex-wrap gap-2 mt-1">
+                        {validationDuis.length > 0 ? (
+                          validationDuis.map((dui, idx) => (
+                            <span key={idx} className="text-slate-900 font-bold text-[10px] bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                              {dui}
+                            </span>
+                          ))
+                        ) : (
+                          <span className="text-slate-400 text-[10px] font-bold">Sin avales registrados</span>
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
               </div>
             </div>

@@ -48,14 +48,29 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
     return saving.amount + interest;
   };
 
-  // Función para calcular el "Estado Real" del ahorro para el administrador (restando lo prestado)
   const calculateRealBalance = (saving: any) => {
     const baseTotal = calculateSavingTotal(saving);
-    // Sumamos todos los montos de esta 'saving' que están respaldando préstamos activos
     const amountUsed = backingRelations
       .filter(rel => rel.saving_id === saving.id)
       .reduce((acc, curr) => acc + curr.amount_used, 0);
     return baseTotal - amountUsed;
+  };
+
+  const handleToggleDuiVisibility = async (targetUser: any) => {
+    const newHiddenStatus = !targetUser.is_hidden;
+    setActionLoading(targetUser.id);
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ is_hidden: newHiddenStatus })
+        .eq('id', targetUser.id);
+      if (error) throw error;
+      fetchAdminData();
+    } catch (err) {
+      console.error("Error cambiando visibilidad de DUI:", err);
+    } finally {
+      setActionLoading(null);
+    }
   };
 
   const handleNotifyTransferEmail = (loan: any) => {
@@ -157,7 +172,6 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
       
       if (error) throw error;
 
-      // Limpiar vinculaciones si existieran
       await supabase.from('loan_savings_backing').delete().eq('loan_id', loan.id);
 
       const subject = encodeURIComponent("Inconsistencia en el registro de pago - NewBank AI");
@@ -275,7 +289,6 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
 
     setActionLoading(loanId);
     try {
-      // 1. Actualizar estado del préstamo
       const { error: loanErr } = await supabase
         .from('loans')
         .update({ 
@@ -286,8 +299,6 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
       
       if (loanErr) throw loanErr;
 
-      // 2. Crear vínculos de respaldo (distribuyendo el monto entre los seleccionados)
-      // Por simplicidad, tomamos el monto equitativamente o hasta agotar saldo real
       let remainingToCover = amount;
       for (const s of selectedSavings) {
         if (remainingToCover <= 0) break;
@@ -501,7 +512,6 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
 
       {activeTab === 'control_global_pagos' && (
         <div className="space-y-8 animate-fade-in">
-          {/* Selector de Ahorros Respaldantes para Control Global */}
           <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden border border-slate-100">
             <div className="p-8 border-b border-slate-50 flex flex-col sm:flex-row justify-between items-center bg-indigo-50/30 gap-4">
               <div>
@@ -654,6 +664,12 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                             className="px-4 py-2 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase hover:bg-blue-700 transition shadow-lg shadow-blue-100"
                           >
                             Notificar Transferencia
+                          </button>
+                          <button 
+                            onClick={() => handleToggleDuiVisibility(loan.user)}
+                            className="px-4 py-2 bg-slate-100 text-slate-700 border border-slate-200 rounded-xl text-[10px] font-black uppercase hover:bg-slate-200 transition"
+                          >
+                            {loan.user?.is_hidden ? 'Mostrar Avales' : 'Ocultar Avales'}
                           </button>
                           <button 
                             onClick={() => handleGlobalReject(loan)}
