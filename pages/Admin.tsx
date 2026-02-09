@@ -21,6 +21,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
   const [activeSavings, setActiveSavings] = useState<any[]>([]);
   const [returnRequests, setReturnRequests] = useState<any[]>([]);
   const [allLoans, setAllLoans] = useState<any[]>([]);
+  const [backingRelations, setBackingRelations] = useState<any[]>([]);
   const [searchDui, setSearchDui] = useState('');
   const [selectedSavingIds, setSelectedSavingIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,6 +47,16 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
     const monthsDiff = (now.getFullYear() - approvalDate.getFullYear()) * 12 + (now.getMonth() - approvalDate.getMonth());
     const interest = Math.max(0, monthsDiff) * 0.01 * saving.amount;
     return saving.amount + interest;
+  };
+
+  // Función para calcular el "Estado Real" del ahorro para el administrador (restando lo prestado)
+  const calculateRealBalance = (saving: any) => {
+    const baseTotal = calculateSavingTotal(saving);
+    // Sumamos todos los montos de esta 'saving' que están respaldando préstamos activos
+    const amountUsed = backingRelations
+      .filter(rel => rel.saving_id === saving.id)
+      .reduce((acc, curr) => acc + curr.amount_used, 0);
+    return baseTotal - amountUsed;
   };
 
   const handleInconsistencyEmail = (targetUser: any, context: string) => {
@@ -109,21 +120,8 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
     }
   };
 
-  const handleGlobalApprove = async (loanId: string) => {
-    setActionLoading(loanId);
-    try {
-      const { error } = await supabase.from('loans').update({ status: 'APPROVED' }).eq('id', loanId);
-      if (error) throw error;
-      fetchAdminData();
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setActionLoading(null);
-    }
-  };
-
   const handleGlobalReject = async (loan: any) => {
-    if (!confirm("¿Informar inconsistencia de pago? El préstamo volverá a estado 'Desembolsado' (PENDING) según lo solicitado.")) return;
+    if (!confirm("¿Marcar como NO Desembolsado? El préstamo volverá a estado 'PENDING'.")) return;
     setActionLoading(loan.id);
     try {
       const { error } = await supabase
@@ -133,9 +131,12 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
       
       if (error) throw error;
 
-      const subject = encodeURIComponent("No se ha registrado el pago de su préstamo - NewBank AI");
+      // Limpiar vinculaciones si existieran
+      await supabase.from('loan_savings_backing').delete().eq('loan_id', loan.id);
+
+      const subject = encodeURIComponent("Inconsistencia en el registro de pago - NewBank AI");
       const body = encodeURIComponent(
-        `Hola ${loan.user?.full_name},\n\nLe informamos que no se ha registrado el pago de su préstamo por un monto de $25.00, por lo cual continuara en estado de Desembolsado.\n\nPor favor, asegúrese de realizar la transferencia y subir un comprobante válido.\n\nAtentamente,\nAdministración NewBank AI`
+        `Hola ${loan.user?.full_name},\n\nLe informamos que no se ha registrado el pago de su préstamo por un monto de $25.00, por lo cual continuara en estado de Desembolsado (PENDING).\n\nPor favor, asegúrese de realizar la transferencia y subir un comprobante válido para procesar su solicitud.\n\nAtentamente,\nAdministración NewBank AI`
       );
       window.location.href = `mailto:${loan.user?.email}?subject=${subject}&body=${body}`;
       
@@ -180,6 +181,9 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
       const { count: defaulted } = await supabase.from('loans').select('*', { count: 'exact', head: true }).eq('status', 'DEFAULTED');
       const { data: disbursed } = await supabase.from('loans').select('amount').eq('status', 'APPROVED');
       const { data: allSavings } = await supabase.from('savings').select('*, user:profiles(*)');
+      const { data: backings } = await supabase.from('loan_savings_backing').select('*');
+
+      if (backings) setBackingRelations(backings);
 
       const totalAmount = disbursed?.reduce((acc, curr) => acc + Number(curr.amount), 0) || 0;
       const totalActiveSavings = allSavings?.filter(s => s.status === 'ACTIVE' || s.status === 'RETURN_REQUESTED').reduce((acc, s) => acc + s.amount, 0) || 0;
@@ -231,10 +235,10 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
 
   const handleApproveLoanWithSavings = async (loanId: string, amount: number) => {
     const selectedSavings = activeSavings.filter(s => selectedSavingIds.includes(s.id));
-    const totalSelected = selectedSavings.reduce((acc, s) => acc + s.amount, 0);
+    const totalSelectedAvailable = selectedSavings.reduce((acc, s) => acc + calculateRealBalance(s), 0);
 
-    if (totalSelected < amount) {
-      alert(`Los ahorros seleccionados ($${totalSelected}) no cubren el monto del préstamo ($${amount}).`);
+    if (totalSelectedAvailable < amount) {
+      alert(`Los ahorros seleccionados (Saldo Real Disponible: $${totalSelectedAvailable.toFixed(2)}) no cubren el monto del préstamo ($${amount}). Selecciona más ahorros.`);
       return;
     }
 
@@ -245,7 +249,8 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
 
     setActionLoading(loanId);
     try {
-      const { error } = await supabase
+      // 1. Actualizar estado del préstamo
+      const { error: loanErr } = await supabase
         .from('loans')
         .update({ 
           status: 'APPROVED', 
@@ -253,7 +258,24 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
         })
         .eq('id', loanId);
       
-      if (error) throw error;
+      if (loanErr) throw loanErr;
+
+      // 2. Crear vínculos de respaldo (distribuyendo el monto entre los seleccionados)
+      // Por simplicidad, tomamos el monto equitativamente o hasta agotar saldo real
+      let remainingToCover = amount;
+      for (const s of selectedSavings) {
+        if (remainingToCover <= 0) break;
+        const available = calculateRealBalance(s);
+        const amountFromThisSaving = Math.min(remainingToCover, available);
+        
+        await supabase.from('loan_savings_backing').insert({
+          loan_id: loanId,
+          saving_id: s.id,
+          amount_used: amountFromThisSaving
+        });
+        remainingToCover -= amountFromThisSaving;
+      }
+
       setSelectedSavingIds([]);
       fetchAdminData();
     } catch (err) {
@@ -458,10 +480,10 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
             <div className="p-8 border-b border-slate-50 flex flex-col sm:flex-row justify-between items-center bg-indigo-50/30 gap-4">
               <div>
                 <h3 className="font-bold text-slate-900 uppercase tracking-widest text-xs">1. Seleccionar Ahorros Respaldantes</h3>
-                <p className="text-[9px] text-indigo-600 font-bold uppercase mt-1">Obligatorio para aprobar préstamos "APPROVED"</p>
+                <p className="text-[9px] text-indigo-600 font-bold uppercase mt-1">Obligatorio para marcar como "DESEMBOLSADO"</p>
               </div>
               <span className="text-[10px] font-black text-indigo-600 bg-white px-3 py-1 rounded-full border border-indigo-100 shadow-sm">
-                Fondos Líquidos: ${stats.total_savings.toFixed(2)}
+                Liquidez Total: ${stats.total_savings.toFixed(2)}
               </span>
             </div>
             <div className="p-8">
@@ -485,7 +507,8 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                     </div>
                     <div className="text-right">
                       <span className="text-[11px] font-black text-slate-900 block">${s.amount.toFixed(2)}</span>
-                      <span className="text-[8px] text-green-600 font-bold uppercase">Total: ${calculateSavingTotal(s).toFixed(2)}</span>
+                      <span className="text-[8px] text-green-600 font-bold uppercase block">Estado Real: ${calculateRealBalance(s).toFixed(2)}</span>
+                      <span className="text-[7px] text-slate-400 font-black uppercase">(Solo Admin)</span>
                     </div>
                   </label>
                 ))}
@@ -493,11 +516,11 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
               {selectedSavingIds.length > 0 && (
                 <div className="mt-6 p-4 bg-slate-900 rounded-2xl flex justify-between items-center shadow-lg shadow-slate-200">
                    <div className="flex flex-col">
-                     <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Monto Seleccionado para Respaldo:</span>
-                     <span className="text-[9px] text-slate-500 italic mt-0.5">Se tomará de los ahorros seleccionados</span>
+                     <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Respaldo a tomar de los seleccionados:</span>
+                     <span className="text-[9px] text-slate-500 italic mt-0.5">La disminución se verá reflejada en el Estado Real del Admin</span>
                    </div>
                    <span className="text-xl font-black text-white">
-                     ${activeSavings.filter(s => selectedSavingIds.includes(s.id)).reduce((acc, s) => acc + s.amount, 0).toFixed(2)}
+                     ${activeSavings.filter(s => selectedSavingIds.includes(s.id)).reduce((acc, s) => acc + calculateRealBalance(s), 0).toFixed(2)}
                    </span>
                 </div>
               )}
@@ -508,7 +531,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
             <div className="p-8 border-b border-slate-50 bg-slate-50/50 flex flex-col sm:flex-row justify-between items-center gap-4">
               <div>
                 <h3 className="font-black text-slate-900 uppercase tracking-widest text-xs">2. Control Global de Historial</h3>
-                <p className="text-[10px] text-slate-400 font-bold mt-1 uppercase tracking-tight">Selecciona ahorros arriba antes de presionar Aprobar</p>
+                <p className="text-[10px] text-slate-400 font-bold mt-1 uppercase tracking-tight">Acciones de Desembolso Directo</p>
               </div>
               <div className="relative w-full sm:w-80">
                 <input 
@@ -522,11 +545,12 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
               </div>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left min-w-[1300px]">
+              <table className="w-full text-left min-w-[1500px]">
                 <thead className="bg-slate-50 text-[10px] text-slate-400 uppercase font-black tracking-widest border-b border-slate-100">
                   <tr>
                     <th className="px-8 py-5">Nombre completo de Usuario</th>
                     <th className="px-8 py-5">Identificador del prestamo</th>
+                    <th className="px-8 py-5">Cuenta de Banco</th>
                     <th className="px-8 py-5">Monto total a pagar a la fecha</th>
                     <th className="px-8 py-5">Hora y fecha del registro</th>
                     <th className="px-8 py-5">Comprobante</th>
@@ -548,6 +572,10 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                       </td>
                       <td className="px-8 py-4">
                         <code className="bg-slate-100 px-2 py-1 rounded text-[10px] font-black text-slate-600">#{loan.id.slice(0,8).toUpperCase()}</code>
+                      </td>
+                      <td className="px-8 py-4">
+                        <div className="font-mono text-slate-600 font-bold text-xs">{loan.user?.bank_account || 'Sin cuenta'}</div>
+                        <div className="text-[9px] font-black text-slate-400 uppercase tracking-tighter">{loan.user?.bank_name || 'N/A'}</div>
                       </td>
                       <td className="px-8 py-4">
                         <div className="font-black text-slate-900 text-lg">${calculateTotalDue(loan).toFixed(2)}</div>
@@ -589,13 +617,13 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                               : 'bg-green-600 text-white hover:bg-green-700 shadow-green-100'
                             }`}
                           >
-                            Aprobar "APPROVED"
+                            Marcar como Desembolsado
                           </button>
                           <button 
                             onClick={() => handleGlobalReject(loan)}
                             className="px-4 py-2 bg-red-50 text-red-600 border border-red-100 rounded-xl text-[10px] font-black uppercase hover:bg-red-100 transition"
                           >
-                            Inconsistencia "PENDING"
+                            Marcar como No Desembolsado
                           </button>
                         </div>
                       </td>
@@ -603,7 +631,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                   ))}
                   {allLoans.filter(l => l.user?.dui?.toLowerCase().includes(searchDui.toLowerCase())).length === 0 && (
                     <tr>
-                      <td colSpan={7} className="px-8 py-20 text-center text-slate-400 font-bold uppercase tracking-widest text-[10px]">No hay registros para mostrar bajo este filtro</td>
+                      <td colSpan={8} className="px-8 py-20 text-center text-slate-400 font-bold uppercase tracking-widest text-[10px]">No hay registros para mostrar bajo este filtro</td>
                     </tr>
                   )}
                 </tbody>
@@ -885,7 +913,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                 <th className="px-8 py-4">Usuario</th>
                 <th className="px-8 py-4">Aprobación</th>
                 <th className="px-8 py-4">Monto Base</th>
-                <th className="px-8 py-4">Total Vigente</th>
+                <th className="px-8 py-4">Total Real (Estado)</th>
                 <th className="px-8 py-4">Cuenta Banco</th>
                 <th className="px-8 py-4">Acción</th>
               </tr>
@@ -896,7 +924,10 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                   <td className="px-8 py-4 font-bold">{s.user?.full_name}</td>
                   <td className="px-8 py-4 text-slate-500">{s.approved_at ? new Date(s.approved_at).toLocaleDateString() : 'N/A'}</td>
                   <td className="px-8 py-4 font-black text-slate-400">${s.amount.toFixed(2)}</td>
-                  <td className="px-8 py-4 font-black text-green-600">${calculateSavingTotal(s).toFixed(2)}</td>
+                  <td className="px-8 py-4">
+                    <div className="font-black text-green-600">${calculateRealBalance(s).toFixed(2)}</div>
+                    <div className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Estado Real / Administrador</div>
+                  </td>
                   <td className="px-8 py-4 font-mono text-slate-600">{s.user?.bank_account || 'Sin cuenta'}</td>
                   <td className="px-8 py-4 flex gap-2">
                     <button onClick={() => handleReturnSaving(s)} className="px-3 py-2 bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase">Devolver Ahorro</button>
@@ -974,7 +1005,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                       />
                       <span className="text-xs font-bold text-slate-700">{s.user?.full_name}</span>
                     </div>
-                    <span className="text-xs font-black text-slate-900">${s.amount}</span>
+                    <span className="text-xs font-black text-slate-900">${calculateRealBalance(s).toFixed(2)}</span>
                   </label>
                 ))}
               </div>
