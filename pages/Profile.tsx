@@ -1,18 +1,35 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabase';
 
 const Profile: React.FC<{ user: any }> = ({ user }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [validationDuis, setValidationDuis] = useState<string[]>([]);
   const [editedUser, setEditedUser] = useState({
     full_name: user?.full_name || '',
     email: user?.email || '',
     phone: user?.phone || '',
     address: user?.address || '',
     workplace: user?.workplace || '',
+    bank_account: user?.bank_account || '',
   });
   const [newProfileImage, setNewProfileImage] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchValidationDuis = async () => {
+      if (!user?.id) return;
+      const { data } = await supabase
+        .from('community_references')
+        .select('profiles!community_references_referrer_id_fkey(dui)')
+        .eq('applicant_id', user.id);
+      
+      if (data) {
+        setValidationDuis(data.map((r: any) => r.profiles?.dui).filter(Boolean));
+      }
+    };
+    fetchValidationDuis();
+  }, [user?.id]);
 
   if (!user) return null;
 
@@ -79,6 +96,7 @@ const Profile: React.FC<{ user: any }> = ({ user }) => {
           phone: editedUser.phone,
           address: editedUser.address,
           workplace: editedUser.workplace,
+          bank_account: editedUser.bank_account,
           profile_image_url: profileImageUrl,
         })
         .eq('id', user.id);
@@ -170,6 +188,14 @@ const Profile: React.FC<{ user: any }> = ({ user }) => {
                     <span className="text-slate-900 font-bold text-sm sm:text-lg">{user.dui || 'N/A'}</span>
                   </div>
                   <div className="flex flex-col">
+                    <span className="text-[8px] font-black text-slate-400 uppercase">Cuenta de Banco</span>
+                    {isEditing ? (
+                      <input className="mt-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs sm:text-sm font-bold" value={editedUser.bank_account} onChange={e => setEditedUser({...editedUser, bank_account: e.target.value})} placeholder="Número de cuenta para recibir" />
+                    ) : (
+                      <span className="text-slate-900 font-bold text-xs sm:text-sm">{user.bank_account || 'Pendiente de agregar'}</span>
+                    )}
+                  </div>
+                  <div className="flex flex-col">
                     <span className="text-[8px] font-black text-slate-400 uppercase">Email</span>
                     {isEditing ? (
                       <input className="mt-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs sm:text-sm font-bold" value={editedUser.email} onChange={e => setEditedUser({...editedUser, email: e.target.value})} />
@@ -199,12 +225,26 @@ const Profile: React.FC<{ user: any }> = ({ user }) => {
                       <span className="text-slate-900 font-medium text-xs leading-relaxed">{user.address || 'N/A'}</span>
                     )}
                   </div>
+                  <div className="flex flex-col">
+                    <span className="text-[8px] font-black text-slate-400 uppercase">DUIs de Validación (Avales)</span>
+                    <div className="flex flex-wrap gap-2 mt-1">
+                      {validationDuis.length > 0 ? (
+                        validationDuis.map((dui, idx) => (
+                          <span key={idx} className="text-slate-900 font-bold text-[10px] bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                            {dui}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="text-slate-400 text-[10px] font-bold">Sin avales registrados</span>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
 
             <div className="space-y-6 sm:space-y-8">
-              <div className="bg-slate-50 rounded-[1.5rem] sm:rounded-[2rem] p-6 sm:p-8 border border-slate-100">
+              <div className="bg-slate-50 rounded-[1.5rem] sm:rounded-[2.5rem] p-6 sm:p-8 border border-slate-100">
                 <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 sm:mb-8 text-center sm:text-left">Confiabilidad</h3>
                 <div className="text-center mb-4 sm:mb-8">
                   <div className="text-4xl sm:text-6xl font-black text-blue-600">
