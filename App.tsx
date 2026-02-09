@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { HashRouter, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
 import { supabase } from './supabase';
@@ -11,6 +10,52 @@ import Register from './pages/Register';
 import CommunityActivity from './pages/CommunityActivity';
 import Profile from './pages/Profile';
 import Savings from './pages/Savings';
+
+const CommunityScoreIndicator: React.FC = () => {
+  const [score, setScore] = useState(0);
+
+  const calculateCommunityScore = async () => {
+    const { data: users } = await supabase.from('profiles').select('reliability_score, id');
+    const { data: loans } = await supabase.from('loans').select('user_id, status');
+    const { data: savings } = await supabase.from('savings').select('user_id, status');
+
+    if (!users || users.length === 0) return;
+
+    const penalizedUserIds = new Set([
+      ...(loans?.filter(l => l.status === 'DEFAULTED').map(l => l.user_id) || []),
+      ...(savings?.filter(s => s.status === 'RETURN_REQUESTED' || s.status === 'RETURNED').map(s => s.user_id) || [])
+    ]);
+
+    const sTotal = users.reduce((acc, u) => acc + (u.reliability_score || 0), 0) / users.length;
+    
+    let sPenalizados = 0;
+    const penalizedUsers = users.filter(u => penalizedUserIds.has(u.id));
+    if (penalizedUsers.length > 0) {
+      sPenalizados = penalizedUsers.reduce((acc, u) => acc + (u.reliability_score || 0), 0) / penalizedUsers.length;
+    }
+
+    const finalScore = Math.max(0, sTotal - sPenalizados);
+    setScore(Math.round(finalScore));
+  };
+
+  useEffect(() => {
+    calculateCommunityScore();
+    const interval = setInterval(calculateCommunityScore, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-slate-900/90 backdrop-blur-md text-white px-6 py-2 rounded-full border border-white/20 shadow-2xl flex items-center gap-3">
+      <div className="flex flex-col items-center">
+        <span className="text-[8px] font-black uppercase tracking-widest opacity-60">Confianza Comunidad</span>
+        <span className="text-sm font-black text-blue-400">{score} pts</span>
+      </div>
+      <div className="w-20 h-1.5 bg-white/10 rounded-full overflow-hidden">
+        <div className="h-full bg-blue-500 transition-all duration-1000" style={{ width: `${(score / 300) * 100}%` }}></div>
+      </div>
+    </div>
+  );
+};
 
 const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, onSignOut }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -75,6 +120,10 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
             
             {user ? (
               <div className="flex items-center space-x-3 lg:space-x-4 pl-2">
+                <div className="hidden lg:flex flex-col items-end mr-2">
+                   <span className="text-[9px] font-black text-slate-400 uppercase leading-none mb-1">Tu Score</span>
+                   <span className="text-xs font-black text-blue-600">{user.reliability_score || 0}/300</span>
+                </div>
                 <Link to="/profile" className="flex items-center space-x-2 group">
                   <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center font-bold text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-all overflow-hidden">
                     {user.profile_image_url ? (
@@ -171,7 +220,7 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
                 </div>
                 <div className="overflow-hidden">
                   <p className="font-bold text-slate-900 truncate text-sm">{user.full_name}</p>
-                  <p className="text-[10px] text-slate-400 font-black uppercase tracking-widest truncate">{user.dui}</p>
+                  <p className="text-[10px] text-slate-400 font-black uppercase tracking-widest truncate">{user.reliability_score}/300 pts</p>
                 </div>
               </div>
               <button 
@@ -229,7 +278,7 @@ const App: React.FC = () => {
 
   return (
     <HashRouter>
-      <div className="min-h-screen bg-slate-50 flex flex-col">
+      <div className="min-h-screen bg-slate-50 flex flex-col relative pb-20">
         <SmartSlideMenu user={userProfile} onSignOut={handleSignOut} />
         <main className="flex-grow">
           <Routes>
@@ -244,6 +293,7 @@ const App: React.FC = () => {
             <Route path="/admin" element={userProfile?.is_admin ? <Admin user={userProfile} /> : <Navigate to="/" />} />
           </Routes>
         </main>
+        {/* CommunityScoreIndicator oculto según solicitud del usuario */}
         <footer className="bg-white border-t border-slate-200 py-6 sm:py-8">
           <div className="max-w-7xl mx-auto px-4 text-center text-slate-500 text-[10px] sm:text-sm">
             <p>© 2024 NewBank AI. Cumpliendo con la Ley de Protección de Datos de El Salvador.</p>

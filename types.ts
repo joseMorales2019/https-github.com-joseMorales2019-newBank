@@ -12,11 +12,12 @@ export interface UserProfile {
   workplace?: string;
   bank_account?: string;
   is_admin: boolean;
-  reliability_score: number;
+  reliability_score: number; // Ahora de 0 a 300
   created_at: string;
   profile_image_url?: string;
   dui_url?: string;
   is_hidden?: boolean;
+  consecutive_payments?: number;
 }
 
 export interface Loan {
