@@ -4,7 +4,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { supabase } from '../supabase';
 
 const Admin: React.FC<{ user: any }> = ({ user }) => {
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'disputes' | 'approvals' | 'active_loans' | 'verify_payments' | 'saving_vouchers' | 'active_savings'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'disputes' | 'approvals' | 'active_loans' | 'verify_payments' | 'saving_vouchers' | 'active_savings' | 'return_vouchers'>('dashboard');
   const [stats, setStats] = useState({
     total_loans: 0,
     active_loans: 0,
@@ -19,6 +19,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
   const [verifyPaymentsList, setVerifyPaymentsList] = useState<any[]>([]);
   const [savingVouchers, setSavingVouchers] = useState<any[]>([]);
   const [activeSavings, setActiveSavings] = useState<any[]>([]);
+  const [returnRequests, setReturnRequests] = useState<any[]>([]);
   const [selectedSavingIds, setSelectedSavingIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
@@ -41,8 +42,16 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
     const approvalDate = new Date(saving.approved_at);
     const now = new Date();
     const monthsDiff = (now.getFullYear() - approvalDate.getFullYear()) * 12 + (now.getMonth() - approvalDate.getMonth());
-    const interest = Math.max(0, monthsDiff) * 0.01;
+    const interest = Math.max(0, monthsDiff) * 0.01 * saving.amount;
     return saving.amount + interest;
+  };
+
+  const handleInconsistencyEmail = (targetUser: any, context: string) => {
+    const subject = encodeURIComponent(`Inconsistencia detectada en su cuenta - NewBank AI`);
+    const body = encodeURIComponent(
+      `Hola ${targetUser.full_name},\n\nSe ha detectado una inconsistencia relacionada con su ${context}. Por favor, revise su perfil en la plataforma o póngase en contacto con soporte para evitar restricciones en su cuenta.\n\nAtentamente,\nAdministración NewBank AI`
+    );
+    window.location.href = `mailto:${targetUser.email}?subject=${subject}&body=${body}`;
   };
 
   const handleApproveSaving = async (saving: any) => {
@@ -95,7 +104,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
       const { data: allSavings } = await supabase.from('savings').select('*, user:profiles(*)');
 
       const totalAmount = disbursed?.reduce((acc, curr) => acc + Number(curr.amount), 0) || 0;
-      const totalActiveSavings = allSavings?.filter(s => s.status === 'ACTIVE').reduce((acc, s) => acc + s.amount, 0) || 0;
+      const totalActiveSavings = allSavings?.filter(s => s.status === 'ACTIVE' || s.status === 'RETURN_REQUESTED').reduce((acc, s) => acc + s.amount, 0) || 0;
 
       setStats({
         total_loans: total || 0,
@@ -107,17 +116,26 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
 
       setSavingVouchers(allSavings?.filter(s => s.status === 'PENDING') || []);
       setActiveSavings(allSavings?.filter(s => s.status === 'ACTIVE') || []);
+      setReturnRequests(allSavings?.filter(s => s.status === 'RETURN_REQUESTED') || []);
 
       const { data: profiles } = await supabase.from('profiles').select('*');
       const { data: allLoans } = await supabase.from('loans').select('*').order('created_at', { ascending: false });
+      const { data: allRefs } = await supabase.from('community_references').select('*').eq('is_trustworthy', true);
 
       if (profiles && allLoans) {
         const usersWithStatus = profiles.map(profile => {
           const userLoans = allLoans.filter(l => l.user_id === profile.id);
+          const userRefs = allRefs?.filter(r => r.applicant_id === profile.id) || [];
+          
           let status = 'Solvente';
           if (userLoans.some(l => l.status === 'DEFAULTED')) status = 'Moroso';
           else if (userLoans.some(l => l.status === 'APPROVED' || l.status === 'PENDING')) status = 'Pendiente';
-          return { ...profile, calculated_status: status };
+          
+          return { 
+            ...profile, 
+            calculated_status: status,
+            is_verified: userRefs.length >= 5
+          };
         });
         setUsers(usersWithStatus);
 
@@ -185,6 +203,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
             { id: 'approvals', label: 'Nuevos', icon: '✨' },
             { id: 'saving_vouchers', label: 'Vouchers Ahorro', icon: '💰' },
             { id: 'active_savings', label: 'Ahorros Vigentes', icon: '📈' },
+            { id: 'return_vouchers', label: 'Vouchers Devolución', icon: '📤' },
             { id: 'active_loans', label: 'Activos', icon: '💸' },
             { id: 'verify_payments', label: 'Vouchers Pago', icon: '💳' },
             { id: 'users', label: 'Usuarios', icon: '👥' }
@@ -207,7 +226,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
            {[
               { label: 'Total Préstamos', value: stats.total_loans, color: 'text-blue-600', bg: 'bg-blue-50' },
               { label: 'Capital Activo', value: `$${stats.total_disbursed}`, color: 'text-green-600', bg: 'bg-green-50' },
-              { label: 'Liquidez Ahorros', value: `$${stats.total_savings}`, color: 'text-indigo-600', bg: 'bg-indigo-50' },
+              { label: 'Liquidez Ahorros', value: `$${stats.total_savings.toFixed(2)}`, color: 'text-indigo-600', bg: 'bg-indigo-50' },
               { label: 'Mora', value: stats.defaulted_loans, color: 'text-red-600', bg: 'bg-red-50' },
             ].map((stat, i) => (
               <div key={i} className={`${stat.bg} p-6 rounded-3xl border border-white shadow-sm`}>
@@ -218,6 +237,131 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
         </div>
       )}
 
+      {activeTab === 'users' && (
+        <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden animate-fade-in">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left min-w-[1200px]">
+              <thead className="bg-slate-50 text-[10px] text-slate-400 uppercase font-black tracking-widest">
+                <tr>
+                  <th className="px-6 py-4">Usuario / Perfil</th>
+                  <th className="px-6 py-4">DUI / Documento</th>
+                  <th className="px-6 py-4">Información Personal</th>
+                  <th className="px-6 py-4">Banco y Cuenta</th>
+                  <th className="px-6 py-4">Estatus</th>
+                  <th className="px-6 py-4">Acción</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-50">
+                {users.map(u => (
+                  <tr key={u.id} className="text-xs hover:bg-slate-50 transition">
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-3">
+                        <img src={u.profile_image_url || `https://ui-avatars.com/api/?name=${u.full_name}`} className="w-10 h-10 rounded-full object-cover border-2 border-slate-100" alt="P" />
+                        <div>
+                          <div className="font-black text-slate-900">{u.full_name}</div>
+                          <div className="text-[9px] text-slate-400">Aprobado: {new Date(u.created_at).toLocaleDateString()}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="font-bold text-slate-700">{u.dui}</div>
+                      <a href={u.dui_url} target="_blank" rel="noreferrer" className="text-[9px] text-blue-600 font-bold hover:underline">Ver Imagen DUI</a>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="font-medium text-slate-600">{u.email}</div>
+                      <div className="text-slate-400 truncate w-40" title={u.address}>{u.address}</div>
+                      <div className="text-slate-400 font-bold italic">{u.workplace || 'Privado'}</div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="font-black text-slate-700">{u.bank_name || 'N/A'}</div>
+                      <div className="font-mono text-slate-500">{u.bank_account || 'Sin cuenta'}</div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-2">
+                          <span className={`w-2 h-2 rounded-full ${u.is_verified ? 'bg-green-500' : 'bg-orange-500'}`}></span>
+                          <span className="font-bold">{u.is_verified ? 'Verificado' : 'No Verificado'}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className={`w-2 h-2 rounded-full ${u.calculated_status === 'Moroso' ? 'bg-red-500' : 'bg-blue-500'}`}></span>
+                          <span className="font-bold">{u.calculated_status}</span>
+                        </div>
+                        <div className="text-[9px] font-black text-blue-600">Conf: {u.reliability_score}%</div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <button 
+                        onClick={() => handleInconsistencyEmail(u, 'información de registro')}
+                        className="p-2 bg-red-50 text-red-600 rounded-xl hover:bg-red-100 transition"
+                        title="Notificar Inconsistencia"
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'active_loans' && (
+        <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden animate-fade-in">
+          <table className="w-full text-left">
+            <thead className="bg-slate-50 text-[10px] text-slate-400 uppercase font-black tracking-widest">
+              <tr>
+                <th className="px-8 py-4">Usuario</th>
+                <th className="px-8 py-4">Aprobación</th>
+                <th className="px-8 py-4">Monto Base</th>
+                <th className="px-8 py-4">Total a Pagar</th>
+                <th className="px-8 py-4">Acción</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {activeLoansList.map(loan => (
+                <tr key={loan.id} className="text-sm hover:bg-slate-50 transition">
+                  <td className="px-8 py-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center font-black text-blue-600 text-[10px]">
+                        {loan.user?.full_name?.[0]}
+                      </div>
+                      <span className="font-bold text-slate-900">{loan.user?.full_name}</span>
+                    </div>
+                  </td>
+                  <td className="px-8 py-4 text-slate-500 font-medium">
+                    {new Date(loan.created_at).toLocaleDateString()}
+                  </td>
+                  <td className="px-8 py-4 font-black text-slate-400">
+                    $25.00
+                  </td>
+                  <td className="px-8 py-4">
+                    <span className={`font-black text-lg ${calculateTotalDue(loan) > 30 ? 'text-red-600' : 'text-blue-600'}`}>
+                      ${calculateTotalDue(loan).toFixed(2)}
+                    </span>
+                  </td>
+                  <td className="px-8 py-4">
+                    <button 
+                      onClick={() => handleInconsistencyEmail(loan.user, 'préstamo activo')}
+                      className="p-2 bg-red-50 text-red-600 rounded-xl hover:bg-red-100 transition"
+                      title="Notificar Inconsistencia"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {activeLoansList.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-8 py-16 text-center text-slate-400 font-bold uppercase tracking-widest text-[10px]">No hay préstamos activos registrados</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Las demás pestañas se mantienen igual */}
       {activeTab === 'saving_vouchers' && (
         <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden animate-fade-in">
           <table className="w-full text-left">
@@ -278,6 +422,43 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                   </td>
                 </tr>
               ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {activeTab === 'return_vouchers' && (
+        <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden animate-fade-in">
+          <table className="w-full text-left">
+            <thead className="bg-slate-50 text-[10px] text-slate-400 uppercase font-black tracking-widest">
+              <tr>
+                <th className="px-8 py-4">Usuario</th>
+                <th className="px-8 py-4">Fecha Aprobación</th>
+                <th className="px-8 py-4">Monto Base</th>
+                <th className="px-8 py-4">Total Vigente</th>
+                <th className="px-8 py-4">Cuenta Banco</th>
+                <th className="px-8 py-4">Acción</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {returnRequests.map(s => (
+                <tr key={s.id} className="text-sm hover:bg-slate-50 transition">
+                  <td className="px-8 py-4 font-bold">{s.user?.full_name}</td>
+                  <td className="px-8 py-4 text-slate-500">{s.approved_at ? new Date(s.approved_at).toLocaleDateString() : 'N/A'}</td>
+                  <td className="px-8 py-4 font-black text-slate-400">${s.amount.toFixed(2)}</td>
+                  <td className="px-8 py-4 font-black text-indigo-600">${calculateSavingTotal(s).toFixed(2)}</td>
+                  <td className="px-8 py-4 font-mono text-slate-600">{s.user?.bank_account || 'Sin cuenta'}</td>
+                  <td className="px-8 py-4 flex gap-2">
+                    <button onClick={() => handleReturnSaving(s)} className="px-3 py-2 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase shadow-lg shadow-blue-100">Devolver Ahorro</button>
+                    <button onClick={() => handleReportSavingError(s)} className="px-3 py-2 bg-red-50 text-red-600 border border-red-100 rounded-xl text-[10px] font-black uppercase">Notificar Inconsistencia</button>
+                  </td>
+                </tr>
+              ))}
+              {returnRequests.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-8 py-16 text-center text-slate-400 font-bold uppercase tracking-widest text-xs">No hay solicitudes de devolución pendientes</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

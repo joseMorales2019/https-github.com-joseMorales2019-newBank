@@ -235,7 +235,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
             <div className="w-full h-full overflow-auto p-4 flex items-center justify-center">
               <svg 
                 viewBox="0 0 800 600" 
-                className="w-full h-auto min-w-[800px]"
+                className="w-full h-auto max-w-full"
                 xmlns="http://www.w3.org/2000/svg"
               >
                 <defs>

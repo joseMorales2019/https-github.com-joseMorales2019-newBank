@@ -1,12 +1,9 @@
 
-// Fix: Completed the missing JSX structure and added the default export for the Savings component.
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabase';
 
 const Savings: React.FC<{ user: any }> = ({ user }) => {
   const [amount, setAmount] = useState('');
-  const [date, setDate] = useState('');
-  const [time, setTime] = useState('');
   const [depositorName, setDepositorName] = useState(user?.full_name || '');
   const [depositorDui, setDepositorDui] = useState(user?.dui || '');
   const [voucherBase64, setVoucherBase64] = useState<string | null>(null);
@@ -36,11 +33,15 @@ const Savings: React.FC<{ user: any }> = ({ user }) => {
   };
 
   const reportSaving = async () => {
-    if (!amount || !date || !time || !voucherBase64) {
+    if (!amount || !voucherBase64) {
       alert("Por favor completa todos los campos y sube el comprobante.");
       return;
     }
     setLoading(true);
+
+    const now = new Date();
+    const autoDate = now.toISOString().split('T')[0];
+    const autoTime = now.toTimeString().split(' ')[0].substring(0, 5);
 
     try {
       const fileName = `ahorro_${user.id}_${Date.now()}.webp`;
@@ -56,8 +57,8 @@ const Savings: React.FC<{ user: any }> = ({ user }) => {
       const { error } = await supabase.from('savings').insert({
         user_id: user.id,
         amount: parseFloat(amount),
-        deposit_date: date,
-        deposit_time: time,
+        deposit_date: autoDate,
+        deposit_time: autoTime,
         depositor_name: depositorName,
         depositor_dui: depositorDui,
         voucher_url: publicUrl.publicUrl,
@@ -66,9 +67,8 @@ const Savings: React.FC<{ user: any }> = ({ user }) => {
 
       if (error) throw error;
 
-      // Al dar clic en el botón "Reportar Ahorro", el sistema envía automáticamente un correo electrónico
       const mailto = `mailto:mejiajosemanuel.abc@gmail.com?subject=Reporte de Ahorro Manual - ${user.full_name}&body=${encodeURIComponent(
-        `Detalles del Ahorro:\nUsuario: ${user.full_name}\nDUI: ${user.dui}\nMonto: $${amount}\nFecha: ${date}\nHora: ${time}\nDepositante: ${depositorName}\nComprobante: ${publicUrl.publicUrl}`
+        `Detalles del Ahorro:\nUsuario: ${user.full_name}\nDUI: ${user.dui}\nMonto: $${amount}\nFecha: ${autoDate}\nHora: ${autoTime}\nDepositante: ${depositorName}\nComprobante: ${publicUrl.publicUrl}`
       )}`;
       window.location.href = mailto;
 
@@ -79,6 +79,26 @@ const Savings: React.FC<{ user: any }> = ({ user }) => {
     } catch (err) {
       console.error(err);
       alert("Error al reportar ahorro.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const requestTransfer = async (savingId: string) => {
+    if (!confirm("¿Deseas solicitar la devolución de este ahorro al administrador?")) return;
+    setLoading(true);
+    try {
+      const { error } = await supabase
+        .from('savings')
+        .update({ status: 'RETURN_REQUESTED' })
+        .eq('id', savingId);
+      
+      if (error) throw error;
+      alert("Solicitud enviada al administrador.");
+      fetchMySavings();
+    } catch (err) {
+      console.error(err);
+      alert("Error al solicitar devolución.");
     } finally {
       setLoading(false);
     }
@@ -113,27 +133,6 @@ const Savings: React.FC<{ user: any }> = ({ user }) => {
               />
             </div>
             
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1">
-                <label className="text-[10px] font-black text-slate-400 uppercase ml-1">Fecha de abono</label>
-                <input 
-                  type="date" 
-                  className="w-full px-4 py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500" 
-                  value={date} 
-                  onChange={e => setDate(e.target.value)} 
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-[10px] font-black text-slate-400 uppercase ml-1">Hora de abono</label>
-                <input 
-                  type="time" 
-                  className="w-full px-4 py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500" 
-                  value={time} 
-                  onChange={e => setTime(e.target.value)} 
-                />
-              </div>
-            </div>
-
             <div className="space-y-1">
               <label className="text-[10px] font-black text-slate-400 uppercase ml-1">Nombre que realiza el abono</label>
               <input 
@@ -176,25 +175,44 @@ const Savings: React.FC<{ user: any }> = ({ user }) => {
         <div className="space-y-4">
           <h3 className="text-lg font-bold">Mis Ahorros Registrados</h3>
           {mySavings.map(s => (
-            <div key={s.id} className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
+            <div key={s.id} className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm relative overflow-hidden">
               <div className="flex justify-between items-center mb-2">
                 <span className="text-xl font-black text-slate-900">${s.amount.toFixed(2)}</span>
                 <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
                   s.status === 'ACTIVE' ? 'bg-green-100 text-green-700' : 
                   s.status === 'PENDING' ? 'bg-orange-100 text-orange-700' : 
+                  s.status === 'RETURN_REQUESTED' ? 'bg-blue-100 text-blue-700 animate-pulse' :
                   'bg-slate-100 text-slate-500'
                 }`}>
-                  {s.status === 'ACTIVE' ? 'Activo' : s.status === 'PENDING' ? 'Pendiente de aprobación' : 'Devuelto'}
+                  {s.status === 'ACTIVE' ? 'Activo' : s.status === 'PENDING' ? 'Pendiente' : s.status === 'RETURN_REQUESTED' ? 'Devolución Solicitada' : 'Devuelto'}
                 </span>
               </div>
-              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
-                Estado: {s.status === 'PENDING' ? 'Pendiente de aprobación' : (s.status === 'ACTIVE' ? 'Activo' : 'Devuelto')}
-              </p>
               <p className="text-[8px] text-slate-300 font-bold uppercase mt-1">
                 Registrado el: {new Date(s.created_at).toLocaleDateString()}
               </p>
+              
+              {s.status === 'ACTIVE' && (
+                <button 
+                  onClick={() => requestTransfer(s.id)}
+                  disabled={loading}
+                  className="mt-4 w-full bg-slate-900 text-white py-2 rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-black transition shadow-md"
+                >
+                  Solicitar Transferencia
+                </button>
+              )}
+              
+              {s.status === 'RETURN_REQUESTED' && (
+                <div className="mt-4 p-2 bg-blue-50 rounded-lg text-center border border-blue-100">
+                  <span className="text-[9px] font-black text-blue-600 uppercase tracking-tighter">El administrador procesará tu devolución pronto</span>
+                </div>
+              )}
             </div>
           ))}
+          {mySavings.length === 0 && (
+            <div className="p-10 text-center bg-slate-50 rounded-3xl border-2 border-dashed border-slate-100">
+              <span className="text-slate-300 text-xs font-bold uppercase">No hay ahorros registrados</span>
+            </div>
+          )}
         </div>
       </div>
     </div>
