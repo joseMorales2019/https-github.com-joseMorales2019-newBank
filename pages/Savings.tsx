@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabase';
 
@@ -15,6 +14,7 @@ const Savings: React.FC<{ user: any }> = ({ user }) => {
   const calculateSavingTotal = (saving: any) => {
     if (!saving.approved_at) return saving.amount;
     const approvalDate = new Date(saving.approved_at); const now = new Date();
+    // Fix: replace undefined 'dueDate' with 'approvalDate'
     const monthsDiff = (now.getFullYear() - approvalDate.getFullYear()) * 12 + (now.getMonth() - approvalDate.getMonth());
     return saving.amount + (Math.max(0, monthsDiff) * 0.01 * saving.amount);
   };
@@ -75,7 +75,8 @@ const Savings: React.FC<{ user: any }> = ({ user }) => {
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-12 pb-32">
-      <h2 className="text-4xl font-black uppercase tracking-tighter mb-10">Fondo de Ahorro Colectivo</h2>
+      <h2 className="text-4xl font-black uppercase tracking-tighter mb-10">AHORRO SEGURO</h2>
+      <p className="text-[10px] font-black text-blue-600 uppercase mb-10 tracking-widest leading-relaxed">para registrar un Ahorro debe de realizar una transferencia con el valor total del monto ahorro a la cuenta del Banco Agricola 3720591608, enviar imagen de dicho comprobante y dar clic en el boton Reportar Ahorro.</p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
         <div className="bg-white p-8 rounded-[2rem] border shadow-xl">
            <h3 className="font-black uppercase text-blue-600 mb-6 tracking-widest text-xs">Nuevo Ahorro</h3>
