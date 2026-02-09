@@ -14,6 +14,15 @@ const Savings: React.FC<{ user: any }> = ({ user }) => {
     fetchMySavings();
   }, []);
 
+  const calculateSavingTotal = (saving: any) => {
+    if (!saving.approved_at) return saving.amount;
+    const approvalDate = new Date(saving.approved_at);
+    const now = new Date();
+    const monthsDiff = (now.getFullYear() - approvalDate.getFullYear()) * 12 + (now.getMonth() - approvalDate.getMonth());
+    const interest = Math.max(0, monthsDiff) * 0.01 * saving.amount;
+    return saving.amount + interest;
+  };
+
   const fetchMySavings = async () => {
     const { data } = await supabase
       .from('savings')
@@ -174,40 +183,50 @@ const Savings: React.FC<{ user: any }> = ({ user }) => {
 
         <div className="space-y-4">
           <h3 className="text-lg font-bold">Mis Ahorros Registrados</h3>
-          {mySavings.map(s => (
-            <div key={s.id} className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm relative overflow-hidden">
-              <div className="flex justify-between items-center mb-2">
-                <span className="text-xl font-black text-slate-900">${s.amount.toFixed(2)}</span>
-                <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
-                  s.status === 'ACTIVE' ? 'bg-green-100 text-green-700' : 
-                  s.status === 'PENDING' ? 'bg-orange-100 text-orange-700' : 
-                  s.status === 'RETURN_REQUESTED' ? 'bg-blue-100 text-blue-700 animate-pulse' :
-                  'bg-slate-100 text-slate-500'
-                }`}>
-                  {s.status === 'ACTIVE' ? 'Activo' : s.status === 'PENDING' ? 'Pendiente' : s.status === 'RETURN_REQUESTED' ? 'Devolución Solicitada' : 'Devuelto'}
-                </span>
-              </div>
-              <p className="text-[8px] text-slate-300 font-bold uppercase mt-1">
-                Registrado el: {new Date(s.created_at).toLocaleDateString()}
-              </p>
-              
-              {s.status === 'ACTIVE' && (
-                <button 
-                  onClick={() => requestTransfer(s.id)}
-                  disabled={loading}
-                  className="mt-4 w-full bg-slate-900 text-white py-2.5 rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-black transition shadow-md"
-                >
-                  Solicitar Transferencia
-                </button>
-              )}
-              
-              {s.status === 'RETURN_REQUESTED' && (
-                <div className="mt-4 p-2.5 bg-blue-50 rounded-lg text-center border border-blue-100">
-                  <span className="text-[9px] font-black text-blue-600 uppercase tracking-tighter italic">El administrador procesará tu devolución a la brevedad</span>
+          {mySavings.map(s => {
+            const total = calculateSavingTotal(s);
+            return (
+              <div key={s.id} className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm relative overflow-hidden">
+                <div className="flex justify-between items-center mb-2">
+                  <div className="flex flex-col">
+                    <span className="text-xl font-black text-slate-900">${s.amount.toFixed(2)}</span>
+                    {s.status === 'ACTIVE' && (
+                      <span className="text-[10px] font-black text-green-600 uppercase tracking-widest mt-0.5">
+                        Con Ganancias: ${total.toFixed(2)}
+                      </span>
+                    )}
+                  </div>
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
+                    s.status === 'ACTIVE' ? 'bg-green-100 text-green-700' : 
+                    s.status === 'PENDING' ? 'bg-orange-100 text-orange-700' : 
+                    s.status === 'RETURN_REQUESTED' ? 'bg-blue-100 text-blue-700 animate-pulse' :
+                    'bg-slate-100 text-slate-500'
+                  }`}>
+                    {s.status === 'ACTIVE' ? 'Activo' : s.status === 'PENDING' ? 'Pendiente' : s.status === 'RETURN_REQUESTED' ? 'Devolución Solicitada' : 'Devuelto'}
+                  </span>
                 </div>
-              )}
-            </div>
-          ))}
+                <p className="text-[8px] text-slate-300 font-bold uppercase mt-1">
+                  Registrado el: {new Date(s.created_at).toLocaleDateString()}
+                </p>
+                
+                {s.status === 'ACTIVE' && (
+                  <button 
+                    onClick={() => requestTransfer(s.id)}
+                    disabled={loading}
+                    className="mt-4 w-full bg-slate-900 text-white py-2.5 rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-black transition shadow-md"
+                  >
+                    Solicitar Transferencia
+                  </button>
+                )}
+                
+                {s.status === 'RETURN_REQUESTED' && (
+                  <div className="mt-4 p-2.5 bg-blue-50 rounded-lg text-center border border-blue-100">
+                    <span className="text-[9px] font-black text-blue-600 uppercase tracking-tighter italic">El administrador procesará tu devolución a la brevedad</span>
+                  </div>
+                )}
+              </div>
+            );
+          })}
           {mySavings.length === 0 && (
             <div className="p-10 text-center bg-slate-50 rounded-3xl border-2 border-dashed border-slate-100">
               <span className="text-slate-300 text-xs font-bold uppercase tracking-widest">Aún no tienes ahorros registrados</span>
