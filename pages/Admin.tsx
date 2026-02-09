@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { supabase } from '../supabase';
@@ -57,6 +56,33 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
       .filter(rel => rel.saving_id === saving.id)
       .reduce((acc, curr) => acc + curr.amount_used, 0);
     return baseTotal - amountUsed;
+  };
+
+  const handleNotifyTransferEmail = (loan: any) => {
+    const subject = encodeURIComponent(`Notificación de Desembolso - Préstamo #${loan.id.slice(0, 8).toUpperCase()}`);
+    const dueDate = new Date(loan.due_date).toLocaleDateString();
+    const body = encodeURIComponent(
+      `Hola ${loan.user?.full_name},\n\n` +
+      `Le informamos que se ha procesado y realizado con éxito la transferencia de su préstamo de $25.00 a la cuenta registrada:\n\n` +
+      `INFORMACIÓN DEL DEPÓSITO:\n` +
+      `- Banco: ${loan.user?.bank_name || 'N/A'}\n` +
+      `- Cuenta: ${loan.user?.bank_account || 'N/A'}\n` +
+      `- ID de Operación: ${loan.id}\n\n` +
+      `DETALLES DE DEVOLUCIÓN Y COMPROMISO:\n` +
+      `- Monto total a devolver: $30.00 (Capital + Interés)\n` +
+      `- FECHA LÍMITE DE PAGO: ${dueDate}\n\n` +
+      `CONSECUENCIAS POR INCUMPLIMIENTO (MORA):\n` +
+      `- Recargo automático de $10.00 mensuales por cada mes de atraso.\n` +
+      `- Reporte y publicación de su identidad en el Observatorio Público de Morosos de NewBank AI.\n` +
+      `- Inhabilitación permanente de su cuenta y pérdida de confiabilidad comunitaria.\n\n` +
+      `DOCUMENTACIÓN DE RESPALDO ASOCIADA:\n` +
+      `- Foto DUI: ${loan.user?.dui_url}\n` +
+      `- Foto Biométrica: ${loan.user?.profile_image_url}\n\n` +
+      `Por favor, asegúrese de realizar su abono a tiempo para mantener su score de confianza.\n\n` +
+      `Atentamente,\n` +
+      `Administración NewBank AI`
+    );
+    window.location.href = `mailto:${loan.user?.email}?subject=${subject}&body=${body}`;
   };
 
   const handleInconsistencyEmail = (targetUser: any, context: string) => {
@@ -553,6 +579,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                     <th className="px-8 py-5">Cuenta de Banco</th>
                     <th className="px-8 py-5">Monto total a pagar a la fecha</th>
                     <th className="px-8 py-5">Hora y fecha del registro</th>
+                    <th className="px-8 py-5">Fecha de pago</th>
                     <th className="px-8 py-5">Comprobante</th>
                     <th className="px-8 py-5">Estado</th>
                     <th className="px-8 py-5">Acciones</th>
@@ -586,6 +613,9 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                         <div className="text-[10px] font-medium text-slate-400">{new Date(loan.created_at).toLocaleTimeString()}</div>
                       </td>
                       <td className="px-8 py-4">
+                        <div className="text-[11px] font-bold text-blue-600">{new Date(loan.due_date).toLocaleDateString()}</div>
+                      </td>
+                      <td className="px-8 py-4">
                         {loan.payment_voucher_url ? (
                           <a href={loan.payment_voucher_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 group">
                             <img src={loan.payment_voucher_url} className="w-12 h-12 object-cover rounded-xl border border-slate-200 shadow-sm transition group-hover:ring-2 group-hover:ring-blue-500" alt="Comprobante" />
@@ -607,7 +637,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                         </span>
                       </td>
                       <td className="px-8 py-4">
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                           <button 
                             disabled={selectedSavingIds.length === 0}
                             onClick={() => handleApproveLoanWithSavings(loan.id, loan.amount)}
@@ -618,6 +648,12 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                             }`}
                           >
                             Marcar como Desembolsado
+                          </button>
+                          <button 
+                            onClick={() => handleNotifyTransferEmail(loan)}
+                            className="px-4 py-2 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase hover:bg-blue-700 transition shadow-lg shadow-blue-100"
+                          >
+                            Notificar Transferencia
                           </button>
                           <button 
                             onClick={() => handleGlobalReject(loan)}
@@ -631,7 +667,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                   ))}
                   {allLoans.filter(l => l.user?.dui?.toLowerCase().includes(searchDui.toLowerCase())).length === 0 && (
                     <tr>
-                      <td colSpan={8} className="px-8 py-20 text-center text-slate-400 font-bold uppercase tracking-widest text-[10px]">No hay registros para mostrar bajo este filtro</td>
+                      <td colSpan={9} className="px-8 py-20 text-center text-slate-400 font-bold uppercase tracking-widest text-[10px]">No hay registros para mostrar bajo este filtro</td>
                     </tr>
                   )}
                 </tbody>
