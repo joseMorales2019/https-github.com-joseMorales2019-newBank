@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabase';
 
@@ -13,6 +14,7 @@ const Profile: React.FC<{ user: any }> = ({ user }) => {
     address: user?.address || '',
     workplace: user?.workplace || '',
     bank_account: user?.bank_account || '',
+    password: user?.password || '',
   });
   const [newProfileImage, setNewProfileImage] = useState<string | null>(null);
 
@@ -116,6 +118,7 @@ const Profile: React.FC<{ user: any }> = ({ user }) => {
           address: editedUser.address,
           workplace: editedUser.workplace,
           bank_account: editedUser.bank_account,
+          password: editedUser.password, // Actualización de contraseña
           profile_image_url: profileImageUrl,
         })
         .eq('id', user.id);
@@ -123,6 +126,7 @@ const Profile: React.FC<{ user: any }> = ({ user }) => {
       if (error) throw error;
       
       setIsEditing(false);
+      alert("Perfil actualizado correctamente.");
       window.location.reload();
     } catch (err) {
       console.error("Error actualizando perfil:", err);
@@ -206,12 +210,31 @@ const Profile: React.FC<{ user: any }> = ({ user }) => {
             <div className="space-y-6 sm:space-y-8">
               <div>
                 <p className="text-[10px] font-black text-orange-600 uppercase tracking-widest mb-6 bg-orange-50 p-3 rounded-xl border border-orange-100">Recuerda tener tu ibfirmacion actualizada y usar fotografia ya que de no hacerlo se desactivara tu cuenta.</p>
-                <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4">Información Personal</h3>
-                <div className="space-y-4">
+                
+                <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4">Información de Acceso</h3>
+                <div className="space-y-4 mb-8">
                   <div className="flex flex-col">
                     <span className="text-[8px] font-black text-slate-400 uppercase">DUI</span>
                     <span className="text-slate-900 font-bold text-sm sm:text-lg">{user.dui || 'N/A'}</span>
                   </div>
+                  <div className="flex flex-col">
+                    <span className="text-[8px] font-black text-slate-400 uppercase">Contraseña</span>
+                    {isEditing ? (
+                      <input 
+                        type="password"
+                        className="mt-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs sm:text-sm font-bold" 
+                        value={editedUser.password} 
+                        onChange={e => setEditedUser({...editedUser, password: e.target.value})} 
+                        placeholder="Nueva contraseña"
+                      />
+                    ) : (
+                      <span className="text-slate-900 font-bold text-xs sm:text-sm">••••••••</span>
+                    )}
+                  </div>
+                </div>
+
+                <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4">Información Personal</h3>
+                <div className="space-y-4">
                   <div className="flex flex-col">
                     <span className="text-[8px] font-black text-slate-400 uppercase">Cuenta de Banco</span>
                     {isEditing ? (

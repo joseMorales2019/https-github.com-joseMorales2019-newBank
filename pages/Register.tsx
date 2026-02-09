@@ -14,6 +14,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
   const [geoLoading, setGeoLoading] = useState(false);
   const [error, setError] = useState('');
   const [loginDui, setLoginDui] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
   const navigate = useNavigate();
   
   // Algoritmo de Confianza Inicial
@@ -80,7 +81,6 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
     }
 
     // Validación comunitaria inicial (antes de registro, simulada por los avales agregados que aún no califican)
-    // Pero el algoritmo dice que el score final se guarda al registrar.
     setInitialScore(score);
   }, [files.dui, step, interviewFlags]);
 
@@ -157,7 +157,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
     if (cleanQuery.length < 3) return;
     const { data: profile } = await supabase.from('profiles').select('id, full_name, dui, email').or(`dui.eq."${query}",dui.eq."${cleanQuery}",full_name.ilike.%${query}%`).limit(1).single();
     if (profile) {
-      if (profile.id === formData.dui) { setFoundRefs(prev => { const n = [...prev]; n[index] = {is_invalid: true, error_msg: 'Eres tú'}; return n; }); return; }
+      if (profile.dui === formData.dui) { setFoundRefs(prev => { const n = [...prev]; n[index] = {is_invalid: true, error_msg: 'Eres tú'}; return n; }); return; }
       setFoundRefs(prev => { const n = [...prev]; n[index] = profile; return n; });
     }
   };
@@ -165,9 +165,14 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault(); setLoading(true); setError('');
     try {
-      const { data, error: fetchError } = await supabase.from('profiles').select('*').or(`dui.eq."${loginDui.trim()}",dui.eq."${loginDui.trim().replace(/-/g,'')}"`).maybeSingle();
+      const cleanDui = loginDui.trim().replace(/-/g,'');
+      const { data, error: fetchError } = await supabase.from('profiles').select('*').or(`dui.eq."${loginDui.trim()}",dui.eq."${cleanDui}"`).maybeSingle();
       if (fetchError) throw fetchError;
       if (!data) throw new Error("DUI no encontrado.");
+      
+      // Verificación de contraseña
+      if (data.password !== loginPassword) throw new Error("Contraseña incorrecta.");
+
       localStorage.setItem('newbank_profile_id', data.id);
       onRegistered(data); navigate('/');
     } catch (err: any) { setError(err.message); }
@@ -183,9 +188,16 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
       await supabase.storage.from('newBankImagesPerfil').upload(selfiePath, base64ToBlob(files.selfie!, 'image/webp'), { upsert: true });
 
       const { data: newProfile, error: profErr } = await supabase.from('profiles').insert({
-        full_name: formData.fullName, dui: formData.dui, email: formData.email, phone: formData.phone,
-        address: formData.address, workplace: formData.workplace, bank_account: formData.bankAccount,
-        reliability_score: initialScore, dui_url: supabase.storage.from('newBankImagesDui').getPublicUrl(duiPath).data.publicUrl,
+        full_name: formData.fullName, 
+        dui: formData.dui, 
+        password: formData.dui, // Contraseña default es el DUI
+        email: formData.email, 
+        phone: formData.phone,
+        address: formData.address, 
+        workplace: formData.workplace, 
+        bank_account: formData.bankAccount,
+        reliability_score: initialScore, 
+        dui_url: supabase.storage.from('newBankImagesDui').getPublicUrl(duiPath).data.publicUrl,
         profile_image_url: supabase.storage.from('newBankImagesPerfil').getPublicUrl(selfiePath).data.publicUrl
       }).select().single();
       if (profErr) throw profErr;
@@ -221,8 +233,16 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
 
           {isLoginMode ? (
             <form onSubmit={handleLogin} className="space-y-4">
-              <input type="text" placeholder="Número de DUI" className="w-full px-6 py-4 rounded-2xl border border-slate-200 outline-none font-bold" value={loginDui} onChange={e => setLoginDui(e.target.value)} required />
-              <button type="submit" disabled={loading} className="w-full py-5 rounded-2xl font-black bg-blue-600 text-white shadow-xl">
+              <div>
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 mb-1 block">Número de DUI</label>
+                <input type="text" placeholder="00000000-0" className="w-full px-6 py-4 rounded-2xl border border-slate-200 outline-none font-bold" value={loginDui} onChange={e => setLoginDui(e.target.value)} required />
+              </div>
+              <div>
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 mb-1 block">Contraseña</label>
+                <input type="password" placeholder="••••••••" className="w-full px-6 py-4 rounded-2xl border border-slate-200 outline-none font-bold" value={loginPassword} onChange={e => setLoginPassword(e.target.value)} required />
+                <p className="text-[9px] text-slate-400 mt-2 italic font-bold ml-1">Por defecto es tu número de DUI si no la has cambiado.</p>
+              </div>
+              <button type="submit" disabled={loading} className="w-full py-5 rounded-2xl font-black bg-blue-600 text-white shadow-xl mt-4">
                 {loading ? 'Verificando...' : 'Acceder'}
               </button>
             </form>
