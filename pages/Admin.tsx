@@ -240,7 +240,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
       {activeTab === 'users' && (
         <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden animate-fade-in">
           <div className="overflow-x-auto">
-            <table className="w-full text-left min-w-[1200px]">
+            <table className="w-full text-left min-w-[1500px]">
               <thead className="bg-slate-50 text-[10px] text-slate-400 uppercase font-black tracking-widest">
                 <tr>
                   <th className="px-6 py-4">Usuario / Perfil</th>
@@ -248,6 +248,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                   <th className="px-6 py-4">Información Personal</th>
                   <th className="px-6 py-4">Banco y Cuenta</th>
                   <th className="px-6 py-4">Estatus</th>
+                  <th className="px-6 py-4">Email</th>
                   <th className="px-6 py-4">Acción</th>
                 </tr>
               </thead>
@@ -259,41 +260,43 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                         <img src={u.profile_image_url || `https://ui-avatars.com/api/?name=${u.full_name}`} className="w-10 h-10 rounded-full object-cover border-2 border-slate-100" alt="P" />
                         <div>
                           <div className="font-black text-slate-900">{u.full_name}</div>
-                          <div className="text-[9px] text-slate-400">Aprobado: {new Date(u.created_at).toLocaleDateString()}</div>
+                          <div className="text-[9px] text-slate-400 font-bold uppercase tracking-tight">Aprobado: {new Date(u.created_at).toLocaleDateString()}</div>
                         </div>
                       </div>
                     </td>
                     <td className="px-6 py-4">
                       <div className="font-bold text-slate-700">{u.dui}</div>
-                      <a href={u.dui_url} target="_blank" rel="noreferrer" className="text-[9px] text-blue-600 font-bold hover:underline">Ver Imagen DUI</a>
+                      <a href={u.dui_url} target="_blank" rel="noreferrer" className="block mt-1">
+                        <img src={u.dui_url} className="w-12 h-8 object-cover rounded border border-slate-200" alt="DUI" />
+                      </a>
                     </td>
                     <td className="px-6 py-4">
-                      <div className="font-medium text-slate-600">{u.email}</div>
-                      <div className="text-slate-400 truncate w-40" title={u.address}>{u.address}</div>
-                      <div className="text-slate-400 font-bold italic">{u.workplace || 'Privado'}</div>
+                      <div className="font-bold text-slate-600 mb-0.5">Dir: <span className="font-medium">{u.address}</span></div>
+                      <div className="font-bold text-slate-600">Trabajo: <span className="font-medium italic">{u.workplace || 'Privado'}</span></div>
                     </td>
                     <td className="px-6 py-4">
-                      <div className="font-black text-slate-700">{u.bank_name || 'N/A'}</div>
-                      <div className="font-mono text-slate-500">{u.bank_account || 'Sin cuenta'}</div>
+                      <div className="font-black text-slate-700 uppercase tracking-tight">{u.bank_name || 'N/A'}</div>
+                      <div className="font-mono text-slate-500 font-bold mt-0.5">{u.bank_account || 'Sin cuenta'}</div>
                     </td>
                     <td className="px-6 py-4">
-                      <div className="flex flex-col gap-1">
+                      <div className="flex flex-col gap-1.5">
                         <div className="flex items-center gap-2">
                           <span className={`w-2 h-2 rounded-full ${u.is_verified ? 'bg-green-500' : 'bg-orange-500'}`}></span>
-                          <span className="font-bold">{u.is_verified ? 'Verificado' : 'No Verificado'}</span>
+                          <span className="font-black uppercase text-[9px] tracking-widest">{u.is_verified ? 'Verificado' : 'Pendiente'}</span>
                         </div>
                         <div className="flex items-center gap-2">
                           <span className={`w-2 h-2 rounded-full ${u.calculated_status === 'Moroso' ? 'bg-red-500' : 'bg-blue-500'}`}></span>
-                          <span className="font-bold">{u.calculated_status}</span>
+                          <span className="font-black uppercase text-[9px] tracking-widest">{u.calculated_status}</span>
                         </div>
-                        <div className="text-[9px] font-black text-blue-600">Conf: {u.reliability_score}%</div>
+                        <div className="text-[10px] font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md inline-block">Score: {u.reliability_score}%</div>
                       </div>
                     </td>
+                    <td className="px-6 py-4 font-medium text-slate-500">{u.email}</td>
                     <td className="px-6 py-4">
                       <button 
-                        onClick={() => handleInconsistencyEmail(u, 'información de registro')}
-                        className="p-2 bg-red-50 text-red-600 rounded-xl hover:bg-red-100 transition"
-                        title="Notificar Inconsistencia"
+                        onClick={() => handleInconsistencyEmail(u, 'perfil y documentación')}
+                        className="p-2.5 bg-red-50 text-red-600 rounded-xl hover:bg-red-100 transition shadow-sm border border-red-100"
+                        title="Informar Inconsistencia"
                       >
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
                       </button>
@@ -312,9 +315,9 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
             <thead className="bg-slate-50 text-[10px] text-slate-400 uppercase font-black tracking-widest">
               <tr>
                 <th className="px-8 py-4">Usuario</th>
-                <th className="px-8 py-4">Aprobación</th>
+                <th className="px-8 py-4">Aprobación Préstamo</th>
                 <th className="px-8 py-4">Monto Base</th>
-                <th className="px-8 py-4">Total a Pagar</th>
+                <th className="px-8 py-4">Monto a Pagar al Banco a la Fecha</th>
                 <th className="px-8 py-4">Acción</th>
               </tr>
             </thead>
@@ -323,27 +326,26 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                 <tr key={loan.id} className="text-sm hover:bg-slate-50 transition">
                   <td className="px-8 py-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center font-black text-blue-600 text-[10px]">
-                        {loan.user?.full_name?.[0]}
-                      </div>
+                      <img src={loan.user?.profile_image_url || `https://ui-avatars.com/api/?name=${loan.user?.full_name}`} className="w-8 h-8 rounded-full object-cover" alt="U" />
                       <span className="font-bold text-slate-900">{loan.user?.full_name}</span>
                     </div>
                   </td>
-                  <td className="px-8 py-4 text-slate-500 font-medium">
+                  <td className="px-8 py-4 text-slate-500 font-bold uppercase tracking-tight text-xs">
                     {new Date(loan.created_at).toLocaleDateString()}
                   </td>
-                  <td className="px-8 py-4 font-black text-slate-400">
+                  <td className="px-8 py-4 font-black text-slate-400 text-base">
                     $25.00
                   </td>
                   <td className="px-8 py-4">
                     <span className={`font-black text-lg ${calculateTotalDue(loan) > 30 ? 'text-red-600' : 'text-blue-600'}`}>
                       ${calculateTotalDue(loan).toFixed(2)}
                     </span>
+                    <div className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">Incluye Interés y Mora Actualizada</div>
                   </td>
                   <td className="px-8 py-4">
                     <button 
                       onClick={() => handleInconsistencyEmail(loan.user, 'préstamo activo')}
-                      className="p-2 bg-red-50 text-red-600 rounded-xl hover:bg-red-100 transition"
+                      className="p-2 bg-red-50 text-red-600 rounded-xl hover:bg-red-100 transition shadow-sm border border-red-100"
                       title="Notificar Inconsistencia"
                     >
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
@@ -361,7 +363,52 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
         </div>
       )}
 
-      {/* Las demás pestañas se mantienen igual */}
+      {activeTab === 'return_vouchers' && (
+        <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden animate-fade-in">
+          <table className="w-full text-left">
+            <thead className="bg-slate-50 text-[10px] text-slate-400 uppercase font-black tracking-widest">
+              <tr>
+                <th className="px-8 py-4">Nombre Completo</th>
+                <th className="px-8 py-4">Fecha Aprobación</th>
+                <th className="px-8 py-4">Monto Base</th>
+                <th className="px-8 py-4">Total Vigente a la Fecha</th>
+                <th className="px-8 py-4">Cuenta Banco</th>
+                <th className="px-8 py-4">Acción</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {returnRequests.map(s => (
+                <tr key={s.id} className="text-sm hover:bg-slate-50 transition">
+                  <td className="px-8 py-4 font-bold text-slate-900">{s.user?.full_name}</td>
+                  <td className="px-8 py-4 text-slate-500 font-bold uppercase tracking-tight text-xs">{s.approved_at ? new Date(s.approved_at).toLocaleDateString() : 'N/A'}</td>
+                  <td className="px-8 py-4 font-black text-slate-400">${s.amount.toFixed(2)}</td>
+                  <td className="px-8 py-4">
+                    <span className="font-black text-indigo-600 text-lg">${calculateSavingTotal(s).toFixed(2)}</span>
+                    <div className="text-[9px] font-bold text-indigo-400 uppercase tracking-widest mt-0.5">Rendimiento 1% mensual</div>
+                  </td>
+                  <td className="px-8 py-4">
+                    <div className="font-black text-slate-700 uppercase text-[10px] tracking-tight">{s.user?.bank_name || 'Desconocido'}</div>
+                    <div className="font-mono text-slate-500 font-bold text-xs">{s.user?.bank_account || 'Sin cuenta'}</div>
+                  </td>
+                  <td className="px-8 py-4 flex gap-2">
+                    <button onClick={() => handleReturnSaving(s)} className="px-4 py-2 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase shadow-lg shadow-blue-100 hover:bg-blue-700 transition">Devolver Ahorro</button>
+                    <button onClick={() => handleReportSavingError(s)} className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 transition" title="Notificar Inconsistencia">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {returnRequests.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-8 py-16 text-center text-slate-400 font-bold uppercase tracking-widest text-xs">No hay solicitudes de devolución pendientes</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Las demás pestañas (Dashboard, Saving Vouchers, etc.) se mantienen igual para asegurar integridad */}
       {activeTab === 'saving_vouchers' && (
         <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden animate-fade-in">
           <table className="w-full text-left">
@@ -422,43 +469,6 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                   </td>
                 </tr>
               ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {activeTab === 'return_vouchers' && (
-        <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden animate-fade-in">
-          <table className="w-full text-left">
-            <thead className="bg-slate-50 text-[10px] text-slate-400 uppercase font-black tracking-widest">
-              <tr>
-                <th className="px-8 py-4">Usuario</th>
-                <th className="px-8 py-4">Fecha Aprobación</th>
-                <th className="px-8 py-4">Monto Base</th>
-                <th className="px-8 py-4">Total Vigente</th>
-                <th className="px-8 py-4">Cuenta Banco</th>
-                <th className="px-8 py-4">Acción</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {returnRequests.map(s => (
-                <tr key={s.id} className="text-sm hover:bg-slate-50 transition">
-                  <td className="px-8 py-4 font-bold">{s.user?.full_name}</td>
-                  <td className="px-8 py-4 text-slate-500">{s.approved_at ? new Date(s.approved_at).toLocaleDateString() : 'N/A'}</td>
-                  <td className="px-8 py-4 font-black text-slate-400">${s.amount.toFixed(2)}</td>
-                  <td className="px-8 py-4 font-black text-indigo-600">${calculateSavingTotal(s).toFixed(2)}</td>
-                  <td className="px-8 py-4 font-mono text-slate-600">{s.user?.bank_account || 'Sin cuenta'}</td>
-                  <td className="px-8 py-4 flex gap-2">
-                    <button onClick={() => handleReturnSaving(s)} className="px-3 py-2 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase shadow-lg shadow-blue-100">Devolver Ahorro</button>
-                    <button onClick={() => handleReportSavingError(s)} className="px-3 py-2 bg-red-50 text-red-600 border border-red-100 rounded-xl text-[10px] font-black uppercase">Notificar Inconsistencia</button>
-                  </td>
-                </tr>
-              ))}
-              {returnRequests.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="px-8 py-16 text-center text-slate-400 font-bold uppercase tracking-widest text-xs">No hay solicitudes de devolución pendientes</td>
-                </tr>
-              )}
             </tbody>
           </table>
         </div>

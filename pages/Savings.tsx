@@ -127,7 +127,7 @@ const Savings: React.FC<{ user: any }> = ({ user }) => {
               <input 
                 type="number" 
                 placeholder="0.00" 
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500" 
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-bold" 
                 value={amount} 
                 onChange={e => setAmount(e.target.value)} 
               />
@@ -138,7 +138,7 @@ const Savings: React.FC<{ user: any }> = ({ user }) => {
               <input 
                 type="text" 
                 placeholder="Nombre completo" 
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500" 
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-bold" 
                 value={depositorName} 
                 onChange={e => setDepositorName(e.target.value)} 
               />
@@ -149,16 +149,16 @@ const Savings: React.FC<{ user: any }> = ({ user }) => {
               <input 
                 type="text" 
                 placeholder="00000000-0" 
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500" 
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 font-bold" 
                 value={depositorDui} 
                 onChange={e => setDepositorDui(e.target.value)} 
               />
             </div>
             
-            <div className="border-2 border-dashed border-slate-200 p-4 rounded-xl text-center">
+            <div className="border-2 border-dashed border-slate-200 p-6 rounded-xl text-center hover:bg-slate-50 transition cursor-pointer">
               <input type="file" className="hidden" id="saving-voucher" onChange={handleFile} />
               <label htmlFor="saving-voucher" className="cursor-pointer text-xs font-black uppercase text-blue-600">
-                {voucherBase64 ? "✓ Comprobante Seleccionado" : "Seleccionar Imagen del Comprobante"}
+                {voucherBase64 ? "✓ Comprobante Cargado" : "Subir Captura de la Transferencia"}
               </label>
             </div>
 
@@ -167,7 +167,7 @@ const Savings: React.FC<{ user: any }> = ({ user }) => {
               disabled={loading}
               className="w-full bg-blue-600 text-white py-4 rounded-xl font-black uppercase tracking-widest shadow-xl hover:bg-blue-700 transition"
             >
-              {loading ? "Procesando..." : "Reportar Ahorro"}
+              {loading ? "Registrando..." : "Reportar Ahorro"}
             </button>
           </div>
         </div>
@@ -195,22 +195,22 @@ const Savings: React.FC<{ user: any }> = ({ user }) => {
                 <button 
                   onClick={() => requestTransfer(s.id)}
                   disabled={loading}
-                  className="mt-4 w-full bg-slate-900 text-white py-2 rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-black transition shadow-md"
+                  className="mt-4 w-full bg-slate-900 text-white py-2.5 rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-black transition shadow-md"
                 >
                   Solicitar Transferencia
                 </button>
               )}
               
               {s.status === 'RETURN_REQUESTED' && (
-                <div className="mt-4 p-2 bg-blue-50 rounded-lg text-center border border-blue-100">
-                  <span className="text-[9px] font-black text-blue-600 uppercase tracking-tighter">El administrador procesará tu devolución pronto</span>
+                <div className="mt-4 p-2.5 bg-blue-50 rounded-lg text-center border border-blue-100">
+                  <span className="text-[9px] font-black text-blue-600 uppercase tracking-tighter italic">El administrador procesará tu devolución a la brevedad</span>
                 </div>
               )}
             </div>
           ))}
           {mySavings.length === 0 && (
             <div className="p-10 text-center bg-slate-50 rounded-3xl border-2 border-dashed border-slate-100">
-              <span className="text-slate-300 text-xs font-bold uppercase">No hay ahorros registrados</span>
+              <span className="text-slate-300 text-xs font-bold uppercase tracking-widest">Aún no tienes ahorros registrados</span>
             </div>
           )}
         </div>

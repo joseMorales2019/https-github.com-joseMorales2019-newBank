@@ -14,6 +14,7 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
   const [checkingReqs, setCheckingReqs] = useState(true);
   const [references, setReferences] = useState<string[]>(['', '', '', '', '']);
   const [foundRefs, setFoundRefs] = useState<(any | null)[]>([null, null, null, null, null]);
+  const [paymentDate, setPaymentDate] = useState('');
   
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -162,13 +163,18 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
       return;
     }
 
+    if (!paymentDate) {
+      setError('Por favor selecciona una fecha de pago prometida.');
+      return;
+    }
+
     setLoading(true);
     try {
       const { data: loan, error: loanError } = await supabase.from('loans').insert({
         user_id: user.id,
         amount: 25.00,
         status: analysis?.is_trustworthy ? 'APPROVED' : 'PENDING',
-        due_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+        due_date: new Date(paymentDate + 'T12:00:00').toISOString(),
         analysis_score: analysis?.confidence_score,
         analysis_summary: analysis?.summary
       }).select().single();
@@ -259,44 +265,44 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
             ></div>
           ))}
         </div>
-        <h2 className="text-lg sm:text-2xl font-bold text-slate-900 text-center sm:text-left">
+        <h2 className="text-lg sm:text-2xl font-bold text-slate-900 text-center sm:text-left font-black uppercase tracking-tight">
           {step === 1 && "Verificación de Identidad"}
           {step === 2 && "Entrevista Biométrica (IA)"}
-          {step === 3 && "Aval Comunitario Adicional"}
+          {step === 3 && "Planificación y Aval Adicional"}
           {step === 4 && "Solicitud Finalizada"}
         </h2>
       </div>
 
       {error && (
-        <div className="mb-6 p-4 bg-red-50 text-red-700 rounded-xl border border-red-100 animate-bounce text-xs sm:text-sm">
+        <div className="mb-6 p-4 bg-red-50 text-red-700 rounded-xl border border-red-100 animate-bounce text-xs sm:text-sm font-bold">
           {error}
         </div>
       )}
 
       {step === 1 && (
         <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-slate-200">
-          <p className="mb-6 text-slate-600 text-sm sm:text-base">Confirma tus documentos legales para continuar con la solicitud de microcrédito.</p>
+          <p className="mb-6 text-slate-600 text-sm sm:text-base font-medium">Confirma tus documentos legales para continuar con la solicitud de microcrédito de $25.</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-8">
-            <div className="p-4 border-2 border-dashed border-slate-200 rounded-xl hover:border-blue-400 transition">
-              <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-2 text-center cursor-pointer">
+            <div className="p-4 border-2 border-dashed border-slate-200 rounded-xl hover:border-blue-400 transition cursor-pointer">
+              <label className="block text-xs sm:text-sm font-black text-slate-700 mb-2 text-center uppercase tracking-widest cursor-pointer">
                 DUI Frontal
                 <input type="file" className="hidden" />
-                <div className="mt-2 text-blue-600 text-[10px] sm:text-xs">Click para subir</div>
+                <div className="mt-2 text-blue-600 text-[10px] sm:text-xs">Seleccionar Imagen</div>
               </label>
             </div>
-            <div className="p-4 border-2 border-dashed border-slate-200 rounded-xl hover:border-blue-400 transition">
-              <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-2 text-center cursor-pointer">
-                Comprobante de Ingresos
+            <div className="p-4 border-2 border-dashed border-slate-200 rounded-xl hover:border-blue-400 transition cursor-pointer">
+              <label className="block text-xs sm:text-sm font-black text-slate-700 mb-2 text-center uppercase tracking-widest cursor-pointer">
+                Ingresos / Recibo
                 <input type="file" className="hidden" />
-                <div className="mt-2 text-blue-600 text-[10px] sm:text-xs">Click para subir</div>
+                <div className="mt-2 text-blue-600 text-[10px] sm:text-xs">Seleccionar Imagen</div>
               </label>
             </div>
           </div>
           <button 
             onClick={() => { setStep(2); startCamera(); }}
-            className="w-full bg-blue-600 text-white py-3 sm:py-4 rounded-xl font-bold hover:bg-blue-700 shadow-lg shadow-blue-100 transition active:scale-[0.98] text-sm sm:text-base"
+            className="w-full bg-blue-600 text-white py-4 rounded-xl font-black uppercase tracking-widest hover:bg-blue-700 shadow-lg shadow-blue-100 transition active:scale-[0.98] text-sm sm:text-base"
           >
-            Iniciar Análisis
+            Iniciar Análisis Biométrico
           </button>
         </div>
       )}
@@ -307,23 +313,23 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
           <canvas ref={canvasRef} width="640" height="480" className="hidden" />
           <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent flex flex-col justify-end p-4 sm:p-8">
             <div className="text-white mb-4 sm:mb-6">
-              <h3 className="text-base sm:text-xl font-bold mb-1 sm:mb-2">Pregunta de Seguridad:</h3>
-              <p className="text-slate-300 text-sm sm:text-lg">¿Cómo planeas usar este microcrédito?</p>
+              <h3 className="text-base sm:text-xl font-black uppercase tracking-tight mb-1">Pregunta de Seguridad:</h3>
+              <p className="text-slate-300 text-sm sm:text-lg italic font-medium">¿Para qué utilizarás este micro-préstamo de $25?</p>
             </div>
             <button 
               disabled={loading}
               onClick={captureAndAnalyze}
-              className={`w-full py-3 sm:py-4 rounded-xl font-bold transition flex items-center justify-center space-x-2 text-sm sm:text-base ${
+              className={`w-full py-4 rounded-xl font-black uppercase tracking-widest transition flex items-center justify-center space-x-2 text-sm sm:text-base ${
                 loading ? 'bg-slate-700 text-slate-400 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700'
               }`}
             >
               {loading ? (
                 <>
                   <div className="w-4 h-4 sm:w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                  <span>Analizando honestidad...</span>
+                  <span>Analizando micro-expresiones...</span>
                 </>
               ) : (
-                <span>Finalizar y Analizar</span>
+                <span>Finalizar y Procesar</span>
               )}
             </button>
           </div>
@@ -335,29 +341,42 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
           {analysis && (
             <div className={`p-4 sm:p-6 rounded-2xl border ${analysis.is_trustworthy ? 'bg-green-50 border-green-200 text-green-800' : 'bg-orange-50 border-orange-200 text-orange-800'}`}>
               <div className="flex justify-between items-start">
-                <h3 className="text-base sm:text-xl font-bold mb-2">Resultado IA</h3>
-                <span className="text-xl sm:text-2xl font-black">{analysis.confidence_score}%</span>
+                <h3 className="text-base sm:text-xl font-black uppercase tracking-tighter mb-2">Análisis de IA</h3>
+                <span className="text-xl sm:text-2xl font-black">{analysis.confidence_score}% Confianza</span>
               </div>
-              <p className="text-[10px] sm:text-sm opacity-90 mb-4">{analysis.summary}</p>
+              <p className="text-[10px] sm:text-sm font-bold opacity-90 mb-4 italic leading-tight">{analysis.summary}</p>
               <div className="flex flex-wrap gap-1.5 sm:gap-2">
                 {analysis.detected_emotions.map(e => (
-                  <span key={e} className="px-2 py-0.5 sm:px-3 sm:py-1 bg-white/60 text-[8px] sm:text-[10px] font-bold uppercase rounded-full border border-current">{e}</span>
+                  <span key={e} className="px-3 py-1 bg-white/60 text-[8px] sm:text-[10px] font-black uppercase rounded-full border border-current">{e}</span>
                 ))}
               </div>
             </div>
           )}
 
           <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-slate-200">
-            <h3 className="text-base sm:text-lg font-bold mb-2 sm:mb-4">Validación Comunitaria Específica</h3>
-            <p className="text-[10px] sm:text-sm text-slate-500 mb-6 italic">Busca otros usuarios que respalden este pedido específico de dinero.</p>
-            <div className="space-y-3 sm:space-y-4">
+            <h3 className="text-base sm:text-xl font-black uppercase tracking-tighter mb-4 text-slate-900">Planificación de Pago</h3>
+            <div className="mb-8 space-y-1.5">
+              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">¿En qué fecha realizarás tu abono al banco?</label>
+              <input 
+                type="date" 
+                className="w-full px-5 py-3.5 rounded-xl border border-slate-200 outline-none focus:ring-4 focus:ring-blue-100 font-black text-sm text-slate-800"
+                value={paymentDate}
+                min={new Date().toISOString().split('T')[0]}
+                onChange={e => setPaymentDate(e.target.value)}
+              />
+              <p className="text-[9px] text-slate-400 mt-1.5 italic font-bold ml-1">Define el día exacto en que depositarás los $30.00 finales.</p>
+            </div>
+
+            <h3 className="text-base sm:text-xl font-black uppercase tracking-tighter mb-2 text-slate-900">Avales de Respaldo</h3>
+            <p className="text-[10px] sm:text-sm text-slate-500 mb-6 italic font-medium leading-tight">Busca y selecciona a 3 personas registradas en NewBank que den fe de tu honestidad para este pedido.</p>
+            <div className="space-y-3">
               {references.map((ref, i) => (
                 <div key={i} className="group flex flex-col space-y-1">
                   <div className="flex space-x-2">
                     <input 
                       type="text" 
-                      placeholder={`Ref ${i+1}: Nombre o DUI`} 
-                      className={`flex-grow px-3 py-2 text-xs sm:text-sm rounded-lg border outline-none focus:ring-2 focus:ring-blue-500 transition ${foundRefs[i]?.id && !foundRefs[i]?.is_invalid ? 'border-green-500 bg-green-50' : (foundRefs[i]?.is_invalid ? 'border-red-500 bg-red-50' : 'border-slate-300')}`}
+                      placeholder={`Aval Adicional ${i+1}: Nombre o DUI`} 
+                      className={`flex-grow px-4 py-3 text-xs sm:text-sm rounded-xl border font-bold outline-none focus:ring-4 focus:ring-blue-100 transition ${foundRefs[i]?.id && !foundRefs[i]?.is_invalid ? 'border-green-500 bg-green-50 text-green-700' : (foundRefs[i]?.is_invalid ? 'border-red-500 bg-red-50 text-red-700' : 'border-slate-200')}`}
                       onChange={(e) => {
                         const newRefs = [...references];
                         newRefs[i] = e.target.value;
@@ -366,55 +385,55 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
                       }}
                     />
                     {foundRefs[i]?.id && !foundRefs[i]?.is_invalid && (
-                      <div className="flex items-center text-green-600 font-bold text-[10px] px-1">
-                        ✓ OK
-                      </div>
+                      <div className="flex items-center text-green-600 font-black text-[11px] px-1 uppercase">✓ Valido</div>
                     )}
                     {foundRefs[i]?.is_invalid && (
-                      <div className="flex items-center text-red-600 font-bold text-[10px] px-1">
-                        ⚠ {foundRefs[i]?.error_msg}
-                      </div>
+                      <div className="flex items-center text-red-600 font-black text-[11px] px-1 uppercase tracking-tighter">⚠ {foundRefs[i]?.error_msg}</div>
                     )}
                   </div>
                 </div>
               ))}
             </div>
             <button 
-              disabled={loading || foundRefs.filter(r => r?.id && !r?.is_invalid).length < 3}
+              disabled={loading || foundRefs.filter(r => r?.id && !r?.is_invalid).length < 3 || !paymentDate}
               onClick={submitApplication}
-              className={`w-full mt-6 sm:mt-8 py-3 sm:py-4 rounded-xl font-bold transition shadow-lg text-sm sm:text-base ${
-                loading || foundRefs.filter(r => r?.id && !r?.is_invalid).length < 3
-                ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                : 'bg-blue-600 text-white hover:bg-blue-700 shadow-blue-100'
+              className={`w-full mt-8 py-4 rounded-xl font-black uppercase tracking-widest transition shadow-xl text-sm sm:text-base ${
+                loading || foundRefs.filter(r => r?.id && !r?.is_invalid).length < 3 || !paymentDate
+                ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                : 'bg-blue-600 text-white hover:bg-blue-700 shadow-blue-200'
               }`}
             >
-              {loading ? 'Procesando...' : 'Confirmar Solicitud'}
+              {loading ? 'Sincronizando...' : 'Confirmar Pedido de $25'}
             </button>
-            {foundRefs.filter(r => r?.id && !r?.is_invalid).length < 3 && (
-              <p className="text-center text-[10px] text-red-500 mt-4 font-medium uppercase tracking-widest">Se requieren 3 avales válidos adicionales para el préstamo</p>
+            {(foundRefs.filter(r => r?.id && !r?.is_invalid).length < 3 || !paymentDate) && (
+              <p className="text-center text-[10px] text-red-500 mt-4 font-black uppercase tracking-widest">
+                {!paymentDate ? "Falta fecha de abono" : "Se requieren 3 avales para este préstamo"}
+              </p>
             )}
           </div>
         </div>
       )}
 
       {step === 4 && (
-        <div className="bg-white p-8 sm:p-12 rounded-3xl shadow-xl border border-slate-200 text-center animate-fade-in">
-          <div className="w-16 h-16 sm:w-24 sm:h-24 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-6 sm:mb-8 shadow-inner">
-            <svg className="w-8 h-8 sm:w-12 sm:h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path>
+        <div className="bg-white p-8 sm:p-12 rounded-[3rem] shadow-2xl border border-slate-100 text-center animate-fade-in">
+          <div className="w-20 h-20 sm:w-24 sm:h-24 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-8 shadow-inner">
+            <svg className="w-10 h-10 sm:w-12 sm:h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="4" d="M5 13l4 4L19 7"></path>
             </svg>
           </div>
-          <h2 className="text-2xl sm:text-4xl font-black text-slate-900 mb-2 sm:mb-4 tracking-tight">¡Éxito!</h2>
-          <p className="text-sm sm:text-base text-slate-600 mb-8 sm:mb-10 max-w-md mx-auto">
-            Tu solicitud de <strong>$25.00</strong> ha sido procesada correctamente.
+          <h2 className="text-3xl sm:text-5xl font-black text-slate-900 mb-3 tracking-tighter uppercase">¡Confirmado!</h2>
+          <p className="text-sm sm:text-lg text-slate-500 mb-10 max-w-md mx-auto font-medium">
+            Tu solicitud de microcrédito ha sido recibida y se encuentra en proceso de desembolso automático.
           </p>
-          <div className="bg-blue-600 text-white p-5 sm:p-6 rounded-2xl mb-8 sm:mb-10 shadow-xl shadow-blue-200">
-            <h4 className="font-bold text-[10px] uppercase tracking-[0.2em] mb-2 sm:mb-4 opacity-80">Total a Pagar (Incluye 20% Interés)</h4>
-            <div className="text-2xl sm:text-3xl font-black">$30.00</div>
-            <div className="text-[10px] mt-2 opacity-80">Vence en 7 días hábiles. Penalidad de $10/mes tras el corte.</div>
+          <div className="bg-slate-900 text-white p-6 sm:p-8 rounded-[2rem] mb-10 shadow-2xl">
+            <h4 className="font-black text-[11px] uppercase tracking-widest mb-4 opacity-60">Compromiso Financiero</h4>
+            <div className="text-4xl sm:text-5xl font-black mb-4">$30.00 USD</div>
+            <div className="text-[10px] font-black uppercase tracking-widest bg-white/10 px-4 py-2 rounded-xl inline-block">
+              Fecha límite: {new Date(paymentDate + 'T12:00:00').toLocaleDateString()}
+            </div>
           </div>
-          <Link to="/" className="inline-block bg-slate-900 text-white px-8 sm:px-10 py-3 sm:py-4 rounded-xl font-bold hover:bg-black transition transform text-sm sm:text-base">
-            Volver al Inicio
+          <Link to="/" className="inline-block bg-blue-600 text-white px-10 py-4 rounded-xl font-black uppercase tracking-widest hover:bg-blue-700 transition shadow-lg shadow-blue-100 text-sm">
+            Ir a Mi Billetera
           </Link>
         </div>
       )}
