@@ -4,7 +4,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { supabase } from '../supabase';
 
 const Admin: React.FC<{ user: any }> = ({ user }) => {
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'disputes' | 'approvals' | 'active_loans' | 'verify_payments' | 'saving_vouchers' | 'active_savings' | 'return_vouchers' | 'payment_requests'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'disputes' | 'approvals' | 'active_loans' | 'verify_payments' | 'saving_vouchers' | 'active_savings' | 'return_vouchers' | 'validacion_pagos' | 'all_loans' | 'control_total' | 'control_global_pagos'>('dashboard');
   const [stats, setStats] = useState({
     total_loans: 0,
     active_loans: 0,
@@ -20,6 +20,8 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
   const [savingVouchers, setSavingVouchers] = useState<any[]>([]);
   const [activeSavings, setActiveSavings] = useState<any[]>([]);
   const [returnRequests, setReturnRequests] = useState<any[]>([]);
+  const [allLoans, setAllLoans] = useState<any[]>([]);
+  const [searchDui, setSearchDui] = useState('');
   const [selectedSavingIds, setSelectedSavingIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
@@ -107,6 +109,44 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
     }
   };
 
+  const handleGlobalApprove = async (loanId: string) => {
+    setActionLoading(loanId);
+    try {
+      const { error } = await supabase.from('loans').update({ status: 'APPROVED' }).eq('id', loanId);
+      if (error) throw error;
+      fetchAdminData();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleGlobalReject = async (loan: any) => {
+    if (!confirm("¿Informar inconsistencia de pago? El préstamo volverá a estado 'Desembolsado' (PENDING) según lo solicitado.")) return;
+    setActionLoading(loan.id);
+    try {
+      const { error } = await supabase
+        .from('loans')
+        .update({ status: 'PENDING', payment_voucher_url: null })
+        .eq('id', loan.id);
+      
+      if (error) throw error;
+
+      const subject = encodeURIComponent("No se ha registrado el pago de su préstamo - NewBank AI");
+      const body = encodeURIComponent(
+        `Hola ${loan.user?.full_name},\n\nLe informamos que no se ha registrado el pago de su préstamo por un monto de $25.00, por lo cual continuara en estado de Desembolsado.\n\nPor favor, asegúrese de realizar la transferencia y subir un comprobante válido.\n\nAtentamente,\nAdministración NewBank AI`
+      );
+      window.location.href = `mailto:${loan.user?.email}?subject=${subject}&body=${body}`;
+      
+      fetchAdminData();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   const handleRejectPayment = async (loan: any) => {
     if (!confirm("¿Rechazar este comprobante de pago? El préstamo volverá a estado 'Desembolsado' (APPROVED) para que el usuario pueda subir uno válido.")) return;
     setActionLoading(loan.id);
@@ -118,9 +158,9 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
       
       if (error) throw error;
 
-      const subject = encodeURIComponent("Inconsistencia en su Pago de Préstamo - NewBank AI");
+      const subject = encodeURIComponent("Inconsistencia en el registro de pago - NewBank AI");
       const body = encodeURIComponent(
-        `Hola ${loan.user?.full_name},\n\nLe informamos que no hemos podido registrar su pago de $25.00 debido a que no se ha registrado la transferencia o hay inconsistencia en el comprobante enviado.\n\nPor este motivo, su préstamo continuará en estado de 'Desembolsado'. Por favor, cargue un comprobante válido a la brevedad para regularizar su situación.\n\nAtentamente,\nAdministración NewBank AI`
+        `Hola ${loan.user?.full_name},\n\nLe informamos que no se ha registrado el pago de su préstamo por un monto de $25.00, por lo cual continuara en estado de Desembolsado.\n\nPor favor, cargue un comprobante de transferencia válido para procesar su cierre de deuda.\n\nAtentamente,\nAdministración NewBank AI`
       );
       window.location.href = `mailto:${loan.user?.email}?subject=${subject}&body=${body}`;
       
@@ -135,7 +175,6 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
   const fetchAdminData = async () => {
     setLoading(true);
     try {
-      // 1. Estadísticas y ahorros
       const { count: total } = await supabase.from('loans').select('*', { count: 'exact', head: true });
       const { count: active } = await supabase.from('loans').select('*', { count: 'exact', head: true }).eq('status', 'APPROVED');
       const { count: defaulted } = await supabase.from('loans').select('*', { count: 'exact', head: true }).eq('status', 'DEFAULTED');
@@ -157,12 +196,12 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
       setActiveSavings(allSavings?.filter(s => s.status === 'ACTIVE') || []);
       setReturnRequests(allSavings?.filter(s => s.status === 'RETURN_REQUESTED') || []);
 
-      // 2. Usuarios y Préstamos con Joins Nativos para mayor robustez
       const { data: profiles } = await supabase.from('profiles').select('*');
       const { data: allLoansWithUsers } = await supabase.from('loans').select('*, user:profiles(*)').order('created_at', { ascending: false });
       const { data: allRefs } = await supabase.from('community_references').select('*').eq('is_trustworthy', true);
 
       if (profiles && allLoansWithUsers) {
+        setAllLoans(allLoansWithUsers);
         const usersWithStatus = profiles.map(profile => {
           const userLoans = allLoansWithUsers.filter(l => l.user_id === profile.id);
           const userRefs = allRefs?.filter(r => r.applicant_id === profile.id) || [];
@@ -179,13 +218,8 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
         });
         setUsers(usersWithStatus);
 
-        // Filtrar solicitudes de aprobación inicial (PENDING)
         setApprovedLoans(allLoansWithUsers.filter(l => l.status === 'PENDING' && l.user && (l.analysis_score || 0) >= 50));
-
-        // Lista de préstamos activos/mora
         setActiveLoansList(allLoansWithUsers.filter(l => l.status === 'APPROVED' || l.status === 'DEFAULTED'));
-
-        // LISTA CRÍTICA: Validación de Pagos (PAID)
         setVerifyPaymentsList(allLoansWithUsers.filter(l => l.status === 'PAID'));
       }
     } catch (err) {
@@ -233,6 +267,14 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
     fetchAdminData();
   }, []);
 
+  const filteredAllLoans = allLoans.filter(l => 
+    l.user?.dui?.toLowerCase().includes(searchDui.toLowerCase())
+  );
+
+  const filteredControlTotal = allLoans.filter(l => 
+    l.user?.dui?.toLowerCase().includes(searchDui.toLowerCase())
+  );
+
   return (
     <div className="max-w-7xl mx-auto px-4 py-8 sm:py-12">
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-8 gap-6">
@@ -249,7 +291,9 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
             { id: 'active_savings', label: 'Ahorros Vigentes', icon: '📈' },
             { id: 'return_vouchers', label: 'Vouchers Devolución', icon: '📤' },
             { id: 'active_loans', label: 'Activos', icon: '💸' },
-            { id: 'payment_requests', label: 'Validación Pagos', icon: '✅' },
+            { id: 'validacion_pagos', label: 'Validación de Pagos', icon: '✅' },
+            { id: 'control_total', label: 'Control Total', icon: '🛡️' },
+            { id: 'control_global_pagos', label: 'Control Global', icon: '🌍' },
             { id: 'users', label: 'Usuarios', icon: '👥' }
           ].map(tab => (
             <button
@@ -407,22 +451,200 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
         </div>
       )}
 
-      {activeTab === 'payment_requests' && (
+      {activeTab === 'control_global_pagos' && (
+        <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden animate-fade-in">
+          <div className="p-8 border-b border-slate-50 bg-slate-50/50 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div>
+              <h3 className="font-black text-slate-900 uppercase tracking-widest text-xs">Control Global de Historial</h3>
+              <p className="text-[10px] text-slate-400 font-bold mt-1 uppercase tracking-tight">Supervisión total de pedidos y pagos</p>
+            </div>
+            <div className="relative w-full sm:w-80">
+              <input 
+                type="text" 
+                placeholder="Buscar por número de DUI..." 
+                className="w-full pl-10 pr-4 py-3 rounded-2xl border border-slate-200 text-xs font-bold outline-none focus:ring-4 focus:ring-blue-100 transition-all shadow-sm"
+                value={searchDui}
+                onChange={(e) => setSearchDui(e.target.value)}
+              />
+              <svg className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left min-w-[1300px]">
+              <thead className="bg-slate-50 text-[10px] text-slate-400 uppercase font-black tracking-widest border-b border-slate-100">
+                <tr>
+                  <th className="px-8 py-5">Nombre completo de Usuario</th>
+                  <th className="px-8 py-5">Identificador del prestamo</th>
+                  <th className="px-8 py-5">Monto total a pagar a la fecha</th>
+                  <th className="px-8 py-5">Hora y fecha del registro</th>
+                  <th className="px-8 py-5">Comprobante</th>
+                  <th className="px-8 py-5">Acciones</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-50">
+                {allLoans.filter(l => l.user?.dui?.toLowerCase().includes(searchDui.toLowerCase())).map(loan => (
+                  <tr key={loan.id} className="text-sm hover:bg-slate-50/80 transition">
+                    <td className="px-8 py-4">
+                      <div className="flex items-center gap-3">
+                        <img src={loan.user?.profile_image_url || `https://ui-avatars.com/api/?name=${loan.user?.full_name}`} className="w-10 h-10 rounded-full object-cover border-2 border-white shadow-sm" alt="U" />
+                        <div>
+                          <div className="font-bold text-slate-900">{loan.user?.full_name || 'Desconocido'}</div>
+                          <div className="text-[10px] font-black text-slate-400 uppercase">{loan.user?.dui || 'Sin DUI'}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-8 py-4">
+                      <code className="bg-slate-100 px-2 py-1 rounded text-[10px] font-black text-slate-600">#{loan.id.slice(0,8).toUpperCase()}</code>
+                    </td>
+                    <td className="px-8 py-4">
+                      <div className="font-black text-slate-900 text-lg">${calculateTotalDue(loan).toFixed(2)}</div>
+                      <div className={`text-[9px] font-black uppercase ${loan.status === 'DEFAULTED' ? 'text-red-500' : 'text-slate-400'}`}>Estado: {loan.status}</div>
+                    </td>
+                    <td className="px-8 py-4">
+                      <div className="text-[11px] font-bold text-slate-700">{new Date(loan.created_at).toLocaleDateString()}</div>
+                      <div className="text-[10px] font-medium text-slate-400">{new Date(loan.created_at).toLocaleTimeString()}</div>
+                    </td>
+                    <td className="px-8 py-4">
+                      {loan.payment_voucher_url ? (
+                        <a href={loan.payment_voucher_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 group">
+                          <img src={loan.payment_voucher_url} className="w-12 h-12 object-cover rounded-xl border border-slate-200 shadow-sm transition group-hover:ring-2 group-hover:ring-blue-500" alt="Comprobante" />
+                          <span className="text-[10px] font-black text-blue-600 uppercase group-hover:underline">Ver Imagen</span>
+                        </a>
+                      ) : (
+                        <span className="text-[10px] font-bold text-slate-300 uppercase italic">Sin registro de pago</span>
+                      )}
+                    </td>
+                    <td className="px-8 py-4">
+                      <div className="flex gap-2">
+                        <button 
+                          onClick={() => handleGlobalApprove(loan.id)}
+                          className="px-4 py-2 bg-green-600 text-white rounded-xl text-[10px] font-black uppercase shadow-lg shadow-green-100 hover:bg-green-700 transition"
+                        >
+                          Aprobar "APPROVED"
+                        </button>
+                        <button 
+                          onClick={() => handleGlobalReject(loan)}
+                          className="px-4 py-2 bg-red-50 text-red-600 border border-red-100 rounded-xl text-[10px] font-black uppercase hover:bg-red-100 transition"
+                        >
+                          Inconsistencia "PENDING"
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'control_total' && (
+        <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden animate-fade-in">
+          <div className="p-8 border-b border-slate-50 bg-slate-50/50 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div>
+              <h3 className="font-black text-slate-900 uppercase tracking-widest text-xs">Panel de Control Global de Préstamos</h3>
+              <p className="text-[10px] text-slate-400 font-bold mt-1 uppercase">Historial completo sin importar el estado del pago</p>
+            </div>
+            <div className="relative w-full sm:w-64">
+              <input 
+                type="text" 
+                placeholder="Filtrar por DUI del usuario..." 
+                className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 text-xs font-bold outline-none focus:ring-4 focus:ring-blue-100 transition-all"
+                value={searchDui}
+                onChange={(e) => setSearchDui(e.target.value)}
+              />
+              <svg className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left min-w-[1200px]">
+              <thead className="bg-slate-50 text-[10px] text-slate-400 uppercase font-black tracking-widest">
+                <tr>
+                  <th className="px-8 py-4">Usuario</th>
+                  <th className="px-8 py-4">DUI</th>
+                  <th className="px-8 py-4">Monto Base</th>
+                  <th className="px-8 py-4">Estado Actual</th>
+                  <th className="px-8 py-4">Comprobante de Transferencia</th>
+                  <th className="px-8 py-4">Acciones</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-50">
+                {filteredControlTotal.map(loan => (
+                  <tr key={loan.id} className="text-sm hover:bg-slate-50 transition">
+                    <td className="px-8 py-4">
+                      <div className="flex items-center gap-3">
+                        <img src={loan.user?.profile_image_url || `https://ui-avatars.com/api/?name=${loan.user?.full_name}`} className="w-8 h-8 rounded-full object-cover border border-slate-100 shadow-sm" alt="U" />
+                        <span className="font-bold text-slate-900">{loan.user?.full_name || 'Desconocido'}</span>
+                      </div>
+                    </td>
+                    <td className="px-8 py-4 font-mono text-slate-600 font-bold text-xs">{loan.user?.dui || 'N/A'}</td>
+                    <td className="px-8 py-4 font-black text-slate-900">$25.00</td>
+                    <td className="px-8 py-4">
+                      <span className={`px-2 py-1 rounded-md text-[9px] font-black uppercase tracking-widest ${
+                        loan.status === 'VERIFIED' ? 'bg-green-100 text-green-700' :
+                        loan.status === 'PAID' ? 'bg-blue-100 text-blue-700 animate-pulse' :
+                        loan.status === 'APPROVED' ? 'bg-indigo-100 text-indigo-700' :
+                        loan.status === 'DEFAULTED' ? 'bg-red-100 text-red-700' :
+                        'bg-slate-100 text-slate-500'
+                      }`}>
+                        {loan.status}
+                      </span>
+                    </td>
+                    <td className="px-8 py-4">
+                      {loan.payment_voucher_url ? (
+                        <a href={loan.payment_voucher_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 group">
+                          <img src={loan.payment_voucher_url} className="w-10 h-10 object-cover rounded-lg border border-slate-200 shadow-sm transition group-hover:scale-105" alt="Voucher" />
+                          <span className="text-[10px] font-black text-blue-600 uppercase group-hover:underline">Ver Imagen</span>
+                        </a>
+                      ) : (
+                        <span className="text-[10px] font-bold text-slate-300 uppercase italic">Sin comprobante</span>
+                      )}
+                    </td>
+                    <td className="px-8 py-4">
+                      <div className="flex gap-2">
+                        <button 
+                          onClick={() => handleVerifyLoanPayment(loan.id)}
+                          className="px-3 py-1.5 bg-green-600 text-white rounded-lg text-[9px] font-black uppercase shadow-sm hover:bg-green-700 transition"
+                        >
+                          Aprobar Pago
+                        </button>
+                        <button 
+                          onClick={() => handleRejectPayment(loan)}
+                          className="px-3 py-1.5 bg-red-50 text-red-600 border border-red-100 rounded-lg text-[9px] font-black uppercase hover:bg-red-100 transition"
+                        >
+                          Reportar Inconsistencia
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {filteredControlTotal.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-8 py-20 text-center text-slate-400 font-bold uppercase tracking-widest text-[10px]">No hay registros para mostrar bajo este filtro</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'validacion_pagos' && (
         <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden animate-fade-in">
           <div className="p-8 border-b border-slate-50 flex justify-between items-center bg-green-50/30">
-            <h3 className="font-black text-slate-900 uppercase tracking-widest text-xs">Solicitudes de Pago (En Revisión)</h3>
+            <h3 className="font-black text-slate-900 uppercase tracking-widest text-xs">Validación de Pagos (En Revisión)</h3>
             <span className="text-[10px] font-black text-green-600 bg-white px-3 py-1 rounded-full border border-green-100 shadow-sm">
-              Pendientes de Validación Bancaria
+              Confirmación de Transferencias Bancarias
             </span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left min-w-[1000px]">
               <thead className="bg-slate-50 text-[10px] text-slate-400 uppercase font-black tracking-widest">
                 <tr>
-                  <th className="px-8 py-4">Nombre Completo de Usuario</th>
+                  <th className="px-8 py-4">Nombre completo de Usuario</th>
                   <th className="px-8 py-4">Monto Base</th>
-                  <th className="px-8 py-4">Fecha Aprobación Préstamo</th>
-                  <th className="px-8 py-4">Vista Previa Comprobante</th>
+                  <th className="px-8 py-4">Fecha aprobacion del prestamo</th>
+                  <th className="px-8 py-4">vista previa del Comprobante</th>
                   <th className="px-8 py-4">Acción</th>
                 </tr>
               </thead>
@@ -437,7 +659,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                     </td>
                     <td className="px-8 py-4 font-black text-slate-900">$25.00</td>
                     <td className="px-8 py-4 text-slate-500 text-xs font-bold uppercase">
-                      {loan.approved_at ? new Date(loan.approved_at).toLocaleDateString() : 'Desconocida'}
+                      {loan.approved_at ? new Date(loan.approved_at).toLocaleDateString() : 'N/A'}
                     </td>
                     <td className="px-8 py-4">
                       {loan.payment_voucher_url ? (
@@ -455,13 +677,14 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                           onClick={() => handleVerifyLoanPayment(loan.id)}
                           className="px-4 py-2 bg-green-600 text-white rounded-xl text-[10px] font-black uppercase shadow-lg shadow-green-100 hover:bg-green-700 transition"
                         >
-                          Aprobar Pago
+                          Aprobar
                         </button>
                         <button 
                           onClick={() => handleRejectPayment(loan)}
                           className="px-4 py-2 bg-red-50 text-red-600 border border-red-100 rounded-xl text-[10px] font-black uppercase hover:bg-red-100 transition"
+                          title="Informar que no se ha registrado el pago"
                         >
-                          Rechazar Pago
+                          Reportar Inconsistencia
                         </button>
                       </div>
                     </td>
@@ -473,8 +696,70 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                       <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4">
                         <svg className="w-8 h-8 text-slate-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                       </div>
-                      <p className="text-slate-400 font-bold uppercase tracking-widest text-[10px]">No hay solicitudes "En Revisión"</p>
+                      <p className="text-slate-400 font-bold uppercase tracking-widest text-[10px]">No hay solicitudes en estado 'En Revisión'</p>
                     </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'all_loans' && (
+        <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden animate-fade-in">
+          <div className="p-8 border-b border-slate-50 bg-slate-50/50 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <h3 className="font-black text-slate-900 uppercase tracking-widest text-xs">Historial Total de Préstamos</h3>
+            <div className="relative w-full sm:w-64">
+              <input 
+                type="text" 
+                placeholder="Filtrar por DUI..." 
+                className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none focus:ring-2 focus:ring-blue-500 transition"
+                value={searchDui}
+                onChange={(e) => setSearchDui(e.target.value)}
+              />
+              <svg className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left min-w-[1000px]">
+              <thead className="bg-slate-50 text-[10px] text-slate-400 uppercase font-black tracking-widest">
+                <tr>
+                  <th className="px-8 py-4">Usuario</th>
+                  <th className="px-8 py-4">DUI</th>
+                  <th className="px-8 py-4">Monto Base</th>
+                  <th className="px-8 py-4">Fecha Solicitud</th>
+                  <th className="px-8 py-4">Estado</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-50">
+                {filteredAllLoans.map(loan => (
+                  <tr key={loan.id} className="text-sm hover:bg-slate-50 transition">
+                    <td className="px-8 py-4">
+                      <div className="flex items-center gap-3">
+                        <img src={loan.user?.profile_image_url || `https://ui-avatars.com/api/?name=${loan.user?.full_name}`} className="w-8 h-8 rounded-full object-cover border border-slate-100" alt="U" />
+                        <span className="font-bold text-slate-900">{loan.user?.full_name || 'Desconocido'}</span>
+                      </div>
+                    </td>
+                    <td className="px-8 py-4 font-mono text-slate-600 font-bold text-xs">{loan.user?.dui || 'N/A'}</td>
+                    <td className="px-8 py-4 font-black text-slate-900">$25.00</td>
+                    <td className="px-8 py-4 text-slate-500 text-xs font-bold uppercase">{new Date(loan.created_at).toLocaleDateString()}</td>
+                    <td className="px-8 py-4">
+                      <span className={`px-2 py-1 rounded-md text-[9px] font-black uppercase tracking-widest ${
+                        loan.status === 'VERIFIED' ? 'bg-green-100 text-green-700' :
+                        loan.status === 'PAID' ? 'bg-blue-100 text-blue-700' :
+                        loan.status === 'APPROVED' ? 'bg-indigo-100 text-indigo-700' :
+                        loan.status === 'DEFAULTED' ? 'bg-red-100 text-red-700' :
+                        'bg-slate-100 text-slate-500'
+                      }`}>
+                        {loan.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+                {filteredAllLoans.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-8 py-20 text-center text-slate-400 font-bold uppercase tracking-widest text-[10px]">No se encontraron préstamos</td>
                   </tr>
                 )}
               </tbody>

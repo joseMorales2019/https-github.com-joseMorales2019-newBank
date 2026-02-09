@@ -90,17 +90,20 @@ const Payments: React.FC<{ user: any }> = ({ user }) => {
   };
 
   const handlePayment = async (loanId: string) => {
+    const voucherBase64 = paymentVouchers[loanId];
+    if (!voucherBase64) {
+      alert("Por favor, selecciona primero el comprobante de pago.");
+      return;
+    }
+
     setProcessing(loanId);
     try {
-      const voucherBase64 = paymentVouchers[loanId];
       let paymentVoucherUrl = null;
 
-      if (voucherBase64) {
-        const blob = base64ToBlob(voucherBase64, 'image/webp');
-        const fileName = `${loanId}_pagado.webp`;
-        await supabase.storage.from('newBankImagesComprobantePagadoPrestamo').upload(fileName, blob, { upsert: true });
-        paymentVoucherUrl = supabase.storage.from('newBankImagesComprobantePagadoPrestamo').getPublicUrl(fileName).data.publicUrl;
-      }
+      const blob = base64ToBlob(voucherBase64, 'image/webp');
+      const fileName = `${loanId}_pagado.webp`;
+      await supabase.storage.from('newBankImagesComprobantePagadoPrestamo').upload(fileName, blob, { upsert: true });
+      paymentVoucherUrl = supabase.storage.from('newBankImagesComprobantePagadoPrestamo').getPublicUrl(fileName).data.publicUrl;
 
       const { error } = await supabase
         .from('loans')
