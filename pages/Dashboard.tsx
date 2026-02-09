@@ -186,6 +186,21 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
           <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mb-2 uppercase tracking-tighter">Red Global de Confianza</h2>
           <p className="text-sm text-slate-500 max-w-2xl mx-auto">Visualiza los scores dinámicos de la comunidad. Escala de 0 a 300 puntos.</p>
           <p className="text-[10px] font-black text-blue-600 uppercase mt-4 max-w-2xl mx-auto tracking-widest">por cada dolar ahorrado puedes regalar un punto de score de confianza a tus amigos y conocidos seleccionando las flechitas que estan en su indicador</p>
+          
+          <div className="mt-8 flex flex-col sm:flex-row justify-center gap-3 text-[9px] sm:text-[10px] font-black uppercase tracking-wider max-w-4xl mx-auto">
+            <div className="flex items-center gap-2 px-4 py-3 bg-blue-50 text-blue-700 rounded-2xl border border-blue-100 shadow-sm flex-1">
+              <span className="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0"></span>
+              <span className="text-left">Mínimo para solicitar préstamo: ≥ 100 puntos (sin penalizaciones activas que lo bloqueen)</span>
+            </div>
+            <div className="flex items-center gap-2 px-4 py-3 bg-green-50 text-green-700 rounded-2xl border border-green-100 shadow-sm flex-1">
+              <span className="w-2.5 h-2.5 rounded-full bg-green-500 shrink-0"></span>
+              <span className="text-left">Recomendado para aprobación fácil: ≥ 150 puntos (mejores términos)</span>
+            </div>
+            <div className="flex items-center gap-2 px-4 py-3 bg-red-50 text-red-700 rounded-2xl border border-red-100 shadow-sm flex-1">
+              <span className="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0"></span>
+              <span className="text-left">Bloqueado por completo: &lt; 100 puntos (o con penalizaciones específicas como devoluciones o reportes negativos)</span>
+            </div>
+          </div>
         </div>
 
         <div className="bg-white rounded-[2rem] sm:rounded-[3rem] shadow-2xl border overflow-hidden relative min-h-[400px] sm:min-h-[600px] flex items-center justify-center">
