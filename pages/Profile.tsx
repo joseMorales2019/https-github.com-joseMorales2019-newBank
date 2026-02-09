@@ -198,7 +198,12 @@ const Profile: React.FC<{ user: any }> = ({ user }) => {
                   <div className="flex flex-col">
                     <span className="text-[8px] font-black text-slate-400 uppercase">Email</span>
                     {isEditing ? (
-                      <input className="mt-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs sm:text-sm font-bold" value={editedUser.email} onChange={e => setEditedUser({...editedUser, email: e.target.value})} />
+                      <input 
+                        type="email"
+                        className="mt-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs sm:text-sm font-bold" 
+                        value={editedUser.email} 
+                        onChange={e => setEditedUser({...editedUser, email: e.target.value})} 
+                      />
                     ) : (
                       <span className="text-slate-900 font-bold text-xs sm:text-sm">{user.email || 'N/A'}</span>
                     )}
