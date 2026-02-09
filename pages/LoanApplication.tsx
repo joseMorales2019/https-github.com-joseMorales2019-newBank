@@ -23,7 +23,6 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
     const checkTrustStatus = async () => {
       setCheckingReqs(true);
       try {
-        // 1. Verificar si ha sido reportado negativamente
         const { data: rejections } = await supabase
           .from('community_references')
           .select('id')
@@ -34,11 +33,10 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
 
         if (rejections && rejections.length > 0) {
           setIsRejected(true);
-          setStep(-2); // Explicit rejection state
+          setStep(-2);
           return;
         }
 
-        // 2. Verificar conteo de avales aprobados
         const { count, error: countErr } = await supabase
           .from('community_references')
           .select('*', { count: 'exact', head: true })
@@ -51,7 +49,7 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
         if ((count || 0) >= 5) {
           setStep(1);
         } else {
-          setStep(-1); // Insufficient validation state
+          setStep(-1);
         }
       } catch (err) {
         console.error("Error verificando estatus de confianza:", err);
@@ -102,12 +100,10 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
     const cleanQuery = query.replace(/[-\s]/g, '');
     if (cleanQuery.length < 3) return;
 
-    // Reset current found for this index
     const resetFound = [...foundRefs];
     resetFound[index] = null;
     setFoundRefs(resetFound);
 
-    // 1. Evitar duplicados en los campos de referencia
     const otherReferences = references.filter((r, idx) => idx !== index && r.trim() !== '');
     if (otherReferences.some(r => r.replace(/[-\s]/g, '') === cleanQuery)) {
       const newFound = [...foundRefs];
@@ -116,7 +112,6 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
       return;
     }
 
-    // 2. Buscar perfil
     const { data: profile } = await supabase
       .from('profiles')
       .select('id, full_name, dui')
@@ -125,7 +120,6 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
       .single();
     
     if (profile) {
-      // 3. Validar si el perfil es el mismo usuario
       if (profile.id === user.id) {
         const newFound = [...foundRefs];
         newFound[index] = { is_invalid: true, error_msg: 'Eres tú' };
@@ -133,7 +127,6 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
         return;
       }
 
-      // 4. Verificar si la cuenta de la referencia está inactiva por no ser confiable
       const { data: rejections } = await supabase
         .from('community_references')
         .select('id')
@@ -156,7 +149,6 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
   };
 
   const submitApplication = async () => {
-    // Validar duplicados finales por seguridad
     const cleanRefs = references.map(r => r.replace(/[-\s]/g, '')).filter(r => r !== '');
     if (new Set(cleanRefs).size !== cleanRefs.length) {
       setError('No puedes usar el mismo DUI para múltiples referencias.');
@@ -170,11 +162,13 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
 
     setLoading(true);
     try {
+      const isAutoApproved = analysis?.is_trustworthy;
       const { data: loan, error: loanError } = await supabase.from('loans').insert({
         user_id: user.id,
         amount: 25.00,
-        status: analysis?.is_trustworthy ? 'APPROVED' : 'PENDING',
+        status: isAutoApproved ? 'APPROVED' : 'PENDING',
         due_date: new Date(paymentDate + 'T12:00:00').toISOString(),
+        approved_at: isAutoApproved ? new Date().toISOString() : null,
         analysis_score: analysis?.confidence_score,
         analysis_summary: analysis?.summary
       }).select().single();

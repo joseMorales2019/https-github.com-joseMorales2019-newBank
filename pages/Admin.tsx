@@ -4,7 +4,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { supabase } from '../supabase';
 
 const Admin: React.FC<{ user: any }> = ({ user }) => {
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'disputes' | 'approvals' | 'active_loans' | 'verify_payments' | 'saving_vouchers' | 'active_savings' | 'return_vouchers'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'disputes' | 'approvals' | 'active_loans' | 'verify_payments' | 'saving_vouchers' | 'active_savings' | 'return_vouchers' | 'payment_requests'>('dashboard');
   const [stats, setStats] = useState({
     total_loans: 0,
     active_loans: 0,
@@ -94,9 +94,48 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
     }
   };
 
+  const handleVerifyLoanPayment = async (loanId: string) => {
+    setActionLoading(loanId);
+    try {
+      const { error } = await supabase.from('loans').update({ status: 'VERIFIED' }).eq('id', loanId);
+      if (error) throw error;
+      fetchAdminData();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleRejectPayment = async (loan: any) => {
+    if (!confirm("¿Rechazar este comprobante de pago? El préstamo volverá a estado 'Desembolsado' (APPROVED) para que el usuario pueda subir uno válido.")) return;
+    setActionLoading(loan.id);
+    try {
+      const { error } = await supabase
+        .from('loans')
+        .update({ status: 'APPROVED', payment_voucher_url: null })
+        .eq('id', loan.id);
+      
+      if (error) throw error;
+
+      const subject = encodeURIComponent("Inconsistencia en su Pago de Préstamo - NewBank AI");
+      const body = encodeURIComponent(
+        `Hola ${loan.user?.full_name},\n\nLe informamos que no hemos podido registrar su pago de $25.00 debido a que no se ha registrado la transferencia o hay inconsistencia en el comprobante enviado.\n\nPor este motivo, su préstamo continuará en estado de 'Desembolsado'. Por favor, cargue un comprobante válido a la brevedad para regularizar su situación.\n\nAtentamente,\nAdministración NewBank AI`
+      );
+      window.location.href = `mailto:${loan.user?.email}?subject=${subject}&body=${body}`;
+      
+      fetchAdminData();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   const fetchAdminData = async () => {
     setLoading(true);
     try {
+      // 1. Estadísticas y ahorros
       const { count: total } = await supabase.from('loans').select('*', { count: 'exact', head: true });
       const { count: active } = await supabase.from('loans').select('*', { count: 'exact', head: true }).eq('status', 'APPROVED');
       const { count: defaulted } = await supabase.from('loans').select('*', { count: 'exact', head: true }).eq('status', 'DEFAULTED');
@@ -118,13 +157,14 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
       setActiveSavings(allSavings?.filter(s => s.status === 'ACTIVE') || []);
       setReturnRequests(allSavings?.filter(s => s.status === 'RETURN_REQUESTED') || []);
 
+      // 2. Usuarios y Préstamos con Joins Nativos para mayor robustez
       const { data: profiles } = await supabase.from('profiles').select('*');
-      const { data: allLoans } = await supabase.from('loans').select('*').order('created_at', { ascending: false });
+      const { data: allLoansWithUsers } = await supabase.from('loans').select('*, user:profiles(*)').order('created_at', { ascending: false });
       const { data: allRefs } = await supabase.from('community_references').select('*').eq('is_trustworthy', true);
 
-      if (profiles && allLoans) {
+      if (profiles && allLoansWithUsers) {
         const usersWithStatus = profiles.map(profile => {
-          const userLoans = allLoans.filter(l => l.user_id === profile.id);
+          const userLoans = allLoansWithUsers.filter(l => l.user_id === profile.id);
           const userRefs = allRefs?.filter(r => r.applicant_id === profile.id) || [];
           
           let status = 'Solvente';
@@ -139,20 +179,17 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
         });
         setUsers(usersWithStatus);
 
-        setApprovedLoans(allLoans.filter(l => l.status === 'PENDING').map(l => ({
-          ...l, user: profiles.find(p => p.id === l.user_id)
-        })).filter(l => l.user && (l.analysis_score || 0) >= 50));
+        // Filtrar solicitudes de aprobación inicial (PENDING)
+        setApprovedLoans(allLoansWithUsers.filter(l => l.status === 'PENDING' && l.user && (l.analysis_score || 0) >= 50));
 
-        setActiveLoansList(allLoans.filter(l => l.status === 'APPROVED' || l.status === 'DEFAULTED').map(l => ({
-          ...l, user: profiles.find(p => p.id === l.user_id)
-        })));
+        // Lista de préstamos activos/mora
+        setActiveLoansList(allLoansWithUsers.filter(l => l.status === 'APPROVED' || l.status === 'DEFAULTED'));
 
-        setVerifyPaymentsList(allLoans.filter(l => l.status === 'PAID').map(l => ({
-          ...l, user: profiles.find(p => p.id === l.user_id)
-        })));
+        // LISTA CRÍTICA: Validación de Pagos (PAID)
+        setVerifyPaymentsList(allLoansWithUsers.filter(l => l.status === 'PAID'));
       }
     } catch (err) {
-      console.error(err);
+      console.error("Error cargando datos administrativos:", err);
     } finally {
       setLoading(false);
     }
@@ -174,7 +211,14 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
 
     setActionLoading(loanId);
     try {
-      const { error } = await supabase.from('loans').update({ status: 'APPROVED' }).eq('id', loanId);
+      const { error } = await supabase
+        .from('loans')
+        .update({ 
+          status: 'APPROVED', 
+          approved_at: new Date().toISOString() 
+        })
+        .eq('id', loanId);
+      
       if (error) throw error;
       setSelectedSavingIds([]);
       fetchAdminData();
@@ -205,7 +249,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
             { id: 'active_savings', label: 'Ahorros Vigentes', icon: '📈' },
             { id: 'return_vouchers', label: 'Vouchers Devolución', icon: '📤' },
             { id: 'active_loans', label: 'Activos', icon: '💸' },
-            { id: 'verify_payments', label: 'Vouchers Pago', icon: '💳' },
+            { id: 'payment_requests', label: 'Validación Pagos', icon: '✅' },
             { id: 'users', label: 'Usuarios', icon: '👥' }
           ].map(tab => (
             <button
@@ -331,7 +375,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                     </div>
                   </td>
                   <td className="px-8 py-4 text-slate-500 font-bold uppercase tracking-tight text-xs">
-                    {new Date(loan.created_at).toLocaleDateString()}
+                    {loan.approved_at ? new Date(loan.approved_at).toLocaleDateString() : 'N/A'}
                   </td>
                   <td className="px-8 py-4 font-black text-slate-400 text-base">
                     $25.00
@@ -363,52 +407,82 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
         </div>
       )}
 
-      {activeTab === 'return_vouchers' && (
+      {activeTab === 'payment_requests' && (
         <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden animate-fade-in">
-          <table className="w-full text-left">
-            <thead className="bg-slate-50 text-[10px] text-slate-400 uppercase font-black tracking-widest">
-              <tr>
-                <th className="px-8 py-4">Nombre Completo</th>
-                <th className="px-8 py-4">Fecha Aprobación</th>
-                <th className="px-8 py-4">Monto Base</th>
-                <th className="px-8 py-4">Total Vigente a la Fecha</th>
-                <th className="px-8 py-4">Cuenta Banco</th>
-                <th className="px-8 py-4">Acción</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {returnRequests.map(s => (
-                <tr key={s.id} className="text-sm hover:bg-slate-50 transition">
-                  <td className="px-8 py-4 font-bold text-slate-900">{s.user?.full_name}</td>
-                  <td className="px-8 py-4 text-slate-500 font-bold uppercase tracking-tight text-xs">{s.approved_at ? new Date(s.approved_at).toLocaleDateString() : 'N/A'}</td>
-                  <td className="px-8 py-4 font-black text-slate-400">${s.amount.toFixed(2)}</td>
-                  <td className="px-8 py-4">
-                    <span className="font-black text-indigo-600 text-lg">${calculateSavingTotal(s).toFixed(2)}</span>
-                    <div className="text-[9px] font-bold text-indigo-400 uppercase tracking-widest mt-0.5">Rendimiento 1% mensual</div>
-                  </td>
-                  <td className="px-8 py-4">
-                    <div className="font-black text-slate-700 uppercase text-[10px] tracking-tight">{s.user?.bank_name || 'Desconocido'}</div>
-                    <div className="font-mono text-slate-500 font-bold text-xs">{s.user?.bank_account || 'Sin cuenta'}</div>
-                  </td>
-                  <td className="px-8 py-4 flex gap-2">
-                    <button onClick={() => handleReturnSaving(s)} className="px-4 py-2 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase shadow-lg shadow-blue-100 hover:bg-blue-700 transition">Devolver Ahorro</button>
-                    <button onClick={() => handleReportSavingError(s)} className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 transition" title="Notificar Inconsistencia">
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {returnRequests.length === 0 && (
+          <div className="p-8 border-b border-slate-50 flex justify-between items-center bg-green-50/30">
+            <h3 className="font-black text-slate-900 uppercase tracking-widest text-xs">Solicitudes de Pago (En Revisión)</h3>
+            <span className="text-[10px] font-black text-green-600 bg-white px-3 py-1 rounded-full border border-green-100 shadow-sm">
+              Pendientes de Validación Bancaria
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left min-w-[1000px]">
+              <thead className="bg-slate-50 text-[10px] text-slate-400 uppercase font-black tracking-widest">
                 <tr>
-                  <td colSpan={6} className="px-8 py-16 text-center text-slate-400 font-bold uppercase tracking-widest text-xs">No hay solicitudes de devolución pendientes</td>
+                  <th className="px-8 py-4">Nombre Completo de Usuario</th>
+                  <th className="px-8 py-4">Monto Base</th>
+                  <th className="px-8 py-4">Fecha Aprobación Préstamo</th>
+                  <th className="px-8 py-4">Vista Previa Comprobante</th>
+                  <th className="px-8 py-4">Acción</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-50">
+                {verifyPaymentsList.map(loan => (
+                  <tr key={loan.id} className="text-sm hover:bg-slate-50 transition">
+                    <td className="px-8 py-4">
+                      <div className="flex items-center gap-3">
+                        <img src={loan.user?.profile_image_url || `https://ui-avatars.com/api/?name=${loan.user?.full_name}`} className="w-10 h-10 rounded-full object-cover border-2 border-slate-100 shadow-sm" alt="U" />
+                        <span className="font-bold text-slate-900">{loan.user?.full_name}</span>
+                      </div>
+                    </td>
+                    <td className="px-8 py-4 font-black text-slate-900">$25.00</td>
+                    <td className="px-8 py-4 text-slate-500 text-xs font-bold uppercase">
+                      {loan.approved_at ? new Date(loan.approved_at).toLocaleDateString() : 'Desconocida'}
+                    </td>
+                    <td className="px-8 py-4">
+                      {loan.payment_voucher_url ? (
+                        <a href={loan.payment_voucher_url} target="_blank" rel="noreferrer" className="block w-16 h-16 group relative">
+                          <img src={loan.payment_voucher_url} className="w-full h-full object-cover rounded-xl border border-slate-100 transition-transform group-hover:scale-105" alt="Voucher" />
+                          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors rounded-xl flex items-center justify-center">
+                            <svg className="w-5 h-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                          </div>
+                        </a>
+                      ) : <span className="text-[10px] font-bold text-slate-300">SIN IMAGEN</span>}
+                    </td>
+                    <td className="px-8 py-4">
+                      <div className="flex gap-2">
+                        <button 
+                          onClick={() => handleVerifyLoanPayment(loan.id)}
+                          className="px-4 py-2 bg-green-600 text-white rounded-xl text-[10px] font-black uppercase shadow-lg shadow-green-100 hover:bg-green-700 transition"
+                        >
+                          Aprobar Pago
+                        </button>
+                        <button 
+                          onClick={() => handleRejectPayment(loan)}
+                          className="px-4 py-2 bg-red-50 text-red-600 border border-red-100 rounded-xl text-[10px] font-black uppercase hover:bg-red-100 transition"
+                        >
+                          Rechazar Pago
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {verifyPaymentsList.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-8 py-20 text-center">
+                      <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <svg className="w-8 h-8 text-slate-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                      </div>
+                      <p className="text-slate-400 font-bold uppercase tracking-widest text-[10px]">No hay solicitudes "En Revisión"</p>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
-      {/* Las demás pestañas (Dashboard, Saving Vouchers, etc.) se mantienen igual para asegurar integridad */}
       {activeTab === 'saving_vouchers' && (
         <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden animate-fade-in">
           <table className="w-full text-left">
@@ -460,12 +534,52 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
               {activeSavings.map(s => (
                 <tr key={s.id} className="text-sm hover:bg-slate-50 transition">
                   <td className="px-8 py-4 font-bold">{s.user?.full_name}</td>
-                  <td className="px-8 py-4 text-slate-500">{new Date(s.approved_at).toLocaleDateString()}</td>
+                  <td className="px-8 py-4 text-slate-500">{s.approved_at ? new Date(s.approved_at).toLocaleDateString() : 'N/A'}</td>
                   <td className="px-8 py-4 font-black text-slate-400">${s.amount.toFixed(2)}</td>
                   <td className="px-8 py-4 font-black text-green-600">${calculateSavingTotal(s).toFixed(2)}</td>
                   <td className="px-8 py-4 font-mono text-slate-600">{s.user?.bank_account || 'Sin cuenta'}</td>
                   <td className="px-8 py-4 flex gap-2">
                     <button onClick={() => handleReturnSaving(s)} className="px-3 py-2 bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase">Devolver Ahorro</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {activeTab === 'return_vouchers' && (
+        <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden animate-fade-in">
+          <table className="w-full text-left">
+            <thead className="bg-slate-50 text-[10px] text-slate-400 uppercase font-black tracking-widest">
+              <tr>
+                <th className="px-8 py-4">Nombre Completo</th>
+                <th className="px-8 py-4">Fecha Aprobación</th>
+                <th className="px-8 py-4">Monto Base</th>
+                <th className="px-8 py-4">Total Vigente a la Fecha</th>
+                <th className="px-8 py-4">Cuenta Banco</th>
+                <th className="px-8 py-4">Acción</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {returnRequests.map(s => (
+                <tr key={s.id} className="text-sm hover:bg-slate-50 transition">
+                  <td className="px-8 py-4 font-bold text-slate-900">{s.user?.full_name}</td>
+                  <td className="px-8 py-4 text-slate-500 font-bold uppercase tracking-tight text-xs">{s.approved_at ? new Date(s.approved_at).toLocaleDateString() : 'N/A'}</td>
+                  <td className="px-8 py-4 font-black text-slate-400">${s.amount.toFixed(2)}</td>
+                  <td className="px-8 py-4">
+                    <span className="font-black text-indigo-600 text-lg">${calculateSavingTotal(s).toFixed(2)}</span>
+                    <div className="text-[9px] font-bold text-indigo-400 uppercase tracking-widest mt-0.5">Rendimiento 1% mensual</div>
+                  </td>
+                  <td className="px-8 py-4">
+                    <div className="font-black text-slate-700 uppercase text-[10px] tracking-tight">{s.user?.bank_name || 'Desconocido'}</div>
+                    <div className="font-mono text-slate-500 font-bold text-xs">{s.user?.bank_account || 'Sin cuenta'}</div>
+                  </td>
+                  <td className="px-8 py-4 flex gap-2">
+                    <button onClick={() => handleReturnSaving(s)} className="px-4 py-2 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase shadow-lg shadow-blue-100 hover:bg-blue-700 transition">Devolver Ahorro</button>
+                    <button onClick={() => handleReportSavingError(s)} className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 transition" title="Notificar Inconsistencia">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+                    </button>
                   </td>
                 </tr>
               ))}

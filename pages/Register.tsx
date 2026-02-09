@@ -173,7 +173,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
     const { data: profile } = await supabase
       .from('profiles')
       .select('id, full_name, dui, email')
-      .or(`dui.eq.${query},dui.eq.${cleanQuery},full_name.ilike.%${query}%`)
+      .or(`dui.eq."${query}",dui.eq."${cleanQuery}",full_name.ilike.%${query}%`)
       .limit(1)
       .single();
     
@@ -225,14 +225,20 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
     setError('');
     
     try {
+      const trimmedDui = loginDui.trim();
+      const cleanDui = trimmedDui.replace(/[-\s]/g, '');
+
+      // Buscamos de forma flexible: con guion o sin guion, usando comillas para evitar errores de sintaxis
       const { data, error: fetchError } = await supabase
         .from('profiles')
         .select('*')
-        .eq('dui', loginDui)
-        .single();
+        .or(`dui.eq."${trimmedDui}",dui.eq."${cleanDui}"`)
+        .maybeSingle();
 
-      if (fetchError || !data) {
-        throw new Error("No se encontró ningún perfil con ese número de DUI.");
+      if (fetchError) throw fetchError;
+      
+      if (!data) {
+        throw new Error("No se encontró ningún perfil con ese número de DUI. Verifique que esté correctamente escrito.");
       }
 
       localStorage.setItem('newbank_profile_id', data.id);
