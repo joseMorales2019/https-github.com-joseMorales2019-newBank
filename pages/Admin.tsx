@@ -478,6 +478,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                   <th className="px-8 py-5">Monto total a pagar a la fecha</th>
                   <th className="px-8 py-5">Hora y fecha del registro</th>
                   <th className="px-8 py-5">Comprobante</th>
+                  <th className="px-8 py-5">Estado</th>
                   <th className="px-8 py-5">Acciones</th>
                 </tr>
               </thead>
@@ -513,6 +514,17 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                       ) : (
                         <span className="text-[10px] font-bold text-slate-300 uppercase italic">Sin registro de pago</span>
                       )}
+                    </td>
+                    <td className="px-8 py-4">
+                      <span className={`px-2 py-1 rounded-md text-[9px] font-black uppercase tracking-widest ${
+                        loan.status === 'VERIFIED' ? 'bg-green-100 text-green-700' :
+                        loan.status === 'PAID' ? 'bg-blue-100 text-blue-700 animate-pulse' :
+                        loan.status === 'APPROVED' ? 'bg-indigo-100 text-indigo-700' :
+                        loan.status === 'DEFAULTED' ? 'bg-red-100 text-red-700' :
+                        'bg-slate-100 text-slate-500'
+                      }`}>
+                        {loan.status}
+                      </span>
                     </td>
                     <td className="px-8 py-4">
                       <div className="flex gap-2">
