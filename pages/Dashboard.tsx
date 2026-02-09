@@ -185,6 +185,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
         <div className="text-center mb-10">
           <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mb-2 uppercase tracking-tighter">Red Global de Confianza</h2>
           <p className="text-sm text-slate-500 max-w-2xl mx-auto">Visualiza los scores dinámicos de la comunidad. Escala de 0 a 300 puntos.</p>
+          <p className="text-[10px] font-black text-blue-600 uppercase mt-4 max-w-2xl mx-auto tracking-widest">por cada dolar ahorrado puedes regalar un punto de score de confianza a tus amigos y conocidos seleccionando las flechitas que estan en su indicador</p>
         </div>
 
         <div className="bg-white rounded-[2rem] sm:rounded-[3rem] shadow-2xl border overflow-hidden relative min-h-[400px] sm:min-h-[600px] flex items-center justify-center">

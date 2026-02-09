@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../supabase';
@@ -68,6 +67,7 @@ const PublicDefaulters: React.FC<{ user: any }> = ({ user }) => {
       <div className="mb-8 sm:mb-12 text-center sm:text-left">
         <h2 className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tighter">Observatorio de Confiabilidad</h2>
         <p className="text-xs sm:text-sm text-slate-500 font-medium mt-2">Transparencia radical para proteger el fondo común.</p>
+        <p className="text-[10px] font-black text-red-600 uppercase mt-2 tracking-widest">aqui aparecen los usuarios que no han pagado sus prestamos</p>
       </div>
 
       <div className="bg-white rounded-[1.5rem] sm:rounded-[2.5rem] shadow-2xl border border-slate-100 overflow-hidden">

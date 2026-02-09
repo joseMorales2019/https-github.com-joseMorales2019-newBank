@@ -10,6 +10,7 @@ import Register from './pages/Register';
 import CommunityActivity from './pages/CommunityActivity';
 import Profile from './pages/Profile';
 import Savings from './pages/Savings';
+import Terms from './pages/Terms';
 
 const CommunityScoreIndicator: React.FC = () => {
   const [score, setScore] = useState(0);
@@ -291,12 +292,14 @@ const App: React.FC = () => {
             <Route path="/payments" element={userProfile ? <Payments user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/profile" element={userProfile ? <Profile user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/admin" element={userProfile?.is_admin ? <Admin user={userProfile} /> : <Navigate to="/" />} />
+            <Route path="/terms" element={<Terms />} />
           </Routes>
         </main>
         {/* CommunityScoreIndicator oculto según solicitud del usuario */}
         <footer className="bg-white border-t border-slate-200 py-6 sm:py-8">
           <div className="max-w-7xl mx-auto px-4 text-center text-slate-500 text-[10px] sm:text-sm">
             <p>© 2024 NewBank AI. Cumpliendo con la Ley de Protección de Datos de El Salvador.</p>
+            <Link to="/terms" className="mt-2 inline-block text-blue-600 hover:underline font-bold uppercase text-[10px]">Términos y Condiciones</Link>
           </div>
         </footer>
       </div>

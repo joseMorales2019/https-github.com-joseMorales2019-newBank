@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabase';
 import { Link } from 'react-router-dom';
@@ -71,6 +70,8 @@ const Payments: React.FC<{ user: any }> = ({ user }) => {
   return (
     <div className="max-w-4xl mx-auto px-4 py-12 pb-32">
       <h2 className="text-4xl font-black uppercase tracking-tighter mb-10">Billetera de Confianza</h2>
+      <p className="text-sm text-slate-500 font-medium -mt-8 mb-4">Aqui puedes visualizar los pagos de tus prestaos, recuerda pagar a tiempo para no caer en mora, pagar intereses mas altos y penalidades</p>
+      <p className="text-[10px] font-black text-blue-600 uppercase mb-10 tracking-widest leading-relaxed">para registrar un pago debe de realizar una transferencia con el valor total del monto adeudado a la cuenta del Banco Agricola 3720591608, enviar imagen de dicho comprobante y dar clic en el boton PAGAR AHORA.</p>
       <div className="space-y-6">
         {activeLoans.map(loan => {
           const breakdown = calculateTotal(loan);

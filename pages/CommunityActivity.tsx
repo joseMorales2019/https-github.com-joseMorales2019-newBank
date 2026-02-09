@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabase';
 import { Link } from 'react-router-dom';
@@ -121,6 +120,7 @@ const CommunityActivity: React.FC<{ user: any }> = ({ user }) => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
         <div className="lg:col-span-2 space-y-8">
           <h2 className="text-3xl font-black uppercase tracking-tighter">Centro de Validaciones</h2>
+          <p className="text-xs text-slate-500 font-medium mt-2 mb-6">Aqui parecen las personas que necesitan que tu las valores si son de confianza o no. Ellas en ningun momento sabran como las has calificado. Ayudanos a tener una comunidad libre de personas desleales</p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {pendingValidations.map((v) => (
               <div key={v.id} className="bg-white p-8 rounded-[2.5rem] border shadow-xl">
