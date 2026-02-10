@@ -1,9 +1,10 @@
+
 import React, { useState, useEffect } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { supabase } from '../supabase';
 
 const Admin: React.FC<{ user: any }> = ({ user }) => {
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'disputes' | 'approvals' | 'active_loans' | 'verify_payments' | 'saving_vouchers' | 'active_savings' | 'return_vouchers' | 'validacion_pagos' | 'all_loans' | 'control_total' | 'control_global_pagos'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'disputes' | 'approvals' | 'active_loans' | 'verify_payments' | 'saving_vouchers' | 'active_savings' | 'return_vouchers' | 'validacion_pagos' | 'all_loans' | 'control_total' | 'control_global_pagos' | 'projects'>('dashboard');
   const [stats, setStats] = useState({
     total_loans: 0,
     active_loans: 0,
@@ -25,6 +26,66 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
   const [selectedSavingIds, setSelectedSavingIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+
+  // Estados para Proyectos
+  const [projects, setProjects] = useState<any[]>([]);
+  const [newProject, setNewProject] = useState<any>({
+    name: '',
+    summary_vision: '',
+    summary_problem: '',
+    summary_solution: '',
+    summary_business_model: '',
+    summary_amount: 0,
+    summary_use_of_funds: '',
+    summary_roi: '',
+    desc_mission: '',
+    desc_vision: '',
+    desc_values: '',
+    desc_history: '',
+    desc_stage: '',
+    desc_legal_form: '',
+    desc_location: '',
+    market_size: '',
+    market_target: '',
+    market_trends: '',
+    market_opportunity: '',
+    comp_direct: '',
+    comp_diff: '',
+    prod_desc: '',
+    prod_roadmap: '',
+    prod_tech: '',
+    team_profiles: '',
+    team_advisors: '',
+    team_org: '',
+    model_revenue: '',
+    model_equity: 0,
+    model_pre_money: 0,
+    model_post_money: 0,
+    model_rights: '',
+    model_exit: '',
+    marketing_attraction: '',
+    marketing_strategy: '',
+    marketing_channels: '',
+    ops_timeline: '',
+    ops_resources: '',
+    ops_risks: '',
+    fin_use_funds: '',
+    fin_projections: '',
+    fin_break_even: '',
+    fin_scenarios: '',
+    legal_compliance: '',
+    legal_assets: '',
+    legal_fintech: '',
+    legal_contracts: '',
+    legal_kyc: '',
+    legal_taxes: '',
+    risks_reg: '',
+    risks_market: '',
+    risks_ops: '',
+    risks_fin: '',
+    risks_contingency: '',
+    annexes: ''
+  });
 
   const calculateTotalDue = (loan: any) => {
     const baseAmount = 25;
@@ -223,6 +284,10 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
       const { data: allSavings } = await supabase.from('savings').select('*, user:profiles(*)');
       const { data: backings } = await supabase.from('loan_savings_backing').select('*');
 
+      // Cargar proyectos
+      const { data: projectsData } = await supabase.from('projects').select('*').order('created_at', { ascending: false });
+      if (projectsData) setProjects(projectsData);
+
       if (backings) setBackingRelations(backings);
 
       const totalAmount = disbursed?.reduce((acc, curr) => acc + Number(curr.amount), 0) || 0;
@@ -322,6 +387,36 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
     }
   };
 
+  const handleCreateProject = async () => {
+    setActionLoading('creating-project');
+    try {
+      const { error } = await supabase.from('projects').insert(newProject);
+      if (error) throw error;
+      alert("Proyecto creado exitosamente.");
+      setNewProject({
+        name: '', summary_vision: '', summary_problem: '', summary_solution: '', summary_business_model: '', summary_amount: 0, summary_use_of_funds: '', summary_roi: '',
+        desc_mission: '', desc_vision: '', desc_values: '', desc_history: '', desc_stage: '', desc_legal_form: '', desc_location: '',
+        market_size: '', market_target: '', market_trends: '', market_opportunity: '',
+        comp_direct: '', comp_diff: '',
+        prod_desc: '', prod_roadmap: '', prod_tech: '',
+        team_profiles: '', team_advisors: '', team_org: '',
+        model_revenue: '', model_equity: 0, model_pre_money: 0, model_post_money: 0, model_rights: '', model_exit: '',
+        marketing_attraction: '', marketing_strategy: '', marketing_channels: '',
+        ops_timeline: '', ops_resources: '', ops_risks: '',
+        fin_use_funds: '', fin_projections: '', fin_break_even: '', fin_scenarios: '',
+        legal_compliance: '', legal_assets: '', legal_fintech: '', legal_contracts: '', legal_kyc: '', legal_taxes: '',
+        risks_reg: '', risks_market: '', risks_ops: '', risks_fin: '', risks_contingency: '',
+        annexes: ''
+      });
+      fetchAdminData();
+    } catch (err) {
+      console.error(err);
+      alert("Error al crear el proyecto. Asegúrate de que la tabla 'projects' exista en Supabase.");
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   useEffect(() => {
     fetchAdminData();
   }, []);
@@ -353,6 +448,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
             { id: 'validacion_pagos', label: 'Validación de Pagos', icon: '✅' },
             { id: 'control_total', label: 'Control Total', icon: '🛡️' },
             { id: 'control_global_pagos', label: 'Control Global', icon: '🌍' },
+            { id: 'projects', label: 'Proyectos', icon: '🚀' },
             { id: 'users', label: 'Usuarios', icon: '👥' }
           ].map(tab => (
             <button
@@ -381,6 +477,192 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                 <div className={`text-3xl font-black ${stat.color}`}>{stat.value}</div>
               </div>
             ))}
+        </div>
+      )}
+
+      {activeTab === 'projects' && (
+        <div className="space-y-8 animate-fade-in">
+          <div className="bg-white p-8 rounded-[2.5rem] shadow-xl border">
+            <h3 className="text-xl font-black uppercase mb-8 border-b pb-4">Crear Nuevo Proyecto de Inversión</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {/* Sección Resumen */}
+              <div className="col-span-full bg-slate-50 p-6 rounded-2xl mb-4">
+                <h4 className="font-black text-xs uppercase tracking-widest mb-4 text-blue-600">Resumen Ejecutivo</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <input type="text" placeholder="Nombre del Proyecto" className="p-3 rounded-xl border font-bold text-xs" value={newProject.name} onChange={e => setNewProject({...newProject, name: e.target.value})} />
+                  <textarea placeholder="Visión General" className="p-3 rounded-xl border text-xs" rows={2} value={newProject.summary_vision} onChange={e => setNewProject({...newProject, summary_vision: e.target.value})} />
+                  <textarea placeholder="Qué problema resuelve" className="p-3 rounded-xl border text-xs" rows={2} value={newProject.summary_problem} onChange={e => setNewProject({...newProject, summary_problem: e.target.value})} />
+                  <textarea placeholder="Solución propuesta" className="p-3 rounded-xl border text-xs" rows={2} value={newProject.summary_solution} onChange={e => setNewProject({...newProject, summary_solution: e.target.value})} />
+                  <textarea placeholder="Modelo de negocio" className="p-3 rounded-xl border text-xs" rows={2} value={newProject.summary_business_model} onChange={e => setNewProject({...newProject, summary_business_model: e.target.value})} />
+                  <input type="number" placeholder="Monto a recaudar" className="p-3 rounded-xl border font-bold text-xs" value={newProject.summary_amount} onChange={e => setNewProject({...newProject, summary_amount: parseFloat(e.target.value)})} />
+                  <textarea placeholder="Uso de fondos" className="p-3 rounded-xl border text-xs" rows={2} value={newProject.summary_use_of_funds} onChange={e => setNewProject({...newProject, summary_use_of_funds: e.target.value})} />
+                  <textarea placeholder="Proyecciones clave (ROI)" className="p-3 rounded-xl border text-xs" rows={2} value={newProject.summary_roi} onChange={e => setNewProject({...newProject, summary_roi: e.target.value})} />
+                </div>
+              </div>
+
+              {/* Sección Descripción */}
+              <div className="col-span-full bg-slate-50 p-6 rounded-2xl mb-4">
+                <h4 className="font-black text-xs uppercase tracking-widest mb-4 text-blue-600">Descripción del Proyecto</h4>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <textarea placeholder="Misión" className="p-3 rounded-xl border text-xs" value={newProject.desc_mission} onChange={e => setNewProject({...newProject, desc_mission: e.target.value})} />
+                  <textarea placeholder="Visión" className="p-3 rounded-xl border text-xs" value={newProject.desc_vision} onChange={e => setNewProject({...newProject, desc_vision: e.target.value})} />
+                  <textarea placeholder="Valores" className="p-3 rounded-xl border text-xs" value={newProject.desc_values} onChange={e => setNewProject({...newProject, desc_values: e.target.value})} />
+                  <textarea placeholder="Historia breve" className="p-3 rounded-xl border text-xs" value={newProject.desc_history} onChange={e => setNewProject({...newProject, desc_history: e.target.value})} />
+                  <input type="text" placeholder="Etapa actual (MVP, Beta...)" className="p-3 rounded-xl border text-xs" value={newProject.desc_stage} onChange={e => setNewProject({...newProject, desc_stage: e.target.value})} />
+                  <input type="text" placeholder="Forma jurídica" className="p-3 rounded-xl border text-xs" value={newProject.desc_legal_form} onChange={e => setNewProject({...newProject, desc_legal_form: e.target.value})} />
+                  <input type="text" placeholder="Ubicación" className="p-3 rounded-xl border text-xs" value={newProject.desc_location} onChange={e => setNewProject({...newProject, desc_location: e.target.value})} />
+                </div>
+              </div>
+
+              {/* Mercado y Competencia */}
+              <div className="col-span-full grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <div className="bg-slate-50 p-6 rounded-2xl">
+                  <h4 className="font-black text-xs uppercase tracking-widest mb-4 text-blue-600">Mercado</h4>
+                  <div className="space-y-3">
+                    <input type="text" placeholder="Tamaño mercado objetivo" className="w-full p-3 rounded-xl border text-xs" value={newProject.market_size} onChange={e => setNewProject({...newProject, market_size: e.target.value})} />
+                    <input type="text" placeholder="Público objetivo" className="w-full p-3 rounded-xl border text-xs" value={newProject.market_target} onChange={e => setNewProject({...newProject, market_target: e.target.value})} />
+                    <textarea placeholder="Tendencias y Oportunidad" className="w-full p-3 rounded-xl border text-xs" value={newProject.market_trends} onChange={e => setNewProject({...newProject, market_trends: e.target.value})} />
+                  </div>
+                </div>
+                <div className="bg-slate-50 p-6 rounded-2xl">
+                  <h4 className="font-black text-xs uppercase tracking-widest mb-4 text-blue-600">Competencia</h4>
+                  <div className="space-y-3">
+                    <textarea placeholder="Competidores directos" className="w-full p-3 rounded-xl border text-xs" value={newProject.comp_direct} onChange={e => setNewProject({...newProject, comp_direct: e.target.value})} />
+                    <textarea placeholder="Diferenciadores" className="w-full p-3 rounded-xl border text-xs" value={newProject.comp_diff} onChange={e => setNewProject({...newProject, comp_diff: e.target.value})} />
+                  </div>
+                </div>
+              </div>
+
+              {/* Producto y Equipo */}
+              <div className="col-span-full grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <div className="bg-slate-50 p-6 rounded-2xl">
+                  <h4 className="font-black text-xs uppercase tracking-widest mb-4 text-blue-600">Producto / Roadmap</h4>
+                  <div className="space-y-3">
+                    <textarea placeholder="Detalle desarrollo acciones" className="w-full p-3 rounded-xl border text-xs" value={newProject.prod_desc} onChange={e => setNewProject({...newProject, prod_desc: e.target.value})} />
+                    <textarea placeholder="Roadmap (Fases)" className="w-full p-3 rounded-xl border text-xs" value={newProject.prod_roadmap} onChange={e => setNewProject({...newProject, prod_roadmap: e.target.value})} />
+                    <input type="text" placeholder="Tecnología" className="w-full p-3 rounded-xl border text-xs" value={newProject.prod_tech} onChange={e => setNewProject({...newProject, prod_tech: e.target.value})} />
+                  </div>
+                </div>
+                <div className="bg-slate-50 p-6 rounded-2xl">
+                  <h4 className="font-black text-xs uppercase tracking-widest mb-4 text-blue-600">Equipo y Advisors</h4>
+                  <div className="space-y-3">
+                    <textarea placeholder="Perfiles equipo" className="w-full p-3 rounded-xl border text-xs" value={newProject.team_profiles} onChange={e => setNewProject({...newProject, team_profiles: e.target.value})} />
+                    <textarea placeholder="Advisors o socios" className="w-full p-3 rounded-xl border text-xs" value={newProject.team_advisors} onChange={e => setNewProject({...newProject, team_advisors: e.target.value})} />
+                    <input type="text" placeholder="Estructura organizacional" className="w-full p-3 rounded-xl border text-xs" value={newProject.team_org} onChange={e => setNewProject({...newProject, team_org: e.target.value})} />
+                  </div>
+                </div>
+              </div>
+
+              {/* Modelo de Negocio */}
+              <div className="col-span-full bg-slate-50 p-6 rounded-2xl mb-4">
+                <h4 className="font-black text-xs uppercase tracking-widest mb-4 text-blue-600">Modelo de Negocio y Equity</h4>
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                  <textarea placeholder="Cómo genera ingresos" className="p-3 rounded-xl border text-xs" value={newProject.model_revenue} onChange={e => setNewProject({...newProject, model_revenue: e.target.value})} />
+                  <input type="number" placeholder="% Acciones ofrecidas" className="p-3 rounded-xl border text-xs" value={newProject.model_equity} onChange={e => setNewProject({...newProject, model_equity: parseFloat(e.target.value)})} />
+                  <input type="number" placeholder="Valoración pre-money" className="p-3 rounded-xl border text-xs" value={newProject.model_pre_money} onChange={e => setNewProject({...newProject, model_pre_money: parseFloat(e.target.value)})} />
+                  <input type="number" placeholder="Valoración post-money" className="p-3 rounded-xl border text-xs" value={newProject.model_post_money} onChange={e => setNewProject({...newProject, model_post_money: parseFloat(e.target.value)})} />
+                  <textarea placeholder="Derechos (Voto, dividendos, salida)" className="p-3 rounded-xl border text-xs" value={newProject.model_rights} onChange={e => setNewProject({...newProject, model_rights: e.target.value})} />
+                  <textarea placeholder="Estrategia de salida (Exit strategy)" className="p-3 rounded-xl border text-xs" value={newProject.model_exit} onChange={e => setNewProject({...newProject, model_exit: e.target.value})} />
+                </div>
+              </div>
+
+              {/* Marketing y Operativo */}
+              <div className="col-span-full grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <div className="bg-slate-50 p-6 rounded-2xl">
+                  <h4 className="font-black text-xs uppercase tracking-widest mb-4 text-blue-600">Marketing y Ventas</h4>
+                  <div className="space-y-3">
+                    <textarea placeholder="Cómo atraer inversionistas" className="w-full p-3 rounded-xl border text-xs" value={newProject.marketing_attraction} onChange={e => setNewProject({...newProject, marketing_attraction: e.target.value})} />
+                    <textarea placeholder="Estrategia venta acciones" className="w-full p-3 rounded-xl border text-xs" value={newProject.marketing_strategy} onChange={e => setNewProject({...newProject, marketing_strategy: e.target.value})} />
+                    <input type="text" placeholder="Canales" className="w-full p-3 rounded-xl border text-xs" value={newProject.marketing_channels} onChange={e => setNewProject({...newProject, marketing_channels: e.target.value})} />
+                  </div>
+                </div>
+                <div className="bg-slate-50 p-6 rounded-2xl">
+                  <h4 className="font-black text-xs uppercase tracking-widest mb-4 text-blue-600">Plan Operativo</h4>
+                  <div className="space-y-3">
+                    <textarea placeholder="Cronograma detallado (Hitos)" className="w-full p-3 rounded-xl border text-xs" value={newProject.ops_timeline} onChange={e => setNewProject({...newProject, ops_timeline: e.target.value})} />
+                    <textarea placeholder="Recursos necesarios" className="w-full p-3 rounded-xl border text-xs" value={newProject.ops_resources} onChange={e => setNewProject({...newProject, ops_resources: e.target.value})} />
+                    <textarea placeholder="Riesgos mitigación" className="w-full p-3 rounded-xl border text-xs" value={newProject.ops_risks} onChange={e => setNewProject({...newProject, ops_risks: e.target.value})} />
+                  </div>
+                </div>
+              </div>
+
+              {/* Financiero, Legal y Riesgos */}
+              <div className="col-span-full grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                <div className="bg-slate-50 p-6 rounded-2xl">
+                  <h4 className="font-black text-xs uppercase tracking-widest mb-4 text-blue-600">Finanzas</h4>
+                  <div className="space-y-3">
+                    <textarea placeholder="Desglose uso fondos" className="w-full p-3 rounded-xl border text-xs" value={newProject.fin_use_funds} onChange={e => setNewProject({...newProject, fin_use_funds: e.target.value})} />
+                    <textarea placeholder="Proyecciones 3-5 años" className="w-full p-3 rounded-xl border text-xs" value={newProject.fin_projections} onChange={e => setNewProject({...newProject, fin_projections: e.target.value})} />
+                    <input type="text" placeholder="Break-even point" className="w-full p-3 rounded-xl border text-xs" value={newProject.fin_break_even} onChange={e => setNewProject({...newProject, fin_break_even: e.target.value})} />
+                  </div>
+                </div>
+                <div className="bg-slate-50 p-6 rounded-2xl">
+                  <h4 className="font-black text-xs uppercase tracking-widest mb-4 text-blue-600">Legal y Regulatorio</h4>
+                  <div className="space-y-3">
+                    <textarea placeholder="Cumplimiento SSF/BCR" className="w-full p-3 rounded-xl border text-xs" value={newProject.legal_compliance} onChange={e => setNewProject({...newProject, legal_compliance: e.target.value})} />
+                    <textarea placeholder="Activos digitales / Tokens" className="w-full p-3 rounded-xl border text-xs" value={newProject.legal_assets} onChange={e => setNewProject({...newProject, legal_assets: e.target.value})} />
+                    <textarea placeholder="KYC / AML" className="w-full p-3 rounded-xl border text-xs" value={newProject.legal_kyc} onChange={e => setNewProject({...newProject, legal_kyc: e.target.value})} />
+                  </div>
+                </div>
+                <div className="bg-slate-50 p-6 rounded-2xl">
+                  <h4 className="font-black text-xs uppercase tracking-widest mb-4 text-blue-600">Riesgos</h4>
+                  <div className="space-y-3">
+                    <textarea placeholder="Regulatorios / Mercados" className="w-full p-3 rounded-xl border text-xs" value={newProject.risks_reg} onChange={e => setNewProject({...newProject, risks_reg: e.target.value})} />
+                    <textarea placeholder="Plan contingencia" className="w-full p-3 rounded-xl border text-xs" value={newProject.risks_contingency} onChange={e => setNewProject({...newProject, risks_contingency: e.target.value})} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="col-span-full bg-slate-50 p-6 rounded-2xl">
+                <h4 className="font-black text-xs uppercase tracking-widest mb-4 text-blue-600">Anexos y Otros</h4>
+                <textarea placeholder="URLs de Anexos (CVs, Prototipos, Screenshots...)" className="w-full p-3 rounded-xl border text-xs" rows={2} value={newProject.annexes} onChange={e => setNewProject({...newProject, annexes: e.target.value})} />
+              </div>
+            </div>
+
+            <button 
+              onClick={handleCreateProject}
+              disabled={actionLoading === 'creating-project' || !newProject.name}
+              className="mt-10 w-full py-5 bg-slate-900 text-white rounded-[1.5rem] font-black uppercase tracking-widest shadow-2xl hover:bg-black transition disabled:opacity-30"
+            >
+              {actionLoading === 'creating-project' ? 'Creando Proyecto...' : 'Publicar Proyecto para Venta de Acciones'}
+            </button>
+          </div>
+
+          <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden">
+            <h3 className="p-8 font-black uppercase tracking-widest text-sm border-b">Proyectos Publicados</h3>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead className="bg-slate-50 text-[10px] text-slate-400 uppercase font-black tracking-widest">
+                  <tr>
+                    <th className="px-8 py-4">Proyecto</th>
+                    <th className="px-8 py-4">Monto Recaudar</th>
+                    <th className="px-8 py-4">Etapa</th>
+                    <th className="px-8 py-4">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50">
+                  {projects.map(p => (
+                    <tr key={p.id} className="text-sm hover:bg-slate-50">
+                      <td className="px-8 py-4">
+                        <div className="font-black text-slate-900">{p.name}</div>
+                        <div className="text-[10px] text-slate-400">{p.desc_legal_form}</div>
+                      </td>
+                      <td className="px-8 py-4 font-black">${p.summary_amount?.toFixed(2)}</td>
+                      <td className="px-8 py-4 uppercase text-[10px] font-black">{p.desc_stage}</td>
+                      <td className="px-8 py-4">
+                        <button className="text-blue-600 font-black uppercase text-[10px]">Ver Detalles</button>
+                      </td>
+                    </tr>
+                  ))}
+                  {projects.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="px-8 py-10 text-center text-slate-400 font-bold uppercase tracking-widest text-[10px]">No se han creado proyectos aún.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       )}
 
@@ -706,7 +988,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                 placeholder="Filtrar por DUI del usuario..." 
                 className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 text-xs font-bold outline-none focus:ring-4 focus:ring-blue-100 transition-all"
                 value={searchDui}
-                onChange={(e) => setSearchDui(e.target.value)}
+                onChange={(e) => setSearchDui.target.value)}
               />
               <svg className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
             </div>
