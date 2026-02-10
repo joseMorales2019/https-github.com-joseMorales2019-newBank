@@ -42,13 +42,19 @@ const Payments: React.FC<{ user: any }> = ({ user }) => {
     fetchLoans();
   }, [user.id]);
 
-  // Reinicializar el script de Wompi para que detecte el nuevo widget con los datos actualizados
+  // Reinicialización forzada del script de Wompi para detectar cambios en el DOM
   useEffect(() => {
     if (payingWithWompi) {
+      // Eliminar instancias previas del script para forzar nueva ejecución
+      const oldScript = document.getElementById('wompi-sdk');
+      if (oldScript) oldScript.remove();
+
       const script = document.createElement('script');
+      script.id = 'wompi-sdk';
       script.src = "https://pagos.wompi.sv/js/wompi.pagos.js";
       script.async = true;
       document.body.appendChild(script);
+      
       return () => {
         if (document.body.contains(script)) {
           document.body.removeChild(script);
@@ -94,8 +100,7 @@ const Payments: React.FC<{ user: any }> = ({ user }) => {
           const isSent = loan.status === 'PAID';
           const isVerified = loan.status === 'VERIFIED';
           
-          // Construcción dinámica de la URL de Wompi. 
-          // Se asegura que el parámetro 'monto' sea reconocido por el widget de pago abierto.
+          // Construcción de la URL de Wompi con los parámetros dinámicos requeridos
           const dynamicWompiUrl = `https://pagos.wompi.sv/IntentoPago/Redirect?id=f1eab0a7-1913-4a27-bad4-b9f762fd8d36&esWidget=1&monto=${breakdown.total.toFixed(2)}&nombre=${encodeURIComponent(user.full_name)}&idSolicitud=${loan.id.slice(0,8)}`;
 
           return (
@@ -144,11 +149,12 @@ const Payments: React.FC<{ user: any }> = ({ user }) => {
                       </div>
                       
                       <div className="flex justify-center mb-6" key={`wompi-container-${loan.id}-${breakdown.total}`}>
-                        {/* El widget se llena automáticamente mediante el atributo data-url-pago dinámico */}
+                        {/* Widget de Wompi con App ID y URL dinámica con monto */}
                         <div 
                           className="wompi_button_widget" 
                           data-url-pago={dynamicWompiUrl} 
                           data-render="widget"
+                          data-app-id="590a0d00-9774-4213-aa30-c204f06ee8a2"
                         ></div>
                       </div>
                       
