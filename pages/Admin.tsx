@@ -613,6 +613,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                 </div>
               </div>
 
+              {/* Anexos */}
               <div className="col-span-full bg-slate-50 p-6 rounded-2xl">
                 <h4 className="font-black text-xs uppercase tracking-widest mb-4 text-blue-600">Anexos y Otros</h4>
                 <textarea placeholder="URLs de Anexos (CVs, Prototipos, Screenshots...)" className="w-full p-3 rounded-xl border text-xs" rows={2} value={newProject.annexes} onChange={e => setNewProject({...newProject, annexes: e.target.value})} />
@@ -628,7 +629,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
             </button>
           </div>
 
-          <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden">
+          <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden mt-8">
             <h3 className="p-8 font-black uppercase tracking-widest text-sm border-b">Proyectos Publicados</h3>
             <div className="overflow-x-auto">
               <table className="w-full text-left">
@@ -845,7 +846,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
             </div>
           </div>
 
-          <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden">
+          <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden mt-8">
             <div className="p-8 border-b border-slate-50 bg-slate-50/50 flex flex-col sm:flex-row justify-between items-center gap-4">
               <div>
                 <h3 className="font-black text-slate-900 uppercase tracking-widest text-xs">2. Control Global de Historial</h3>
@@ -988,7 +989,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                 placeholder="Filtrar por DUI del usuario..." 
                 className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 text-xs font-bold outline-none focus:ring-4 focus:ring-blue-100 transition-all"
                 value={searchDui}
-                onChange={(e) => setSearchDui.target.value)}
+                onChange={(e) => setSearchDui(e.target.value)}
               />
               <svg className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
             </div>
