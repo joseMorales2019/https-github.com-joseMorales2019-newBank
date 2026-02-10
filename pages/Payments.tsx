@@ -7,7 +7,7 @@ const Payments: React.FC<{ user: any }> = ({ user }) => {
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState<string | null>(null);
   const [paymentVouchers, setPaymentVouchers] = useState<Record<string, string>>({});
-  const [activeWompiId, setActiveWompiId] = useState<string | null>(null);
+  const [payingWithWompi, setPayingWithWompi] = useState<string | null>(null);
 
   const calculateTotal = (loan: any) => {
     const baseAmount = 25; const interest = 5; let penalty = 0;
@@ -41,6 +41,20 @@ const Payments: React.FC<{ user: any }> = ({ user }) => {
     };
     fetchLoans();
   }, [user.id]);
+
+  // Efecto para reinicializar el widget de Wompi cuando el panel se abre
+  useEffect(() => {
+    if (payingWithWompi) {
+      // Forzar al script de Wompi a buscar nuevos widgets en el DOM
+      const script = document.createElement('script');
+      script.src = "https://pagos.wompi.sv/js/wompi.pagos.js";
+      script.async = true;
+      document.body.appendChild(script);
+      return () => {
+        document.body.removeChild(script);
+      };
+    }
+  }, [payingWithWompi]);
 
   const handlePayment = async (loan: any) => {
     const voucher = paymentVouchers[loan.id];
@@ -78,59 +92,76 @@ const Payments: React.FC<{ user: any }> = ({ user }) => {
           const breakdown = calculateTotal(loan);
           const isSent = loan.status === 'PAID';
           const isVerified = loan.status === 'VERIFIED';
+          
+          // Construcción dinámica de la URL de Wompi con detalles del préstamo
+          const dynamicWompiUrl = `https://pagos.wompi.sv/IntentoPago/Redirect?id=f1eab0a7-1913-4a27-bad4-b9f762fd8d36&esWidget=1&monto=${breakdown.total.toFixed(2)}&nombre=${encodeURIComponent(user.full_name)}&idSolicitud=${loan.id.slice(0,8)}`;
+
           return (
             <div key={loan.id} className="bg-white p-8 rounded-[2rem] border shadow-xl relative overflow-hidden">
               {breakdown.isLate && !isVerified && <div className="absolute top-0 right-0 bg-red-600 text-white px-6 py-1 text-[10px] font-black uppercase">En Mora</div>}
-              <div className="flex justify-between items-center mb-8">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
                 <div>
                   <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Préstamo ID: {loan.id.slice(0,8)}</span>
                   <h3 className="text-3xl font-black">${breakdown.total.toFixed(2)}</h3>
                 </div>
+                {!isSent && !isVerified && (
+                  <button 
+                    onClick={() => setPayingWithWompi(payingWithWompi === loan.id ? null : loan.id)}
+                    className="px-6 py-3 bg-indigo-600 text-white rounded-xl text-[10px] font-black uppercase shadow-lg hover:bg-indigo-700 transition"
+                  >
+                    {payingWithWompi === loan.id ? 'Cerrar Panel de Pago' : 'Pagar Préstamo con Tarjeta'}
+                  </button>
+                )}
               </div>
 
               {!isSent && !isVerified && (
                 <div className="space-y-6">
-                  {/* Sección de Pago con Wompi */}
-                  <div className="p-6 bg-slate-50 rounded-2xl border-2 border-indigo-100 border-dashed text-center">
-                    <h4 className="text-[10px] font-black uppercase text-indigo-600 mb-4 tracking-widest">Liquidación Electrónica (Wompi)</h4>
-                    <div className="space-y-1 mb-6">
-                      <div className="flex justify-between text-xs font-bold text-slate-500 uppercase">
-                        <span>Capital:</span>
-                        <span>${breakdown.capital.toFixed(2)}</span>
-                      </div>
-                      <div className="flex justify-between text-xs font-bold text-slate-500 uppercase">
-                        <span>Interés:</span>
-                        <span>${breakdown.interest.toFixed(2)}</span>
-                      </div>
-                      {breakdown.penalty > 0 && (
-                        <div className="flex justify-between text-xs font-bold text-red-600 uppercase">
-                          <span>Mora Actual:</span>
-                          <span>+${breakdown.penalty.toFixed(2)}</span>
+                  {payingWithWompi === loan.id && (
+                    <div className="p-8 bg-slate-50 rounded-2xl border-2 border-indigo-100 border-dashed text-center animate-fade-in">
+                      <h4 className="text-[10px] font-black uppercase text-indigo-600 mb-6 tracking-widest underline decoration-2 underline-offset-4">Detalles del valor a pagar</h4>
+                      <div className="space-y-2 mb-8 text-left max-w-xs mx-auto bg-white p-4 rounded-xl shadow-sm border border-indigo-50">
+                        <div className="flex justify-between text-xs font-bold text-slate-500 uppercase">
+                          <span>Capital Solicitado:</span>
+                          <span>${breakdown.capital.toFixed(2)}</span>
                         </div>
-                      )}
-                      <div className="h-px bg-slate-200 my-2"></div>
-                      <div className="flex justify-between text-base font-black text-slate-900 uppercase">
-                        <span>Total a Pagar:</span>
-                        <span>${breakdown.total.toFixed(2)}</span>
+                        <div className="flex justify-between text-xs font-bold text-slate-500 uppercase">
+                          <span>Interés Corriente:</span>
+                          <span>${breakdown.interest.toFixed(2)}</span>
+                        </div>
+                        {breakdown.penalty > 0 && (
+                          <div className="flex justify-between text-xs font-bold text-red-600 uppercase">
+                            <span>Recargo por Mora:</span>
+                            <span>+${breakdown.penalty.toFixed(2)}</span>
+                          </div>
+                        )}
+                        <div className="h-px bg-slate-100 my-2"></div>
+                        <div className="flex justify-between text-base font-black text-slate-900 uppercase">
+                          <span>Total Neto:</span>
+                          <span>${breakdown.total.toFixed(2)}</span>
+                        </div>
                       </div>
+                      
+                      <div className="flex justify-center mb-6">
+                        {/* El widget se llena automáticamente mediante el atributo data-url-pago dinámico */}
+                        <div 
+                          className="wompi_button_widget" 
+                          data-url-pago={dynamicWompiUrl} 
+                          data-render="widget"
+                        ></div>
+                      </div>
+                      
+                      <p className="text-[9px] text-slate-400 font-bold uppercase leading-tight italic">
+                        Una vez completada la transacción en el portal seguro de Wompi, <br/>
+                        deberá cargar la captura de pantalla del comprobante en la sección inferior.
+                      </p>
                     </div>
-                    
-                    <div className="flex justify-center mb-2">
-                      <div 
-                        className="wompi_button_widget" 
-                        data-url-pago="https://pagos.wompi.sv/IntentoPago/Redirect?id=f1eab0a7-1913-4a27-bad4-b9f762fd8d36&esWidget=1" 
-                        data-render="widget"
-                      ></div>
-                    </div>
-                    <p className="text-[8px] text-slate-400 font-bold uppercase mt-2">Luego de pagar, debes subir tu comprobante abajo para validación final.</p>
-                  </div>
+                  )}
 
                   <div className="relative py-2">
                     <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-100"></div></div>
-                    <div className="relative flex justify-center text-[8px] font-black uppercase text-slate-300 bg-white px-2">O carga manual</div>
+                    <div className="relative flex justify-center text-[8px] font-black uppercase text-slate-300 bg-white px-2">Reporte de Comprobante (Obligatorio)</div>
                   </div>
 
-                  {/* Sección de Comprobante Manual */}
                   <div className="space-y-4">
                     <div className="p-4 border-2 border-dashed border-slate-200 rounded-xl">
                       <input type="file" onChange={e => {
@@ -143,7 +174,7 @@ const Payments: React.FC<{ user: any }> = ({ user }) => {
                       disabled={processing === loan.id} 
                       className="w-full py-4 bg-blue-600 text-white rounded-xl font-black uppercase shadow-lg shadow-blue-100 hover:bg-blue-700 transition"
                     >
-                      {processing === loan.id ? 'Procesando...' : 'Pagar Ahora (Subir Voucher)'}
+                      {processing === loan.id ? 'Procesando...' : 'Reportar Pago Ahora'}
                     </button>
                   </div>
                 </div>
