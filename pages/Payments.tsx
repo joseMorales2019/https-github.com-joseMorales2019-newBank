@@ -42,16 +42,17 @@ const Payments: React.FC<{ user: any }> = ({ user }) => {
     fetchLoans();
   }, [user.id]);
 
-  // Efecto para reinicializar el widget de Wompi cuando el panel se abre
+  // Reinicializar el script de Wompi para que detecte el nuevo widget con los datos actualizados
   useEffect(() => {
     if (payingWithWompi) {
-      // Forzar al script de Wompi a buscar nuevos widgets en el DOM
       const script = document.createElement('script');
       script.src = "https://pagos.wompi.sv/js/wompi.pagos.js";
       script.async = true;
       document.body.appendChild(script);
       return () => {
-        document.body.removeChild(script);
+        if (document.body.contains(script)) {
+          document.body.removeChild(script);
+        }
       };
     }
   }, [payingWithWompi]);
@@ -93,7 +94,8 @@ const Payments: React.FC<{ user: any }> = ({ user }) => {
           const isSent = loan.status === 'PAID';
           const isVerified = loan.status === 'VERIFIED';
           
-          // Construcción dinámica de la URL de Wompi con detalles del préstamo
+          // Construcción dinámica de la URL de Wompi. 
+          // Se asegura que el parámetro 'monto' sea reconocido por el widget de pago abierto.
           const dynamicWompiUrl = `https://pagos.wompi.sv/IntentoPago/Redirect?id=f1eab0a7-1913-4a27-bad4-b9f762fd8d36&esWidget=1&monto=${breakdown.total.toFixed(2)}&nombre=${encodeURIComponent(user.full_name)}&idSolicitud=${loan.id.slice(0,8)}`;
 
           return (
@@ -141,7 +143,7 @@ const Payments: React.FC<{ user: any }> = ({ user }) => {
                         </div>
                       </div>
                       
-                      <div className="flex justify-center mb-6">
+                      <div className="flex justify-center mb-6" key={`wompi-container-${loan.id}-${breakdown.total}`}>
                         {/* El widget se llena automáticamente mediante el atributo data-url-pago dinámico */}
                         <div 
                           className="wompi_button_widget" 
