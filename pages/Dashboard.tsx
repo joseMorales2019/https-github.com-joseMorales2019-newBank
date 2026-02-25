@@ -8,6 +8,7 @@ interface Node {
   image: string | null;
   score: number;
   isDefaulter: boolean;
+  isVerified: boolean;
   x: number;
   y: number;
 }
@@ -41,7 +42,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
     const fetchTrustNetwork = async () => {
       setLoadingMap(true);
       try {
-        const { data: profiles } = await supabase.from('profiles').select('id, full_name, profile_image_url, is_hidden, reliability_score');
+        const { data: profiles } = await supabase.from('profiles').select('id, full_name, profile_image_url, is_hidden, reliability_score, is_verified');
         const { data: loans } = await supabase.from('loans').select('user_id, status');
         const { data: references } = await supabase.from('community_references').select('applicant_id, referrer_id');
 
@@ -58,6 +59,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
               image: p.profile_image_url,
               score: p.reliability_score || 0,
               isDefaulter: defaulterIds.has(p.id),
+              isVerified: p.is_verified || false,
               x: 400 + radius * Math.cos(angle),
               y: 300 + radius * Math.sin(angle)
             };
@@ -222,6 +224,15 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
                 {nodes.map(node => (
                   <g key={node.id} transform={`translate(${node.x}, ${node.y})`} className="cursor-pointer" onMouseDown={() => setFocusedNodeId(node.id)} onMouseUp={() => setFocusedNodeId(null)} style={{ opacity: isNodeVisible(node.id) ? 1 : 0.05 }}>
                     <circle r="30" fill={`url(#img-${node.id})`} stroke={node.isDefaulter ? '#ef4444' : '#0ea5e9'} strokeWidth="4" />
+                    
+                    {/* Insignia de Verificación */}
+                    {node.isVerified && (
+                      <g transform="translate(20, -20)">
+                        <circle r="10" fill="#3b82f6" stroke="white" strokeWidth="2" />
+                        <path d="M-4 0 L-1 3 L4 -2" fill="none" stroke="white" strokeWidth="2" transform="translate(0, 0)" />
+                      </g>
+                    )}
+
                     <rect x="-35" y="35" width="70" height="20" rx="5" fill="white" className="shadow" />
                     <text y="48" textAnchor="middle" className="text-[10px] font-black uppercase">{node.name}</text>
                     <text y="62" textAnchor="middle" className="text-[8px] font-black fill-blue-600">{node.score} pts</text>

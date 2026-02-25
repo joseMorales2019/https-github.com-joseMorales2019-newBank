@@ -11,6 +11,11 @@ import CommunityActivity from './pages/CommunityActivity';
 import Profile from './pages/Profile';
 import Savings from './pages/Savings';
 import Terms from './pages/Terms';
+import Store from './pages/Store';
+import ProjectsView from './pages/ProjectsView';
+import Gallery from './pages/Gallery';
+import SpecialistProfile from './pages/SpecialistProfile';
+import FeedbackRequests from './pages/FeedbackRequests';
 
 const CommunityScoreIndicator: React.FC = () => {
   const [score, setScore] = useState(0);
@@ -74,18 +79,26 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
     }
   }, [isOpen]);
 
+  // Definición de enlaces con lógica de roles basada en el prompt
   const navLinks = [
-    { to: "/", label: "Inicio", icon: "🏠" },
-    ...(user ? [
-      { to: "/morosos", label: "Lista pública", icon: "📋" },
-      { to: "/comunidad", label: "Validaciones", icon: "🤝" },
-      { to: "/apply", label: "Pedido", icon: "💸" },
-      { to: "/ahorros", label: "Mis Ahorros", icon: "💰" },
-      { to: "/payments", label: "Mis Pagos", icon: "💳" },
-      { to: "/profile", label: "Mi Perfil", icon: "👤" },
-      ...(user.is_admin ? [{ to: "/admin", label: "Admin", icon: "⚙️" }] : [])
-    ] : [])
-  ];
+    { to: "/", label: "Inicio", icon: "🏠", roles: ['all'] },
+    { to: "/gallery", label: "Galería", icon: "🖼️", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE'] },
+    { to: "/feedback-requests", label: "Feedback", icon: "📝", roles: ['admin', 'especialista'] },
+    { to: "/store", label: "Tienda", icon: "💎", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE'] },
+    { to: "/morosos", label: "Lista pública", icon: "📋", roles: ['admin'] },
+    { to: "/comunidad", label: "Validaciones", icon: "🤝", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE'] },
+    { to: "/projects", label: "mis proyectos", icon: "🚀", roles: ['admin', 'estudiante'] },
+    { to: "/apply", label: "Pedido", icon: "💸", roles: ['admin'] },
+    { to: "/ahorros", label: "Mis Ahorros", icon: "💰", roles: ['admin', 'MYPE'] },
+    { to: "/payments", label: "Mis Pagos", icon: "💳", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE'] },
+    { to: "/profile", label: "Mi Perfil", icon: "👤", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE'] },
+    { to: "/admin", label: "Admin", icon: "⚙️", roles: ['admin'] }
+  ].filter(link => {
+    if (!user) return link.to === "/";
+    const type = user.is_admin ? 'admin' : user.profile_type;
+    if (link.roles.includes('all')) return true;
+    return link.roles.includes(type);
+  });
 
   return (
     <>
@@ -95,15 +108,18 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
             <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
               <span className="text-white font-bold text-lg">N</span>
             </div>
-            <span className="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600">
-              NewBank
-            </span>
+            <div className="flex flex-col">
+              <span className="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600 leading-none">
+                NewBank
+              </span>
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mt-0.5">
+                Proyectos
+              </span>
+            </div>
           </Link>
 
           <div className="hidden md:flex items-center space-x-1 lg:space-x-4">
-            <Link to="/" className={`px-3 py-2 rounded-xl text-xs lg:text-sm font-bold transition-all ${location.pathname === '/' ? 'text-blue-600 bg-blue-50' : 'text-slate-600 hover:text-blue-600 hover:bg-slate-50'}`}>Inicio</Link>
-            
-            {user && navLinks.slice(1).map((link) => (
+            {navLinks.map((link) => (
               <Link 
                 key={link.to} 
                 to={link.to}
@@ -126,11 +142,16 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
                    <span className="text-xs font-black text-blue-600">{user.reliability_score || 0}/300</span>
                 </div>
                 <Link to="/profile" className="flex items-center space-x-2 group">
-                  <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center font-bold text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-all overflow-hidden">
+                  <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center font-bold text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-all overflow-hidden relative">
                     {user.profile_image_url ? (
                       <img src={user.profile_image_url} alt="P" className="w-full h-full object-cover" />
                     ) : (
                       user.full_name[0]
+                    )}
+                    {user.is_verified && (
+                      <div className="absolute bottom-0 right-0 w-3 h-3 bg-blue-500 rounded-full flex items-center justify-center border border-white">
+                        <svg className="w-2 h-2 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                      </div>
                     )}
                   </div>
                   <span className="text-xs font-black text-slate-700 hidden lg:block truncate max-w-[100px]">{user.full_name.split(' ')[0]}</span>
@@ -179,7 +200,10 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
             <div className="w-6 h-6 bg-blue-600 rounded flex items-center justify-center">
               <span className="text-white font-bold text-xs">N</span>
             </div>
-            <span className="font-black text-slate-900 uppercase tracking-tighter">NewBank</span>
+            <div className="flex flex-col">
+              <span className="font-black text-slate-900 uppercase tracking-tighter leading-none">NewBank</span>
+              <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest leading-none mt-0.5">Proyectos</span>
+            </div>
           </div>
           <button 
             onClick={() => setIsOpen(false)}
@@ -212,11 +236,16 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
           {user ? (
             <div className="space-y-4">
               <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center font-bold text-blue-600 overflow-hidden">
+                <div className="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center font-bold text-blue-600 overflow-hidden relative">
                   {user.profile_image_url ? (
                     <img src={user.profile_image_url} alt="Profile" className="w-full h-full object-cover" />
                   ) : (
                     user.full_name[0]
+                  )}
+                  {user.is_verified && (
+                    <div className="absolute bottom-0 right-0 w-4 h-4 bg-blue-500 rounded-full flex items-center justify-center border border-white">
+                      <svg className="w-2.5 h-2.5 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                    </div>
                   )}
                 </div>
                 <div className="overflow-hidden">
@@ -284,6 +313,9 @@ const App: React.FC = () => {
         <main className="flex-grow">
           <Routes>
             <Route path="/" element={<Dashboard user={userProfile} />} />
+            <Route path="/store" element={userProfile ? <Store user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/gallery" element={userProfile ? <Gallery user={userProfile} /> : <Dashboard user={userProfile} />} />
+            <Route path="/projects" element={userProfile ? <ProjectsView user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/morosos" element={<PublicDefaulters user={userProfile} />} />
             <Route path="/register" element={<Register onRegistered={(p) => setUserProfile(p)} />} />
             <Route path="/comunidad" element={userProfile ? <CommunityActivity user={userProfile} /> : <Navigate to="/register" />} />
@@ -292,10 +324,11 @@ const App: React.FC = () => {
             <Route path="/payments" element={userProfile ? <Payments user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/profile" element={userProfile ? <Profile user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/admin" element={userProfile?.is_admin ? <Admin user={userProfile} /> : <Navigate to="/" />} />
+            <Route path="/specialist" element={userProfile ? <SpecialistProfile user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/feedback-requests" element={userProfile ? <FeedbackRequests user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/terms" element={<Terms />} />
           </Routes>
         </main>
-        {/* CommunityScoreIndicator oculto según solicitud del usuario */}
         <footer className="bg-white border-t border-slate-200 py-6 sm:py-8">
           <div className="max-w-7xl mx-auto px-4 text-center text-slate-500 text-[10px] sm:text-sm">
             <p>© 2024 NewBank AI. Cumpliendo con la Ley de Protección de Datos de El Salvador.</p>

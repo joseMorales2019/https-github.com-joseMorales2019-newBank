@@ -33,6 +33,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
   const [openAccordion, setOpenAccordion] = useState<string | null>('resumen');
   const [newProject, setNewProject] = useState<any>({
     name: '',
+    cover_image_url: '',
     summary_vision: '',
     summary_problem: '',
     summary_solution: '',
@@ -224,6 +225,23 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
     }
   };
 
+  const handleUpdateProfileType = async (userId: string, newType: string) => {
+    if (!userId) return;
+    setActionLoading(userId + '-profile');
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ profile_type: newType })
+        .eq('id', userId);
+      if (error) throw error;
+      fetchAdminData();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   const handleGlobalReject = async (loan: any) => {
     if (!confirm("¿Marcar como NO Desembolsado? El préstamo volverá a estado 'PENDING'.")) return;
     setActionLoading(loan.id);
@@ -389,6 +407,46 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
     }
   };
 
+  const handleProjectImageUpload = async (file: File, isNew: boolean) => {
+    setActionLoading('uploading-project-image');
+    try {
+      const reader = new FileReader();
+      const webpUrl = await new Promise<string>((resolve, reject) => {
+        reader.readAsDataURL(file);
+        reader.onload = (e) => {
+          const img = new Image();
+          img.src = e.target?.result as string;
+          img.onload = async () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = img.width; canvas.height = img.height;
+            const ctx = canvas.getContext('2d');
+            ctx?.drawImage(img, 0, 0);
+            const webpData = canvas.toDataURL('image/webp', 0.8);
+            const byteChars = atob(webpData.split(',')[1]);
+            const bytes = new Uint8Array(byteChars.length);
+            for (let i = 0; i < byteChars.length; i++) bytes[i] = byteChars.charCodeAt(i);
+            const fileName = `cover_${Date.now()}.webp`;
+            const { error } = await supabase.storage.from('newBankPortadaProyecto').upload(fileName, new Blob([bytes], { type: 'image/webp' }));
+            if (error) reject(error);
+            else resolve(supabase.storage.from('newBankPortadaProyecto').getPublicUrl(fileName).data.publicUrl);
+          };
+        };
+      });
+
+      if (isNew) {
+        setNewProject(prev => ({ ...prev, cover_image_url: webpUrl }));
+      } else {
+        setSelectedProject(prev => ({ ...prev, cover_image_url: webpUrl }));
+      }
+      alert("Imagen subida con éxito.");
+    } catch (err) {
+      console.error(err);
+      alert("Error al subir la imagen del proyecto.");
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   const handleCreateProject = async () => {
     setActionLoading('creating-project');
     try {
@@ -396,7 +454,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
       if (error) throw error;
       alert("Proyecto creado exitosamente.");
       setNewProject({
-        name: '', summary_vision: '', summary_problem: '', summary_solution: '', summary_business_model: '', summary_amount: 0, summary_use_of_funds: '', summary_roi: '',
+        name: '', cover_image_url: '', summary_vision: '', summary_problem: '', summary_solution: '', summary_business_model: '', summary_amount: 0, summary_use_of_funds: '', summary_roi: '',
         desc_mission: '', desc_vision: '', desc_values: '', desc_history: '', desc_stage: '', desc_legal_form: '', desc_location: '',
         market_size: '', market_target: '', market_trends: '', market_opportunity: '',
         comp_direct: '', comp_diff: '',
@@ -549,6 +607,32 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 {/* Columna Izquierda - Resumen y Descripción */}
                 <div className="lg:col-span-2 space-y-8">
+                  {/* Foto de Portada */}
+                  <div className="bg-slate-50 p-8 rounded-3xl border border-slate-100">
+                    <h4 className="font-black text-xs uppercase tracking-widest mb-4 text-blue-600">Portada del Proyecto</h4>
+                    <div className="flex flex-col gap-4">
+                      {selectedProject.cover_image_url ? (
+                        <img src={selectedProject.cover_image_url} className="w-full h-48 object-cover rounded-2xl shadow-md border" alt="Portada" />
+                      ) : (
+                        <div className="w-full h-48 bg-slate-200 rounded-2xl flex items-center justify-center text-slate-400 font-bold uppercase text-xs">Sin Portada</div>
+                      )}
+                      {isEditingProject && (
+                        <div className="flex items-center gap-3">
+                           <input 
+                              type="file" 
+                              className="text-[10px] font-bold" 
+                              accept="image/*"
+                              onChange={e => {
+                                const file = e.target.files?.[0];
+                                if (file) handleProjectImageUpload(file, false);
+                              }}
+                           />
+                           {actionLoading === 'uploading-project-image' && <span className="animate-pulse text-[9px] font-black text-blue-600">Subiendo...</span>}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
                   {/* Resumen Ejecutivo */}
                   <div className="bg-slate-50 p-8 rounded-3xl border border-slate-100">
                     <h4 className="font-black text-xs uppercase tracking-widest mb-6 text-blue-600 flex items-center gap-2">
@@ -772,11 +856,29 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                       onClick={() => toggleAccordion('resumen')}
                       className={`w-full flex justify-between items-center p-6 text-left transition-colors ${openAccordion === 'resumen' ? 'bg-blue-50' : 'bg-white hover:bg-slate-50'}`}
                     >
-                      <span className="font-black uppercase text-xs tracking-widest text-blue-600">1. Resumen Ejecutivo</span>
+                      <span className="font-black uppercase text-xs tracking-widest text-blue-600">1. Resumen Ejecutivo y Portada</span>
                       <span className={`transform transition-transform ${openAccordion === 'resumen' ? 'rotate-180' : ''}`}>▼</span>
                     </button>
                     {openAccordion === 'resumen' && (
                       <div className="p-6 bg-white grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-50 animate-fade-in">
+                        <div className="md:col-span-2 p-4 bg-blue-50 rounded-2xl border border-blue-100 mb-2">
+                           <label className="block text-[10px] font-black text-blue-600 uppercase mb-2">Imagen de Portada (WebP Auto-Convert)</label>
+                           <div className="flex items-center gap-4">
+                              <input 
+                                type="file" 
+                                className="text-[10px] font-bold" 
+                                accept="image/*"
+                                onChange={e => {
+                                  const file = e.target.files?.[0];
+                                  if (file) handleProjectImageUpload(file, true);
+                                }}
+                              />
+                              {newProject.cover_image_url && (
+                                <img src={newProject.cover_image_url} className="w-12 h-12 rounded object-cover border border-blue-200" alt="Previa" />
+                              )}
+                              {actionLoading === 'uploading-project-image' && <span className="animate-pulse text-[9px] font-black text-blue-600 uppercase">Procesando...</span>}
+                           </div>
+                        </div>
                         <input type="text" placeholder="Nombre del Proyecto" className="p-3 rounded-xl border font-bold text-xs" value={newProject.name} onChange={e => setNewProject({...newProject, name: e.target.value})} />
                         <textarea placeholder="Visión General" className="p-3 rounded-xl border text-xs" rows={2} value={newProject.summary_vision} onChange={e => setNewProject({...newProject, summary_vision: e.target.value})} />
                         <textarea placeholder="Qué problema resuelve" className="p-3 rounded-xl border text-xs" rows={2} value={newProject.summary_problem} onChange={e => setNewProject({...newProject, summary_problem: e.target.value})} />
@@ -977,8 +1079,13 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                       {projects.map(p => (
                         <tr key={p.id} className="text-sm hover:bg-slate-50">
                           <td className="px-8 py-4">
-                            <div className="font-black text-slate-900">{p.name}</div>
-                            <div className="text-[10px] text-slate-400">{p.desc_legal_form}</div>
+                            <div className="flex items-center gap-3">
+                               {p.cover_image_url && <img src={p.cover_image_url} className="w-8 h-8 rounded object-cover shadow-sm" alt="T" />}
+                               <div>
+                                  <div className="font-black text-slate-900">{p.name}</div>
+                                  <div className="text-[10px] text-slate-400">{p.desc_legal_form}</div>
+                               </div>
+                            </div>
                           </td>
                           <td className="px-8 py-4 font-black">${p.summary_amount?.toFixed(2)}</td>
                           <td className="px-8 py-4 uppercase text-[10px] font-black">{p.desc_stage}</td>
@@ -1299,6 +1406,21 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                           >
                             Marcar como No Desembolsado
                           </button>
+                          <div className="flex flex-col gap-1 w-full mt-2 pt-2 border-t border-slate-100">
+                            <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Cambiar Tipo Perfil:</span>
+                            <select 
+                              className="bg-slate-50 border border-slate-200 rounded-lg text-[9px] font-black uppercase p-1.5 outline-none focus:ring-2 focus:ring-blue-400"
+                              value={loan.user?.profile_type || 'invitado'}
+                              onChange={(e) => handleUpdateProfileType(loan.user?.id, e.target.value)}
+                              disabled={actionLoading === (loan.user?.id + '-profile')}
+                            >
+                              <option value="invitado">Invitado</option>
+                              <option value="estudiante">Estudiante</option>
+                              <option value="especialista">Especialista</option>
+                              <option value="inversionista">Inversionista</option>
+                              <option value="MYPE">MYPE</option>
+                            </select>
+                          </div>
                         </div>
                       </td>
                     </tr>

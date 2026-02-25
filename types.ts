@@ -1,4 +1,3 @@
-
 export type LoanStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'PAID' | 'DEFAULTED' | 'VERIFIED';
 export type SavingStatus = 'PENDING' | 'ACTIVE' | 'RETURNED' | 'RETURN_REQUESTED';
 
@@ -12,6 +11,7 @@ export interface UserProfile {
   address: string;
   workplace?: string;
   bank_account?: string;
+  bank_name?: string;
   is_admin: boolean;
   reliability_score: number; // Ahora de 0 a 300
   created_at: string;
@@ -19,6 +19,18 @@ export interface UserProfile {
   dui_url?: string;
   is_hidden?: boolean;
   consecutive_payments?: number;
+  // Nuevos campos de la tienda
+  store_diamonds: number;
+  is_verified: boolean;
+  verified_until?: string;
+  project_vision_units: number;
+  // Inventario de proyectos
+  project_trust_insignia_count: number;
+  pref_location_count: number;
+  feedback_count: number;
+  // Campos de perfil y especialidad
+  profile_type: 'invitado' | 'estudiante' | 'especialista' | 'inversionista' | 'MYPE';
+  specialist_metadata?: any;
 }
 
 export interface Loan {
@@ -71,7 +83,11 @@ export interface Defaulter {
 
 export interface Project {
   id: string;
+  creator_id?: string;
+  project_visibility?: 'me' | 'public' | 'specialist';
+  comment_visibility?: 'me' | 'public' | 'specialist';
   name: string;
+  cover_image_url?: string;
   summary_vision: string;
   summary_problem: string;
   summary_solution: string;
@@ -127,4 +143,10 @@ export interface Project {
   risks_contingency: string;
   annexes: string;
   created_at: string;
+  // Nuevos campos de asignación
+  has_trust_insignia: boolean;
+  is_preferential: boolean;
+  has_feedback_assigned: boolean;
+  pref_location_units: number;
+  feedback_units: number;
 }
