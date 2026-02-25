@@ -379,18 +379,25 @@ const ProjectsView: React.FC<{ user: any }> = ({ user }) => {
     }
   };
 
-  const handleToggleVisibility = async (projectId: string, currentVisibility: string) => {
+  const handleToggleVisibility = async (projectId: string, currentVisibility: string | null | undefined) => {
+    if (actionLoading) return;
     setActionLoading('toggling-visibility');
     try {
-      const newVisibility = currentVisibility === 'public' ? 'me' : 'public';
+      // Cambiamos entre 'public' y 'me' (que es el valor para privado en el sistema)
+      const newVisibility = currentVisibility === 'me' ? 'public' : 'me';
+      
       const { error } = await supabase
         .from('projects')
         .update({ project_visibility: newVisibility })
         .eq('id', projectId);
+        
       if (error) throw error;
-      fetchData();
+      
+      // Actualización optimista del estado local para una respuesta instantánea sin recargar toda la página
+      setProjects(prev => prev.map(p => p.id === projectId ? { ...p, project_visibility: newVisibility } : p));
     } catch (err) {
-      console.error(err);
+      console.error('Error toggling visibility:', err);
+      await fetchData();
     } finally {
       setActionLoading(null);
     }
@@ -769,18 +776,35 @@ const ProjectsView: React.FC<{ user: any }> = ({ user }) => {
                          <span className="opacity-40 text-[8px]">Dispo: {profile?.feedback_count || 0}</span>
                       </button>
                       <div 
-                        onClick={(e) => { e.stopPropagation(); handleToggleVisibility(p.id, p.project_visibility || 'public'); }} 
-                        className="flex items-center justify-between px-4 py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl border border-white/20 transition cursor-pointer shadow-lg group/switch"
+                        onClick={(e) => { 
+                          e.stopPropagation(); 
+                          if (actionLoading !== 'toggling-visibility') {
+                            handleToggleVisibility(p.id, p.project_visibility); 
+                          }
+                        }} 
+                        className={`flex items-center justify-between px-4 py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl border border-white/20 transition cursor-pointer shadow-lg group/switch ${actionLoading === 'toggling-visibility' ? 'opacity-50 cursor-not-allowed' : ''}`}
                       >
                          <div className="flex items-center gap-3">
-                           <span className="text-lg transition-transform group-hover/switch:scale-110">{p.project_visibility === 'me' ? '👁️‍🗨️' : '👁️'}</span>
+                           <span className="text-lg transition-transform group-hover/switch:scale-110">
+                             {p.project_visibility === 'me' ? '👁️‍🗨️' : '👁️'}
+                           </span>
                            <div className="flex flex-col">
-                             <span className="text-[10px] font-black uppercase tracking-tight">{p.project_visibility === 'me' ? 'Proyecto Privado' : 'Proyecto Público'}</span>
-                             <span className="opacity-40 text-[8px] font-bold uppercase">{p.project_visibility === 'me' ? 'Oculto en Galería' : 'Visible en Galería'}</span>
+                             <span className="text-[10px] font-black uppercase tracking-tight">
+                               {p.project_visibility === 'me' ? 'Proyecto Privado' : 'Proyecto Público'}
+                             </span>
+                             <span className="opacity-40 text-[8px] font-bold uppercase">
+                               {p.project_visibility === 'me' ? 'Oculto en Galería' : 'Visible en Galería'}
+                             </span>
                            </div>
                          </div>
                          <div className={`relative w-10 h-5 rounded-full transition-all duration-300 border border-white/10 ${p.project_visibility === 'me' ? 'bg-slate-700' : 'bg-green-500 shadow-[0_0_10px_rgba(34,197,94,0.4)]'}`}>
-                           <div className={`absolute top-0.5 left-0.5 w-3.5 h-3.5 bg-white rounded-full shadow-sm transition-transform duration-300 ${p.project_visibility === 'me' ? 'translate-x-0' : 'translate-x-5'}`}></div>
+                           <div className={`absolute top-0.5 left-0.5 w-3.5 h-3.5 bg-white rounded-full shadow-sm transition-transform duration-300 ${p.project_visibility === 'me' ? 'translate-x-0' : 'translate-x-5'}`}>
+                             {actionLoading === 'toggling-visibility' && (
+                               <div className="absolute inset-0 flex items-center justify-center">
+                                 <div className="w-2 h-2 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                               </div>
+                             )}
+                           </div>
                          </div>
                       </div>
                     </div>

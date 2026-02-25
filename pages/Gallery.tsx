@@ -120,7 +120,22 @@ const Gallery: React.FC<{ user: any }> = ({ user }) => {
 
   useEffect(() => {
     fetchProjects();
-  }, []);
+
+    const channel = supabase
+      .channel('gallery_projects_realtime')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'projects' },
+        () => {
+          fetchProjects();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user?.id]);
 
   if (loading) return <div className="p-32 text-center font-black uppercase opacity-40 animate-pulse">Cargando Galería...</div>;
 
