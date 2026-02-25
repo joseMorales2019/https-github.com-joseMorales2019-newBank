@@ -175,7 +175,6 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
           <p className="text-base sm:text-lg text-slate-600 mb-6 sm:mb-8">Algoritmo de confianza radical. Score de 0 a 300 pts. Tu comportamiento define tu libertad financiera.</p>
           <div className="flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-4">
             {user ? <Link to="/apply" className="bg-blue-600 text-white px-8 py-4 rounded-xl font-black uppercase text-xs shadow-xl shadow-blue-100 transition">Solicitar $25</Link> : <Link to="/register" className="bg-blue-600 text-white px-8 py-4 rounded-xl font-black uppercase text-xs shadow-xl transition">Registrarme</Link>}
-            <Link to="/morosos" className="bg-white text-slate-700 border border-slate-200 px-8 py-4 rounded-xl font-black uppercase text-xs hover:bg-slate-50 transition">Morosos</Link>
           </div>
         </div>
         <div className="relative mt-8 lg:mt-0">
@@ -212,7 +211,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
                 <defs>
                   {nodes.map(node => (
                     <pattern key={`p-${node.id}`} id={`img-${node.id}`} patternUnits="objectBoundingBox" width="1" height="1">
-                      <image href={node.image || `https://ui-avatars.com/api/?name=${node.name}`} x="0" y="0" width="60" height="60" preserveAspectRatio="xMidYMid slice" />
+                      <image href={node.image || `https://ui-avatars.com/api/?name=${node.name}`} x="0" y="0" width="60" height="60" preserveAspectRatio="xMidYMid slice" style={{ filter: 'blur(4px)' }} />
                     </pattern>
                   ))}
                 </defs>
@@ -288,6 +287,168 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
             </div>
           ))}
         </div>
+      </div>
+      <WelcomeOverlay />
+    </div>
+  );
+};
+
+const WelcomeOverlay: React.FC = () => {
+  const [step, setStep] = useState(0); // 0: hidden, 1-4: steps, 5: final button
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const isFirstPayment = params.get('first_payment') === 'true';
+    const hasShown = localStorage.getItem('primerPagoBienvenidaShown');
+
+    if (isFirstPayment && !hasShown) {
+      setVisible(true);
+      localStorage.setItem('primerPagoBienvenidaShown', 'true');
+      runSequence();
+    }
+  }, []);
+
+  const runSequence = async () => {
+    // Step 1
+    setStep(1);
+    await new Promise(r => setTimeout(r, 5000));
+
+    // Step 2
+    setStep(2);
+    await new Promise(r => setTimeout(r, 5000));
+
+    // Step 3
+    setStep(3);
+    await new Promise(r => setTimeout(r, 5000));
+
+    // Step 4
+    setStep(4);
+    await new Promise(r => setTimeout(r, 6000));
+
+    // Step 5 (Button)
+    setStep(5);
+    
+    // Auto-click after delay
+    setTimeout(() => {
+      handleCloseAndRedirect();
+    }, 3000);
+  };
+
+  const handleCloseAndRedirect = () => {
+    setVisible(false);
+    // Find and click "Registrarme"
+    const links = Array.from(document.querySelectorAll('a'));
+    const registerLink = links.find(el => el.textContent?.includes('Registrarme'));
+    if (registerLink) {
+      (registerLink as HTMLElement).click();
+    } else {
+      // Fallback if not found (e.g. user is logged in)
+      console.log("Button 'Registrarme' not found or user already logged in.");
+    }
+  };
+
+  if (!visible) return null;
+
+  return (
+    <div className="fixed inset-0 z-[9999] bg-slate-900/95 backdrop-blur-xl flex items-center justify-center overflow-hidden text-white font-sans">
+      <style>{`
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-20px); } }
+        @keyframes shine { 0% { background-position: 200% center; } 100% { background-position: -200% center; } }
+        @keyframes pulse-glow { 0%, 100% { box-shadow: 0 0 20px rgba(0,255,255,0.5); } 50% { box-shadow: 0 0 50px rgba(0,255,255,0.8); } }
+        @keyframes slide-up { from { opacity: 0; transform: translateY(50px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes confetti { 0% { transform: translateY(0) rotate(0); opacity: 1; } 100% { transform: translateY(100vh) rotate(720deg); opacity: 0; } }
+        .animate-float { animation: float 3s ease-in-out infinite; }
+        .animate-slide-up { animation: slide-up 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .text-shine { background: linear-gradient(to right, #fff 20%, #00ffff 40%, #00ffff 60%, #fff 80%); background-size: 200% auto; -webkit-background-clip: text; -webkit-text-fill-color: transparent; animation: shine 3s linear infinite; }
+        .card-glow { box-shadow: 0 0 40px rgba(0,255,255,0.3); border: 2px solid rgba(0,255,255,0.5); background: rgba(255,255,255,0.1); backdrop-filter: blur(10px); }
+      `}</style>
+
+      {/* Background Particles */}
+      <div className="absolute inset-0 pointer-events-none">
+        {[...Array(20)].map((_, i) => (
+          <div key={i} className="absolute w-2 h-2 bg-cyan-400 rounded-full opacity-50" style={{
+            top: `${Math.random() * 100}%`,
+            left: `${Math.random() * 100}%`,
+            animation: `float ${2 + Math.random() * 3}s infinite`,
+            animationDelay: `${Math.random() * 2}s`
+          }} />
+        ))}
+      </div>
+
+      <div className="relative z-10 max-w-2xl w-full p-8 text-center">
+        
+        {/* STEP 1 */}
+        {step === 1 && (
+          <div className="animate-slide-up">
+            <h1 className="text-4xl md:text-6xl font-black uppercase tracking-tighter mb-4 text-shine">¡Bienvenido! <br/> Gracias por tu primer pago 🎉</h1>
+            <p className="text-xl md:text-2xl font-bold text-cyan-200 mb-8 uppercase tracking-widest">Hemos desbloqueado para ti</p>
+            
+            <div className="card-glow rounded-[2rem] p-8 md:p-12 transform transition-all hover:scale-105 animate-float">
+              <div className="text-6xl mb-4">💎</div>
+              <div className="text-8xl font-black text-white mb-2 drop-shadow-[0_0_15px_rgba(255,255,255,0.8)]">100</div>
+              <div className="text-3xl font-black text-cyan-300 uppercase mb-2">Préstamo de $25</div>
+              <div className="text-xl font-bold text-slate-300 uppercase tracking-widest">Tasa de Interés: 25%</div>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 2 */}
+        {step === 2 && (
+          <div className="animate-slide-up">
+            <h1 className="text-3xl md:text-5xl font-black uppercase tracking-tighter mb-4 text-white">Pero eso no es todo...</h1>
+            <p className="text-xl md:text-2xl font-bold text-cyan-200 mb-8 uppercase tracking-widest">Desbloqueamos para ti</p>
+            
+            <div className="card-glow rounded-[2rem] p-8 md:p-12 transform transition-all hover:scale-105 animate-float border-cyan-400/50 shadow-[0_0_60px_rgba(0,255,255,0.4)]">
+              <div className="text-7xl mb-4">💎💎</div>
+              <div className="text-8xl font-black text-white mb-2 drop-shadow-[0_0_20px_rgba(0,255,255,0.8)]">200</div>
+              <div className="text-4xl font-black text-cyan-300 uppercase mb-2">Préstamo de $50</div>
+              <div className="text-xl font-bold text-slate-300 uppercase tracking-widest">Tasa de Interés: 25%</div>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 3 */}
+        {step === 3 && (
+          <div className="animate-slide-up">
+            <h1 className="text-4xl md:text-6xl font-black uppercase tracking-tighter mb-4 text-shine">¡Andas de suerte!</h1>
+            <p className="text-xl md:text-2xl font-bold text-yellow-300 mb-8 uppercase tracking-widest">Se ha desbloqueado para ti</p>
+            
+            <div className="card-glow rounded-[2rem] p-8 md:p-12 transform transition-all hover:scale-105 animate-float border-yellow-400/50 shadow-[0_0_80px_rgba(255,215,0,0.5)]">
+              <div className="text-8xl mb-4 animate-pulse">💎✨</div>
+              <div className="text-9xl font-black text-white mb-2 drop-shadow-[0_0_30px_rgba(255,215,0,0.8)]">300</div>
+              <div className="text-5xl font-black text-yellow-300 uppercase mb-2">Préstamo de $75</div>
+              <div className="text-2xl font-bold text-slate-300 uppercase tracking-widest">Tasa de Interés: 25%</div>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 4 & 5 */}
+        {(step === 4 || step === 5) && (
+          <div className="animate-slide-up">
+            <div className="text-8xl mb-6 animate-bounce">🎁</div>
+            <h1 className="text-4xl md:text-6xl font-black uppercase tracking-tighter mb-6 text-shine">¡Espera! Hay un regalo más</h1>
+            
+            <div className="bg-gradient-to-br from-yellow-400/20 to-orange-500/20 rounded-[3rem] p-8 md:p-12 border-2 border-yellow-400/50 shadow-[0_0_100px_rgba(255,215,0,0.3)] backdrop-blur-xl">
+              <p className="text-2xl md:text-4xl font-black text-white mb-4 uppercase leading-tight">
+                Te regalamos <span className="text-yellow-300">disminución de intereses</span> en tus próximos préstamos
+              </p>
+              <p className="text-lg md:text-xl font-bold text-slate-300 uppercase tracking-widest">
+                ¡Aprovecha esta ventaja exclusiva ahora!
+              </p>
+            </div>
+
+            {step === 5 && (
+              <button 
+                onClick={handleCloseAndRedirect}
+                className="mt-12 bg-white text-slate-900 px-12 py-6 rounded-full text-xl font-black uppercase tracking-widest hover:scale-110 transition-transform shadow-[0_0_40px_rgba(255,255,255,0.5)] animate-pulse"
+              >
+                ¡Entendido! Continuar
+              </button>
+            )}
+          </div>
+        )}
+
       </div>
     </div>
   );

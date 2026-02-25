@@ -18,7 +18,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
   const navigate = useNavigate();
   
   // Perfil y Selección
-  const [profileType, setProfileType] = useState<'invitado' | 'estudiante' | 'especialista' | 'inversionista' | null>(null);
+  const [profileType, setProfileType] = useState<'invitado' | 'estudiante' | 'especialista' | 'inversionista' | null>('invitado');
 
   // Algoritmo de Confianza Inicial
   const [initialScore, setInitialScore] = useState(0);

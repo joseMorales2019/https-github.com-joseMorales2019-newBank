@@ -84,7 +84,7 @@ export interface Defaulter {
 export interface Project {
   id: string;
   creator_id?: string;
-  project_visibility?: 'me' | 'public' | 'specialist';
+  project_visibility?: 'me' | 'public' | 'specialist' | 'private';
   comment_visibility?: 'me' | 'public' | 'specialist';
   name: string;
   cover_image_url?: string;

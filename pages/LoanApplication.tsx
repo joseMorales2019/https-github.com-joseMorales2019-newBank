@@ -10,6 +10,7 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
   const [error, setError] = useState('');
   const [approvedCount, setApprovedCount] = useState(0);
   const [isRejected, setIsRejected] = useState(false);
+  const [isProfileIncomplete, setIsProfileIncomplete] = useState(false);
   const [checkingReqs, setCheckingReqs] = useState(true);
   const [references, setReferences] = useState<string[]>(['', '', '', '', '']);
   const [foundRefs, setFoundRefs] = useState<(any | null)[]>([null, null, null, null, null]);
@@ -42,13 +43,30 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
     const checkTrustStatus = async () => {
       setCheckingReqs(true);
       try {
-        const { data: profile } = await supabase.from('profiles').select('store_diamonds').eq('id', user.id).single();
+        const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
         let diamonds = 0;
         if (profile) {
           diamonds = profile.store_diamonds || 0;
           setUserDiamonds(diamonds);
           // Por defecto seleccionar el máximo permitido
           setSelectedAmount(Math.max(25, Math.min(75, Math.floor(diamonds / 100) * 25)));
+
+          // Verificar si el perfil está incompleto
+          const isIncomplete = 
+            !profile.full_name || 
+            profile.full_name === 'Invitado' || 
+            !profile.phone || 
+            !profile.address || 
+            !profile.bank_account || 
+            !profile.profile_image_url || 
+            !profile.dui_url;
+          
+          setIsProfileIncomplete(isIncomplete);
+          if (isIncomplete) {
+            setStep(-3); // Nuevo paso para perfil incompleto
+            setCheckingReqs(false);
+            return;
+          }
         }
 
         // Verificar si tiene préstamos pendientes (Cualquiera que no esté VERIFIED)
@@ -261,6 +279,24 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
       <div className="flex flex-col items-center justify-center p-32 space-y-4">
         <div className="w-12 h-12 border-4 border-blue-100 border-t-blue-600 rounded-full animate-spin"></div>
         <p className="text-slate-400 font-black uppercase tracking-widest text-[10px]">Verificando estatus de confianza...</p>
+      </div>
+    );
+  }
+
+  if (step === -3) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-12 sm:py-24 text-center">
+        <div className="bg-white p-12 rounded-[3rem] shadow-2xl border border-slate-100">
+          <div className="text-6xl mb-6 animate-bounce">👤</div>
+          <h2 className="text-3xl font-black text-slate-900 mb-4 uppercase italic">Perfil Incompleto</h2>
+          <p className="text-slate-500 mb-8 font-medium">
+            Para realizar un pedido, primero debes completar toda la información de tu perfil. 
+            Asegúrate de incluir tu nombre completo, teléfono, dirección, cuenta bancaria y fotografías (perfil y DUI).
+          </p>
+          <Link to="/profile" className="inline-block bg-blue-600 text-white px-10 py-4 rounded-2xl font-black uppercase tracking-widest shadow-xl shadow-blue-100 hover:scale-105 transition">
+            Completar Mi Perfil
+          </Link>
+        </div>
       </div>
     );
   }

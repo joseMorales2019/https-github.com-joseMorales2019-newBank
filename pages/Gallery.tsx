@@ -27,8 +27,8 @@ const Gallery: React.FC<{ user: any }> = ({ user }) => {
         
         const vis = p.project_visibility || 'public';
         
-        // Si es privado ('me'), no se muestra en la Galería pública para nadie (ni siquiera el creador en esta vista)
-        if (vis === 'me') return false;
+        // Si es privado ('private'), no se muestra en la Galería pública para nadie (ni siquiera el creador en esta vista)
+        if (vis === 'private') return false;
         
         // Si es público, todos lo ven
         if (vis === 'public') return true;
@@ -37,7 +37,7 @@ const Gallery: React.FC<{ user: any }> = ({ user }) => {
         const allowedRoles = vis.split(',');
         if (allowedRoles.includes(user?.profile_type)) return true;
 
-        // Por defecto, si el usuario es el creador y no es 'me', lo ve
+        // Por defecto, si el usuario es el creador y no es 'private', lo ve
         if (String(p.creator_id) === String(user?.id)) return true;
         
         return false;
@@ -120,22 +120,7 @@ const Gallery: React.FC<{ user: any }> = ({ user }) => {
 
   useEffect(() => {
     fetchProjects();
-
-    const channel = supabase
-      .channel('gallery_projects_realtime')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'projects' },
-        () => {
-          fetchProjects();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [user?.id]);
+  }, []);
 
   if (loading) return <div className="p-32 text-center font-black uppercase opacity-40 animate-pulse">Cargando Galería...</div>;
 

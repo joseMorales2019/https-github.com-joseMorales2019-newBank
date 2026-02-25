@@ -82,13 +82,13 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
   // Definición de enlaces con lógica de roles basada en el prompt
   const navLinks = [
     { to: "/", label: "Inicio", icon: "🏠", roles: ['all'] },
-    { to: "/gallery", label: "Galería", icon: "🖼️", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE'] },
+    { to: "/gallery", label: "Galería", icon: "🖼️", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE'] },
     { to: "/feedback-requests", label: "Feedback", icon: "📝", roles: ['admin', 'especialista'] },
     { to: "/store", label: "Tienda", icon: "💎", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE'] },
     { to: "/morosos", label: "Lista pública", icon: "📋", roles: ['admin'] },
-    { to: "/comunidad", label: "Validaciones", icon: "🤝", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE'] },
+    { to: "/comunidad", label: "Validaciones", icon: "🤝", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE'] },
     { to: "/projects", label: "mis proyectos", icon: "🚀", roles: ['admin', 'estudiante'] },
-    { to: "/apply", label: "Pedido", icon: "💸", roles: ['admin'] },
+    { to: "/apply", label: "Pedido", icon: "💸", roles: ['admin', 'invitado'] },
     { to: "/ahorros", label: "Mis Ahorros", icon: "💰", roles: ['admin', 'MYPE'] },
     { to: "/payments", label: "Mis Pagos", icon: "💳", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE'] },
     { to: "/profile", label: "Mi Perfil", icon: "👤", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE'] },
@@ -314,18 +314,18 @@ const App: React.FC = () => {
           <Routes>
             <Route path="/" element={<Dashboard user={userProfile} />} />
             <Route path="/store" element={userProfile ? <Store user={userProfile} /> : <Navigate to="/register" />} />
-            <Route path="/gallery" element={userProfile ? <Gallery user={userProfile} /> : <Dashboard user={userProfile} />} />
-            <Route path="/projects" element={userProfile ? <ProjectsView user={userProfile} /> : <Navigate to="/register" />} />
-            <Route path="/morosos" element={<PublicDefaulters user={userProfile} />} />
+            <Route path="/gallery" element={userProfile && userProfile.profile_type !== 'invitado' ? <Gallery user={userProfile} /> : <Dashboard user={userProfile} />} />
+            <Route path="/projects" element={userProfile && userProfile.profile_type !== 'invitado' ? <ProjectsView user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/morosos" element={userProfile && userProfile.profile_type !== 'invitado' ? <PublicDefaulters user={userProfile} /> : <Navigate to="/" />} />
             <Route path="/register" element={<Register onRegistered={(p) => setUserProfile(p)} />} />
-            <Route path="/comunidad" element={userProfile ? <CommunityActivity user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/comunidad" element={userProfile && userProfile.profile_type !== 'invitado' ? <CommunityActivity user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/apply" element={userProfile ? <LoanApplication user={userProfile} /> : <Navigate to="/register" />} />
-            <Route path="/ahorros" element={userProfile ? <Savings user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/ahorros" element={userProfile && userProfile.profile_type !== 'invitado' ? <Savings user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/payments" element={userProfile ? <Payments user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/profile" element={userProfile ? <Profile user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/admin" element={userProfile?.is_admin ? <Admin user={userProfile} /> : <Navigate to="/" />} />
-            <Route path="/specialist" element={userProfile ? <SpecialistProfile user={userProfile} /> : <Navigate to="/register" />} />
-            <Route path="/feedback-requests" element={userProfile ? <FeedbackRequests user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/specialist" element={userProfile && userProfile.profile_type !== 'invitado' ? <SpecialistProfile user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/feedback-requests" element={userProfile && userProfile.profile_type !== 'invitado' ? <FeedbackRequests user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/terms" element={<Terms />} />
           </Routes>
         </main>

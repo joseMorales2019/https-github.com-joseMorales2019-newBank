@@ -6,6 +6,25 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
   const [profile, setProfile] = useState<any>(user);
   const [notification, setNotification] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
   const [diamondFrame, setDiamondFrame] = useState(0);
+  
+  // New states for diamond burst effect
+  const [showBurst, setShowBurst] = useState(false);
+  const [burstFrame, setBurstFrame] = useState(0);
+  const [displayDiamonds, setDisplayDiamonds] = useState(0);
+  const displayDiamondsRef = React.useRef(0);
+
+  useEffect(() => {
+    if (profile?.store_diamonds !== undefined) {
+      // Only sync if not currently animating a burst to avoid jumping
+      if (!showBurst) {
+        setDisplayDiamonds(profile.store_diamonds);
+      }
+    }
+  }, [profile?.store_diamonds, showBurst]);
+
+  useEffect(() => {
+    displayDiamondsRef.current = displayDiamonds;
+  }, [displayDiamonds]);
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -40,8 +59,33 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
       
       if (data && data.IdIntentoPago === "0c791599-d163-4cde-b410-1865c1d7e04b") {
         if (data.ResultadoTransaccion === "ExitosaAprobada") {
+          // Trigger Burst Animation
+          setShowBurst(true);
           setNotification({ msg: `¡Transacción Exitosa! Los diamantes se acreditarán en segundos. ID: ${data.IdTransaccion}`, type: 'success' });
-          setTimeout(() => setNotification(null), 6000);
+          
+          // Animate Counter
+          const startValue = displayDiamondsRef.current;
+          const endValue = startValue + 100;
+          const duration = 3000;
+          const startTime = performance.now();
+
+          const animateCounter = (currentTime: number) => {
+            const elapsed = currentTime - startTime;
+            const progress = Math.min(elapsed / duration, 1);
+            // Ease out quart
+            const ease = 1 - Math.pow(1 - progress, 4);
+            
+            const current = Math.floor(startValue + (endValue - startValue) * ease);
+            setDisplayDiamonds(current);
+
+            if (progress < 1) {
+              requestAnimationFrame(animateCounter);
+            } else {
+              setTimeout(() => setShowBurst(false), 1000);
+            }
+          };
+          requestAnimationFrame(animateCounter);
+
         } else if (data.ResultadoTransaccion === "Rechazada" || data.ResultadoTransaccion === "Denegada" || data.ResultadoTransaccion === "Error") {
           const customMsg = data.Mensaje?.toLowerCase().includes("tarjeta") || data.Mensaje?.toLowerCase().includes("invalid")
             ? "Transacción Denegada: El número de la tarjeta es inválido."
@@ -76,6 +120,17 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
     }, 40);
     return () => clearInterval(timer);
   }, []);
+
+  // Faster animation for burst
+  useEffect(() => {
+    let timer: any;
+    if (showBurst) {
+      timer = setInterval(() => {
+        setBurstFrame(prev => (prev >= 61 ? 0 : prev + 1));
+      }, 20);
+    }
+    return () => clearInterval(timer);
+  }, [showBurst]);
 
   const handleManualReport = async (item: string, amount: number) => {
     const voucher = prompt(`Introduce el ID de transacción de Wompi para tu compra de ${item}:`);
@@ -134,9 +189,14 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
       <div className="text-center mb-12">
         <h2 className="text-5xl font-black uppercase tracking-tighter text-slate-900 mb-4 italic">Tienda NewBank</h2>
         <div className="flex flex-wrap justify-center gap-4 bg-white p-4 rounded-3xl shadow-xl inline-flex border border-slate-100">
-          <div className="flex items-center gap-2 px-4">
-            <span className="text-2xl animate-bounce">💎</span>
-            <span className="font-black text-slate-700">{profile.store_diamonds || 0}</span>
+          <div className="flex items-center gap-2 px-4 relative overflow-hidden rounded-xl">
+            <div className="absolute inset-0 bg-blue-400/20 blur-md animate-pulse"></div>
+            <img 
+              src={`https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newBankVideoDiamanteAnimado/videoDiamante_${diamondFrame.toString().padStart(3, '0')}-removebg-preview.png`} 
+              alt="Diamond" 
+              className="w-8 h-8 object-contain relative z-10"
+            />
+            <span className="font-black text-slate-700 relative z-10">{displayDiamonds}</span>
           </div>
           <div className="flex items-center gap-2 border-l border-r px-4">
             <span className="text-2xl animate-pulse">🛡️</span>
@@ -163,21 +223,28 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
           <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Tu capacidad de préstamo crece con tus diamantes</p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-8 w-full md:w-auto">
-          <div className="text-center bg-white p-4 rounded-2xl shadow-sm border border-blue-100">
-            <span className="text-2xl font-black text-slate-900 block mb-1">100 💎</span>
-            <span className="text-[9px] font-black text-blue-600 uppercase tracking-widest block mb-0.5">Préstamo de $25</span>
-            <span className="text-[8px] font-bold text-slate-400 uppercase">Tasa de Interés: 20%</span>
-          </div>
-          <div className="text-center bg-white p-4 rounded-2xl shadow-sm border border-blue-100">
-            <span className="text-2xl font-black text-slate-900 block mb-1">200 💎</span>
-            <span className="text-[9px] font-black text-blue-600 uppercase tracking-widest block mb-0.5">Préstamo de $50</span>
-            <span className="text-[8px] font-bold text-slate-400 uppercase">Tasa de Interés: 20%</span>
-          </div>
-          <div className="text-center bg-white p-4 rounded-2xl shadow-sm border border-blue-100">
-            <span className="text-2xl font-black text-slate-900 block mb-1">300 💎</span>
-            <span className="text-[9px] font-black text-blue-600 uppercase tracking-widest block mb-0.5">Préstamo de $75</span>
-            <span className="text-[8px] font-bold text-slate-400 uppercase">Tasa de Interés: 20%</span>
-          </div>
+          {[
+            { diamonds: 100, loan: 25 },
+            { diamonds: 200, loan: 50 },
+            { diamonds: 300, loan: 75 }
+          ].map((tier, idx) => (
+            <div key={idx} className="bg-white p-4 rounded-[1.5rem] shadow-2xl border-4 border-white hover:border-blue-400 transition-all group flex flex-col items-center text-center relative overflow-hidden">
+              <div className="absolute inset-0 bg-blue-600 blur-[40px] opacity-30 group-hover:opacity-60 transition-opacity animate-pulse"></div>
+              <div className="absolute inset-0 bg-cyan-400 blur-[20px] opacity-20 animate-pulse delay-75"></div>
+              
+              <div className="relative mb-2 z-10">
+                <img 
+                  src={`https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newBankVideoDiamanteAnimado/videoDiamante_${diamondFrame.toString().padStart(3, '0')}-removebg-preview.png`} 
+                  alt="Diamond" 
+                  className="w-16 h-16 object-contain drop-shadow-[0_0_15px_rgba(6,182,212,0.8)]"
+                />
+              </div>
+              
+              <span className="text-2xl font-black text-slate-900 block mb-1 relative z-10">{tier.diamonds}</span>
+              <span className="text-[9px] font-black text-blue-600 uppercase tracking-widest block mb-0.5 relative z-10">Préstamo de ${tier.loan}</span>
+              <span className="text-[8px] font-bold text-slate-400 uppercase relative z-10">Tasa de Interés: 20%</span>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -205,7 +272,10 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
         </div>
 
         {/* INSIGNIA DE PROYECTO */}
-        <div className="bg-white p-8 rounded-[3rem] shadow-2xl border-4 border-white hover:border-green-400 transition-all group flex flex-col items-center text-center">
+        <div 
+          className="bg-white p-8 rounded-[3rem] shadow-2xl border-4 border-white hover:border-green-400 transition-all group flex flex-col items-center text-center blur-sm cursor-pointer"
+          onClick={() => alert("participa para desbloquear nuevas promociones")}
+        >
           <div className="relative mb-8">
             <div className="absolute inset-0 bg-green-400 blur-3xl opacity-20 group-hover:opacity-40 transition-opacity"></div>
             <img src="https://cdn-icons-png.flaticon.com/512/7641/7641727.png" alt="Verified" className="w-32 h-32 object-contain animate-pulse relative z-10" style={{ animationDuration: '1.5s' }} />
@@ -213,11 +283,14 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
           <h3 className="text-2xl font-black uppercase text-slate-900 mb-2">Insignia de Confianza en proyecto</h3>
           <p className="text-xs font-bold text-slate-500 mb-6 leading-relaxed">Adquiere unidades de validación para destacar tus proyectos con sello de confianza.</p>
           <div className="text-4xl font-black text-green-600 mb-4">$25.00</div>
-          <button onClick={() => handleManualReport('PROJECT_VERIFICATION', 25)} className="w-full py-4 bg-green-600 text-white rounded-2xl font-black uppercase tracking-widest shadow-xl hover:scale-105 transition">Comprar Unidad</button>
+          <button className="w-full py-4 bg-green-600 text-white rounded-2xl font-black uppercase tracking-widest shadow-xl hover:scale-105 transition">Comprar Unidad</button>
         </div>
 
         {/* UBICACION PREFERENCIAL */}
-        <div className="bg-white p-8 rounded-[3rem] shadow-2xl border-4 border-white hover:border-purple-400 transition-all group flex flex-col items-center text-center">
+        <div 
+          className="bg-white p-8 rounded-[3rem] shadow-2xl border-4 border-white hover:border-purple-400 transition-all group flex flex-col items-center text-center blur-sm cursor-pointer"
+          onClick={() => alert("participa para desbloquear nuevas promociones")}
+        >
           <div className="relative mb-8">
             <div className="absolute inset-0 bg-purple-400 blur-3xl opacity-20 group-hover:opacity-40 transition-opacity"></div>
             <img src="https://cdn-icons-png.flaticon.com/512/1865/1865269.png" alt="Location" className="w-32 h-32 object-contain animate-bounce relative z-10" style={{ animationDuration: '3s' }} />
@@ -225,11 +298,14 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
           <h3 className="text-2xl font-black uppercase text-slate-900 mb-2">ubicacion preferencial</h3>
           <p className="text-xs font-bold text-slate-500 mb-6 leading-relaxed">Obtén el derecho a posicionar un proyecto en los primeros lugares de la galería.</p>
           <div className="text-4xl font-black text-purple-600 mb-4">$50.00</div>
-          <button onClick={() => handleManualReport('PREFERENTIAL_LOCATION', 50)} className="w-full py-4 bg-purple-600 text-white rounded-2xl font-black uppercase tracking-widest shadow-xl hover:scale-105 transition">Adquirir Unidad</button>
+          <button className="w-full py-4 bg-purple-600 text-white rounded-2xl font-black uppercase tracking-widest shadow-xl hover:scale-105 transition">Adquirir Unidad</button>
         </div>
 
         {/* FEEDBACK IA */}
-        <div className="bg-white p-8 rounded-[3rem] shadow-2xl border-4 border-white hover:border-yellow-400 transition-all group flex flex-col items-center text-center">
+        <div 
+          className="bg-white p-8 rounded-[3rem] shadow-2xl border-4 border-white hover:border-yellow-400 transition-all group flex flex-col items-center text-center blur-sm cursor-pointer"
+          onClick={() => alert("participa para desbloquear nuevas promociones")}
+        >
           <div className="relative mb-8">
             <div className="absolute inset-0 bg-yellow-400 blur-3xl opacity-20 group-hover:opacity-40 transition-opacity"></div>
             <img src="https://cdn-icons-png.flaticon.com/512/3067/3067451.png" alt="Feedback" className="w-32 h-32 object-contain animate-bounce relative z-10" />
@@ -237,11 +313,14 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
           <h3 className="text-2xl font-black uppercase text-slate-900 mb-2">Comprar Feedback</h3>
           <p className="text-xs font-bold text-slate-500 mb-6 leading-relaxed">Adquiere análisis detallados de IA para mejorar la viabilidad de tus proyectos.</p>
           <div className="text-4xl font-black text-yellow-600 mb-8">$10.00</div>
-          <button onClick={() => handleManualReport('FEEDBACK', 10)} className="w-full py-4 bg-yellow-500 text-white rounded-2xl font-black uppercase tracking-widest shadow-xl hover:scale-105 transition">Adquirir Feedback</button>
+          <button className="w-full py-4 bg-yellow-500 text-white rounded-2xl font-black uppercase tracking-widest shadow-xl hover:scale-105 transition">Adquirir Feedback</button>
         </div>
 
         {/* PODER DE VISION */}
-        <div className="bg-white p-8 rounded-[3rem] shadow-2xl border-4 border-white hover:border-indigo-400 transition-all group flex flex-col items-center text-center">
+        <div 
+          className="bg-white p-8 rounded-[3rem] shadow-2xl border-4 border-white hover:border-indigo-400 transition-all group flex flex-col items-center text-center blur-sm cursor-pointer"
+          onClick={() => alert("participa para desbloquear nuevas promociones")}
+        >
           <div className="relative mb-8">
             <div className="absolute inset-0 bg-indigo-400 blur-3xl opacity-20 group-hover:opacity-40 transition-opacity"></div>
             <img src="https://cdn-icons-png.flaticon.com/512/1000/1000946.png" alt="Vision" className="w-32 h-32 object-contain relative z-10 animate-spin-slow" />
@@ -249,7 +328,72 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
           <h3 className="text-2xl font-black uppercase text-slate-900 mb-2">Poder de Visión</h3>
           <p className="text-xs font-bold text-slate-500 mb-6 leading-relaxed">Desbloquea detalles de proyectos privados.</p>
           <div className="text-4xl font-black text-indigo-600 mb-8">$5.00</div>
-          <button onClick={() => handleManualReport('VISION', 5)} className="w-full py-4 bg-indigo-600 text-white rounded-2xl font-black uppercase tracking-widest shadow-xl hover:scale-105 transition">Desbloquear Visión</button>
+          <button className="w-full py-4 bg-indigo-600 text-white rounded-2xl font-black uppercase tracking-widest shadow-xl hover:scale-105 transition">Desbloquear Visión</button>
+        </div>
+      </div>
+
+      {/* SECCION ESTILO TEMU - HIPER REALISTA */}
+      <div className="mt-24 bg-[#f4f4f4] -mx-4 px-4 py-8 sm:-mx-8 sm:px-8 font-sans">
+        <div className="max-w-7xl mx-auto">
+          <h2 className="text-3xl font-black text-[#ff6900] uppercase italic tracking-tighter mb-6 flex items-center gap-2">
+            Promociones del Día
+          </h2>
+
+          {/* Grid de Productos */}
+          <div className="bg-white p-4 sm:p-6 rounded-[2.5rem] shadow-xl">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4">
+              {[
+                { link: "https://temu.to/k/gt4wk4u7vga", img: "https://img.kwcdn.com/product/fancy/2e13cbfa-dad9-4836-8f54-34cd35374cd1.jpg?imageView2/2/w/800/q/70/format/avif" },
+                { link: "https://temu.to/k/gay55a072h3", img: "https://img.kwcdn.com/product/fancy/9ed4a52e-01c8-4731-a901-50d35206f399.jpg?imageView2/2/w/800/q/70/format/avif" },
+                { link: "https://temu.to/k/gw20woko0fr", img: "https://img.kwcdn.com/product/Fancyalgo/VirtualModelMatting/3467db03a3ebb28e121ff6b79b0866a3.jpg?imageView2/2/w/800/q/70/format/avif" },
+                { link: "https://temu.to/k/gvq7v92vpe8", img: "https://img.kwcdn.com/product/fancy/94ec2c8a-374d-4eed-af94-3ae825b34715.jpg?imageView2/2/w/800/q/70/format/avif" },
+                { link: "https://temu.to/k/gsxjdmlvbc0", img: "https://img.kwcdn.com/product/fancy/0b8377dd-29e6-43be-a26d-cb00d1249aa8.jpg?imageView2/2/w/800/q/70/format/avif" },
+                { link: "https://temu.to/k/gai6mlv0lxi", img: "https://img.kwcdn.com/product/fancy/1f87d3e8-661c-4367-b4b3-756d2538d467.jpg?imageView2/2/w/800/q/70/format/avif" },
+                { link: "https://temu.to/k/gjmu1o5ycx3", img: "https://img.kwcdn.com/product/fancy/f2bce8da-2826-40ac-b0fd-192f7ad957a2.jpg?imageView2/2/w/800/q/70/format/avif" },
+                { link: "https://temu.to/k/g3oszwqn8ie", img: "https://img.kwcdn.com/product/fancy/fb007730-7205-48a8-828d-18dba0bfb480.jpg?imageView2/2/w/800/q/70/format/avif" },
+                { link: "https://temu.to/k/gphvwsyjahp", img: "https://img.kwcdn.com/product/fancy/0dd77a66-8832-47b4-93ad-a47655a8874e.jpg?imageView2/2/w/800/q/70/format/avif" },
+                { link: "https://temu.to/k/gyrwbd2ylku", img: "https://img.kwcdn.com/product/fancy/e1c043d8-2bd3-403f-94b0-13d099712e64.jpg?imageView2/2/w/800/q/70/format/avif" },
+                { link: "https://temu.to/k/g3rb8nap7z0", img: "https://img.kwcdn.com/product/open/80aeef118e554d19b59245a40619f7df-goods.jpeg?imageView2/2/w/800/q/70/format/avif" },
+                { link: "https://temu.to/k/gcvasnvf07u", img: "https://img.kwcdn.com/product/fancy/ac5e8b25-ae2c-47b0-9989-90516cf10eac.jpg?imageView2/2/w/800/q/70/format/avif" },
+                { link: "https://temu.to/k/g1zd3gbu7nf", img: "https://img.kwcdn.com/product/fancy/b717470e-0749-49f3-9b56-d71f9945af98.jpg?imageView2/2/w/800/q/70/format/avif" },
+                { link: "https://temu.to/k/gjjualkfkac", img: "https://img.kwcdn.com/product/open/1a08585d3da94dd5946db0c1c9ce963c-goods.jpeg?imageView2/2/w/800/q/70/format/avif" },
+                { link: "https://temu.to/k/go93qul9y7i", img: "https://img.kwcdn.com/product/fancy/383a0820-bbf9-4dda-b077-dc263f3536ef.jpg?imageView2/2/w/800/q/70/format/avif" },
+                { link: "https://temu.to/k/gy45xuvpniy", img: "https://img.kwcdn.com/product/fancy/1f624a28-9b8d-4cec-916b-47fbb7c6489d.jpg?imageView2/2/w/800/q/70/format/avif" },
+                { link: "https://temu.to/k/gu9x8rcbrmj", img: "https://img.kwcdn.com/product/algo_check/auto/04b0116b5e18583dde4544f7cf00e840_1759425194728.jpg?imageView2/2/w/800/q/70/format/avif" },
+                { link: "https://temu.to/k/gh4dqgnnuqa", img: "https://img.kwcdn.com/product/open/9366e5b525944e37b465f0a9c789816d-goods.jpeg?imageView2/2/w/800/q/70/format/avif" }
+              ].map((item, idx) => (
+                <a 
+                  key={idx} 
+                  href={item.link} 
+                  target="_blank" 
+                  rel="noopener noreferrer" 
+                  className="group bg-white flex flex-col relative transition-all duration-300 hover:shadow-xl rounded-2xl overflow-hidden border border-slate-100"
+                >
+                  <div className="relative aspect-square overflow-hidden bg-slate-50">
+                    <img 
+                      src={item.img} 
+                      alt="Promoción" 
+                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
+                      referrerPolicy="no-referrer"
+                    />
+                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
+                      <span className="bg-[#ff6900] text-white text-xs font-black px-3 py-1.5 rounded-full uppercase tracking-widest shadow-lg transform scale-90 group-hover:scale-100 transition-transform">
+                        Ver Oferta
+                      </span>
+                    </div>
+                  </div>
+                  
+                  <div className="p-3 bg-white text-center border-t border-slate-50">
+                    <div className="text-[#ff6900] font-black text-[10px] uppercase tracking-widest flex items-center justify-center gap-1">
+                      <span>Click para ver</span>
+                    </div>
+                  </div>
+                </a>
+              ))}
+            </div>
+          </div>
+
+
         </div>
       </div>
 
@@ -260,7 +404,53 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
         @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
         @keyframes bounce-short { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -10px); } }
         .animate-bounce-short { animation: bounce-short 1s ease-in-out infinite; }
+        @keyframes float-up {
+          0% { transform: translateY(100vh) scale(0.5); opacity: 0; }
+          50% { opacity: 1; }
+          100% { transform: translateY(-10vh) scale(1.5); opacity: 0; }
+        }
+        .animate-float-up { animation: float-up 2s linear forwards; }
       `}</style>
+      
+      {/* DIAMOND BURST OVERLAY */}
+      {showBurst && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 backdrop-blur-sm animate-fade-in">
+          <div className="absolute inset-0 overflow-hidden pointer-events-none">
+             {/* Neon effects */}
+             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-blue-500/50 rounded-full blur-[100px] animate-pulse"></div>
+             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] h-[300px] bg-cyan-400/50 rounded-full blur-[60px] animate-ping" style={{ animationDuration: '2s' }}></div>
+             
+             {/* "Ráfaga" - Multiple diamonds floating */}
+             {[...Array(20)].map((_, i) => (
+               <img
+                 key={i}
+                 src={`https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newBankVideoDiamanteAnimado/videoDiamante_${(burstFrame + i * 3) % 62}.png`} 
+                 className="absolute w-16 h-16 object-contain animate-float-up"
+                 style={{
+                   left: `${Math.random() * 100}%`,
+                   top: `${Math.random() * 100}%`,
+                   animationDelay: `${Math.random()}s`,
+                   animationDuration: `${1 + Math.random()}s`
+                 }}
+               />
+             ))}
+          </div>
+          
+          <div className="relative z-10 flex flex-col items-center">
+            <img 
+              src={`https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newBankVideoDiamanteAnimado/videoDiamante_${burstFrame.toString().padStart(3, '0')}-removebg-preview.png`}
+              alt="Diamond Burst"
+              className="w-64 h-64 object-contain drop-shadow-[0_0_50px_rgba(59,130,246,1)]"
+            />
+            <h2 className="text-5xl font-black text-white uppercase italic tracking-tighter mt-8 animate-bounce">
+              ¡Diamantes Recibidos!
+            </h2>
+            <div className="text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-cyan-300 mt-4">
+              +{100} 💎
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
