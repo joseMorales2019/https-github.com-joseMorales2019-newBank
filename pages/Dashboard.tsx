@@ -294,8 +294,11 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
 };
 
 const WelcomeOverlay: React.FC = () => {
-  const [step, setStep] = useState(0); // 0: hidden, 1-4: steps, 5: final button
+  const [step, setStep] = useState(0); 
   const [visible, setVisible] = useState(false);
+  const [diamondFrame, setDiamondFrame] = useState(0);
+  const [count, setCount] = useState(0);
+  const [interestRate, setInterestRate] = useState(25);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -309,24 +312,51 @@ const WelcomeOverlay: React.FC = () => {
     }
   }, []);
 
+  // Diamond Loop Animation
+  useEffect(() => {
+    if (!visible) return;
+    let frame = 0;
+    const interval = setInterval(() => {
+      frame = (frame + 1) % 62;
+      setDiamondFrame(frame);
+    }, 50);
+    return () => clearInterval(interval);
+  }, [visible]);
+
   const runSequence = async () => {
-    // Step 1
+    // Step 1: 100 Diamonds
     setStep(1);
+    animateCount(0, 100, 2000);
     await new Promise(r => setTimeout(r, 5000));
 
-    // Step 2
+    // Step 2: 200 Diamonds
     setStep(2);
+    animateCount(100, 200, 2000);
     await new Promise(r => setTimeout(r, 5000));
 
-    // Step 3
+    // Step 3: 300 Diamonds
     setStep(3);
+    animateCount(200, 300, 2000);
     await new Promise(r => setTimeout(r, 5000));
 
-    // Step 4
+    // Step 4: Surprise Gift
     setStep(4);
+    // Animate interest rate drop
+    setTimeout(() => {
+      const rateInterval = setInterval(() => {
+        setInterestRate(prev => {
+          if (prev <= 15) {
+            clearInterval(rateInterval);
+            return 15;
+          }
+          return prev - 1;
+        });
+      }, 100);
+    }, 1000);
+    
     await new Promise(r => setTimeout(r, 6000));
 
-    // Step 5 (Button)
+    // Step 5: Button
     setStep(5);
     
     // Auto-click after delay
@@ -335,105 +365,166 @@ const WelcomeOverlay: React.FC = () => {
     }, 3000);
   };
 
+  const animateCount = (start: number, end: number, duration: number) => {
+    const startTime = performance.now();
+    const animate = (currentTime: number) => {
+      const elapsed = currentTime - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      // Ease out quart
+      const ease = 1 - Math.pow(1 - progress, 4);
+      setCount(Math.floor(start + (end - start) * ease));
+
+      if (progress < 1) {
+        requestAnimationFrame(animate);
+      }
+    };
+    requestAnimationFrame(animate);
+  };
+
   const handleCloseAndRedirect = () => {
     setVisible(false);
-    // Find and click "Registrarme"
     const links = Array.from(document.querySelectorAll('a'));
     const registerLink = links.find(el => el.textContent?.includes('Registrarme'));
     if (registerLink) {
       (registerLink as HTMLElement).click();
-    } else {
-      // Fallback if not found (e.g. user is logged in)
-      console.log("Button 'Registrarme' not found or user already logged in.");
     }
   };
 
   if (!visible) return null;
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-slate-900/95 backdrop-blur-xl flex items-center justify-center overflow-hidden text-white font-sans">
+    <div className="fixed inset-0 z-[99999] bg-slate-900/95 backdrop-blur-2xl flex items-center justify-center overflow-hidden text-white font-sans pointer-events-auto">
       <style>{`
         @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-20px); } }
         @keyframes shine { 0% { background-position: 200% center; } 100% { background-position: -200% center; } }
         @keyframes pulse-glow { 0%, 100% { box-shadow: 0 0 20px rgba(0,255,255,0.5); } 50% { box-shadow: 0 0 50px rgba(0,255,255,0.8); } }
-        @keyframes slide-up { from { opacity: 0; transform: translateY(50px); } to { opacity: 1; transform: translateY(0); } }
-        @keyframes confetti { 0% { transform: translateY(0) rotate(0); opacity: 1; } 100% { transform: translateY(100vh) rotate(720deg); opacity: 0; } }
+        @keyframes slide-down { from { opacity: 0; transform: translateY(-50px) scale(0.8); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        @keyframes burst { 0% { transform: scale(0); opacity: 0; } 50% { opacity: 1; } 100% { transform: scale(2); opacity: 0; } }
         .animate-float { animation: float 3s ease-in-out infinite; }
-        .animate-slide-up { animation: slide-up 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-        .text-shine { background: linear-gradient(to right, #fff 20%, #00ffff 40%, #00ffff 60%, #fff 80%); background-size: 200% auto; -webkit-background-clip: text; -webkit-text-fill-color: transparent; animation: shine 3s linear infinite; }
-        .card-glow { box-shadow: 0 0 40px rgba(0,255,255,0.3); border: 2px solid rgba(0,255,255,0.5); background: rgba(255,255,255,0.1); backdrop-filter: blur(10px); }
+        .animate-slide-down { animation: slide-down 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+        .text-shine { background: linear-gradient(to right, #fff 20%, #ffd700 40%, #ffd700 60%, #fff 80%); background-size: 200% auto; -webkit-background-clip: text; -webkit-text-fill-color: transparent; animation: shine 3s linear infinite; }
+        .card-glow { box-shadow: 0 0 60px rgba(0,255,255,0.2); border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.05); backdrop-filter: blur(20px); }
+        .diamond-burst { position: absolute; width: 10px; height: 10px; background: cyan; border-radius: 50%; animation: burst 1s linear forwards; }
       `}</style>
 
-      {/* Background Particles */}
-      <div className="absolute inset-0 pointer-events-none">
-        {[...Array(20)].map((_, i) => (
-          <div key={i} className="absolute w-2 h-2 bg-cyan-400 rounded-full opacity-50" style={{
+      {/* Dynamic Background Effects */}
+      <div className="absolute inset-0 pointer-events-none overflow-hidden">
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-blue-600/20 rounded-full blur-[120px] animate-pulse"></div>
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-cyan-400/10 rounded-full blur-[80px] animate-ping" style={{ animationDuration: '4s' }}></div>
+        
+        {/* Flying Particles */}
+        {[...Array(30)].map((_, i) => (
+          <div key={i} className="absolute w-1 h-1 bg-white rounded-full opacity-70" style={{
             top: `${Math.random() * 100}%`,
             left: `${Math.random() * 100}%`,
-            animation: `float ${2 + Math.random() * 3}s infinite`,
-            animationDelay: `${Math.random() * 2}s`
+            animation: `float ${2 + Math.random() * 4}s infinite`,
+            animationDelay: `${Math.random() * 2}s`,
+            boxShadow: '0 0 10px white'
           }} />
         ))}
       </div>
 
-      <div className="relative z-10 max-w-2xl w-full p-8 text-center">
+      <div className="relative z-10 max-w-4xl w-full p-4 text-center flex flex-col items-center justify-center h-full">
         
-        {/* STEP 1 */}
+        {/* STEP 1: 100 Diamonds */}
         {step === 1 && (
-          <div className="animate-slide-up">
-            <h1 className="text-4xl md:text-6xl font-black uppercase tracking-tighter mb-4 text-shine">¡Bienvenido! <br/> Gracias por tu primer pago 🎉</h1>
-            <p className="text-xl md:text-2xl font-bold text-cyan-200 mb-8 uppercase tracking-widest">Hemos desbloqueado para ti</p>
+          <div className="animate-slide-down flex flex-col items-center w-full">
+            <h1 className="text-lg sm:text-2xl md:text-7xl font-black uppercase tracking-tighter mb-3 sm:mb-5 text-shine drop-shadow-2xl px-1 leading-tight">
+              ¡Bienvenido! <br/> <span className="text-base sm:text-xl md:text-5xl text-white block mt-1">Gracias por tu primer pago 🎉</span>
+            </h1>
+            <p className="text-[10px] sm:text-base md:text-3xl font-bold text-cyan-300 mb-3 sm:mb-6 uppercase tracking-widest animate-pulse">Hemos desbloqueado para ti</p>
             
-            <div className="card-glow rounded-[2rem] p-8 md:p-12 transform transition-all hover:scale-105 animate-float">
-              <div className="text-6xl mb-4">💎</div>
-              <div className="text-8xl font-black text-white mb-2 drop-shadow-[0_0_15px_rgba(255,255,255,0.8)]">100</div>
-              <div className="text-3xl font-black text-cyan-300 uppercase mb-2">Préstamo de $25</div>
-              <div className="text-xl font-bold text-slate-300 uppercase tracking-widest">Tasa de Interés: 25%</div>
+            <div className="relative mb-4 sm:mb-8">
+               <div className="absolute inset-0 bg-cyan-500 blur-[30px] sm:blur-[50px] opacity-40 animate-pulse"></div>
+               <img 
+                 src={`https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newBankVideoDiamanteAnimado/videoDiamante_${diamondFrame.toString().padStart(3, '0')}-removebg-preview.png`} 
+                 className="w-24 h-24 sm:w-36 sm:h-36 md:w-64 md:h-64 object-contain relative z-10 drop-shadow-[0_0_30px_rgba(0,255,255,0.8)]"
+                 alt="Diamond"
+               />
+            </div>
+
+            <div className="card-glow rounded-[2rem] sm:rounded-[3rem] p-6 sm:p-8 md:p-12 w-full max-w-[90%] sm:max-w-lg transform transition-all hover:scale-105 border-t-4 border-cyan-400 mx-auto">
+              <div className="text-2xl sm:text-4xl md:text-9xl font-black text-white mb-1 sm:mb-3 drop-shadow-[0_0_20px_rgba(0,255,255,1)] flex justify-center items-center gap-0.5 sm:gap-2">
+                {count} <span className="text-sm sm:text-lg">💎</span>
+              </div>
+              <div className="text-sm sm:text-lg md:text-5xl font-black text-cyan-300 uppercase mb-0.5 sm:mb-2">Préstamo de $25</div>
+              <div className="text-[8px] sm:text-[10px] md:text-2xl font-bold text-slate-300 uppercase tracking-widest bg-white/10 py-0.5 px-1 sm:py-1 sm:px-3 rounded-full inline-block">Tasa de Interés: 25%</div>
             </div>
           </div>
         )}
 
-        {/* STEP 2 */}
+        {/* STEP 2: 200 Diamonds */}
         {step === 2 && (
-          <div className="animate-slide-up">
-            <h1 className="text-3xl md:text-5xl font-black uppercase tracking-tighter mb-4 text-white">Pero eso no es todo...</h1>
-            <p className="text-xl md:text-2xl font-bold text-cyan-200 mb-8 uppercase tracking-widest">Desbloqueamos para ti</p>
+          <div className="animate-slide-down flex flex-col items-center w-full">
+            <h1 className="text-lg sm:text-2xl md:text-6xl font-black uppercase tracking-tighter mb-3 sm:mb-5 text-white drop-shadow-xl px-1 leading-tight">Pero eso no es todo...</h1>
+            <p className="text-[10px] sm:text-base md:text-3xl font-bold text-purple-300 mb-3 sm:mb-6 uppercase tracking-widest">Desbloqueamos para ti</p>
             
-            <div className="card-glow rounded-[2rem] p-8 md:p-12 transform transition-all hover:scale-105 animate-float border-cyan-400/50 shadow-[0_0_60px_rgba(0,255,255,0.4)]">
-              <div className="text-7xl mb-4">💎💎</div>
-              <div className="text-8xl font-black text-white mb-2 drop-shadow-[0_0_20px_rgba(0,255,255,0.8)]">200</div>
-              <div className="text-4xl font-black text-cyan-300 uppercase mb-2">Préstamo de $50</div>
-              <div className="text-xl font-bold text-slate-300 uppercase tracking-widest">Tasa de Interés: 25%</div>
+            <div className="relative mb-4 sm:mb-8">
+               <div className="absolute inset-0 bg-purple-500 blur-[40px] sm:blur-[60px] opacity-50 animate-pulse"></div>
+               <img 
+                 src={`https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newBankVideoDiamanteAnimado/videoDiamante_${diamondFrame.toString().padStart(3, '0')}-removebg-preview.png`} 
+                 className="w-32 h-32 sm:w-44 sm:h-44 md:w-72 md:h-72 object-contain relative z-10 drop-shadow-[0_0_40px_rgba(168,85,247,0.8)]"
+                 alt="Diamond"
+               />
+            </div>
+
+            <div className="card-glow rounded-[2rem] sm:rounded-[3rem] p-6 sm:p-8 md:p-12 w-full max-w-[90%] sm:max-w-lg transform transition-all hover:scale-105 border-t-4 border-purple-400 mx-auto">
+              <div className="text-2xl sm:text-4xl md:text-9xl font-black text-white mb-1 sm:mb-3 drop-shadow-[0_0_20px_rgba(168,85,247,1)] flex justify-center items-center gap-0.5 sm:gap-2">
+                {count} <span className="text-sm sm:text-lg">💎</span>
+              </div>
+              <div className="text-sm sm:text-lg md:text-5xl font-black text-purple-300 uppercase mb-0.5 sm:mb-2">Préstamo de $50</div>
+              <div className="text-[8px] sm:text-[10px] md:text-2xl font-bold text-slate-300 uppercase tracking-widest bg-white/10 py-0.5 px-1 sm:py-1 sm:px-3 rounded-full inline-block">Tasa de Interés: 25%</div>
             </div>
           </div>
         )}
 
-        {/* STEP 3 */}
+        {/* STEP 3: 300 Diamonds */}
         {step === 3 && (
-          <div className="animate-slide-up">
-            <h1 className="text-4xl md:text-6xl font-black uppercase tracking-tighter mb-4 text-shine">¡Andas de suerte!</h1>
-            <p className="text-xl md:text-2xl font-bold text-yellow-300 mb-8 uppercase tracking-widest">Se ha desbloqueado para ti</p>
+          <div className="animate-slide-down flex flex-col items-center w-full">
+            <h1 className="text-lg sm:text-2xl md:text-7xl font-black uppercase tracking-tighter mb-3 sm:mb-5 text-shine drop-shadow-2xl px-1 leading-tight">¡Andas de suerte!</h1>
+            <p className="text-[10px] sm:text-base md:text-3xl font-bold text-yellow-300 mb-3 sm:mb-6 uppercase tracking-widest animate-bounce">Se ha desbloqueado para ti</p>
             
-            <div className="card-glow rounded-[2rem] p-8 md:p-12 transform transition-all hover:scale-105 animate-float border-yellow-400/50 shadow-[0_0_80px_rgba(255,215,0,0.5)]">
-              <div className="text-8xl mb-4 animate-pulse">💎✨</div>
-              <div className="text-9xl font-black text-white mb-2 drop-shadow-[0_0_30px_rgba(255,215,0,0.8)]">300</div>
-              <div className="text-5xl font-black text-yellow-300 uppercase mb-2">Préstamo de $75</div>
-              <div className="text-2xl font-bold text-slate-300 uppercase tracking-widest">Tasa de Interés: 25%</div>
+            <div className="relative mb-4 sm:mb-8">
+               <div className="absolute inset-0 bg-yellow-500 blur-[50px] sm:blur-[70px] opacity-60 animate-pulse"></div>
+               <img 
+                 src={`https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newBankVideoDiamanteAnimado/videoDiamante_${diamondFrame.toString().padStart(3, '0')}-removebg-preview.png`} 
+                 className="w-40 h-40 sm:w-52 sm:h-52 md:w-80 md:h-80 object-contain relative z-10 drop-shadow-[0_0_50px_rgba(255,215,0,0.9)]"
+                 alt="Diamond"
+               />
+            </div>
+
+            <div className="card-glow rounded-[2rem] sm:rounded-[3rem] p-6 sm:p-8 md:p-12 w-full max-w-[90%] sm:max-w-lg transform transition-all hover:scale-105 border-t-4 border-yellow-400 shadow-[0_0_100px_rgba(255,215,0,0.3)] mx-auto">
+              <div className="text-2xl sm:text-4xl md:text-9xl font-black text-white mb-1 sm:mb-3 drop-shadow-[0_0_30px_rgba(255,215,0,1)] flex justify-center items-center gap-0.5 sm:gap-2">
+                {count} <span className="text-sm sm:text-lg">💎</span>
+              </div>
+              <div className="text-sm sm:text-lg md:text-5xl font-black text-yellow-300 uppercase mb-0.5 sm:mb-2">Préstamo de $75</div>
+              <div className="text-[8px] sm:text-[10px] md:text-2xl font-bold text-slate-300 uppercase tracking-widest bg-white/10 py-0.5 px-1 sm:py-1 sm:px-3 rounded-full inline-block">Tasa de Interés: 25%</div>
             </div>
           </div>
         )}
 
-        {/* STEP 4 & 5 */}
+        {/* STEP 4 & 5: FINAL SURPRISE */}
         {(step === 4 || step === 5) && (
-          <div className="animate-slide-up">
-            <div className="text-8xl mb-6 animate-bounce">🎁</div>
-            <h1 className="text-4xl md:text-6xl font-black uppercase tracking-tighter mb-6 text-shine">¡Espera! Hay un regalo más</h1>
+          <div className="animate-slide-down flex flex-col items-center justify-center h-full w-full px-4">
+            <div className="text-6xl sm:text-9xl mb-4 sm:mb-8 animate-bounce drop-shadow-[0_0_30px_rgba(255,215,0,0.8)]">🎁</div>
+            <h1 className="text-lg sm:text-2xl md:text-7xl font-black uppercase tracking-tighter mb-3 sm:mb-6 text-shine leading-tight">
+              ¡Espera! <br/> <span className="block mt-1">Hay un regalo más</span>
+            </h1>
             
-            <div className="bg-gradient-to-br from-yellow-400/20 to-orange-500/20 rounded-[3rem] p-8 md:p-12 border-2 border-yellow-400/50 shadow-[0_0_100px_rgba(255,215,0,0.3)] backdrop-blur-xl">
-              <p className="text-2xl md:text-4xl font-black text-white mb-4 uppercase leading-tight">
-                Te regalamos <span className="text-yellow-300">disminución de intereses</span> en tus próximos préstamos
+            <div className="bg-gradient-to-br from-yellow-900/80 to-orange-900/80 rounded-[1.5rem] sm:rounded-[3rem] p-5 sm:p-10 md:p-16 border-4 border-yellow-400 shadow-[0_0_150px_rgba(255,215,0,0.4)] backdrop-blur-xl max-w-[95%] sm:max-w-3xl relative overflow-hidden mx-auto">
+              <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/stardust.png')] opacity-20 animate-pulse"></div>
+              
+              <p className="text-sm sm:text-lg md:text-4xl font-black text-white mb-2 sm:mb-5 uppercase leading-tight relative z-10">
+                Te regalamos <span className="text-yellow-300 text-shine block sm:inline mt-0.5 sm:mt-0">disminución de intereses</span> en tus próximos préstamos
               </p>
-              <p className="text-lg md:text-xl font-bold text-slate-300 uppercase tracking-widest">
+              
+              <div className="flex items-center justify-center gap-1.5 sm:gap-3 mb-2 sm:mb-5 relative z-10">
+                 <div className="text-base sm:text-xl font-bold text-slate-400 line-through decoration-red-500 decoration-4">25%</div>
+                 <div className="text-xl sm:text-3xl font-black text-green-400 animate-pulse">→</div>
+                 <div className="text-3xl sm:text-5xl font-black text-yellow-300 drop-shadow-[0_0_20px_rgba(255,215,0,1)]">{interestRate}%</div>
+              </div>
+
+              <p className="text-[9px] sm:text-sm md:text-2xl font-bold text-slate-200 uppercase tracking-widest relative z-10 bg-black/30 py-1 px-2 sm:py-1.5 sm:px-4 rounded-full inline-block">
                 ¡Aprovecha esta ventaja exclusiva ahora!
               </p>
             </div>
@@ -441,7 +532,7 @@ const WelcomeOverlay: React.FC = () => {
             {step === 5 && (
               <button 
                 onClick={handleCloseAndRedirect}
-                className="mt-12 bg-white text-slate-900 px-12 py-6 rounded-full text-xl font-black uppercase tracking-widest hover:scale-110 transition-transform shadow-[0_0_40px_rgba(255,255,255,0.5)] animate-pulse"
+                className="mt-4 sm:mt-8 bg-white text-slate-900 px-4 py-2 sm:px-8 sm:py-3 rounded-full text-[9px] sm:text-base font-black uppercase tracking-widest hover:scale-110 hover:bg-cyan-50 transition-all shadow-[0_0_60px_rgba(255,255,255,0.6)] animate-pulse cursor-pointer relative z-50 w-full sm:w-auto max-w-[200px] sm:max-w-none mx-auto"
               >
                 ¡Entendido! Continuar
               </button>
