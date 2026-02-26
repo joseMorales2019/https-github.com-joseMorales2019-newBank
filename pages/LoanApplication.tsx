@@ -60,9 +60,16 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
             !profile.bank_account || 
             !profile.profile_image_url || 
             !profile.dui_url;
+
+          // Si es administrador, funcionalmente consideramos el perfil completo para propósitos de préstamo
+          const finalIsIncomplete = isIncomplete && !profile.is_admin;
+          setIsProfileIncomplete(finalIsIncomplete);
+
+          console.log('LoanApplication - User Profile:', profile);
+          console.log('LoanApplication - isProfileIncomplete:', finalIsIncomplete);
           
-          setIsProfileIncomplete(isIncomplete);
-          if (isIncomplete) {
+          // Los administradores no necesitan un perfil completo para solicitar préstamos
+          if (finalIsIncomplete) {
             setStep(-3); // Nuevo paso para perfil incompleto
             setCheckingReqs(false);
             return;
@@ -103,8 +110,8 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
         const endorsements = count || 0;
         setApprovedCount(endorsements);
         
-        // REGLA ACTUALIZADA: 5 avales O 100 diamantes permiten iniciar
-        if (endorsements >= 5 || diamonds >= 100) {
+        // REGLA ACTUALIZADA: 5 avales O 100 diamantes permiten iniciar. Los administradores no necesitan avales ni diamantes.
+        if (endorsements >= 5 || diamonds >= 100 || profile.is_admin) {
           setStep(1);
         } else {
           setStep(-1);

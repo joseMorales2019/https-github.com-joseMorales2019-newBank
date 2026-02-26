@@ -109,7 +109,10 @@ const ProjectsView: React.FC<{ user: any }> = ({ user }) => {
         fetchCreators(p.id);
       });
     }
-    if (prof) setProfile(prof);
+    if (prof) {
+      setProfile(prof);
+      console.log('ProjectsView - User Profile:', prof);
+    }
     setLoading(false);
   };
 

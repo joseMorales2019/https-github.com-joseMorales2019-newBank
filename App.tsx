@@ -95,7 +95,9 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
     { to: "/admin", label: "Admin", icon: "⚙️", roles: ['admin'] }
   ].filter(link => {
     if (!user) return link.to === "/";
-    const type = user.is_admin ? 'admin' : user.profile_type;
+    // Si es administrador, tiene acceso a todas las rutas relevantes
+    if (user.is_admin) return true;
+    const type = user.profile_type;
     if (link.roles.includes('all')) return true;
     return link.roles.includes(type);
   });
@@ -314,18 +316,18 @@ const App: React.FC = () => {
           <Routes>
             <Route path="/" element={<Dashboard user={userProfile} />} />
             <Route path="/store" element={userProfile ? <Store user={userProfile} /> : <Navigate to="/register" />} />
-            <Route path="/gallery" element={userProfile && userProfile.profile_type !== 'invitado' ? <Gallery user={userProfile} /> : <Dashboard user={userProfile} />} />
-            <Route path="/projects" element={userProfile && userProfile.profile_type !== 'invitado' ? <ProjectsView user={userProfile} /> : <Navigate to="/register" />} />
-            <Route path="/morosos" element={userProfile && userProfile.profile_type !== 'invitado' ? <PublicDefaulters user={userProfile} /> : <Navigate to="/" />} />
+            <Route path="/gallery" element={userProfile && (userProfile.profile_type !== 'invitado' || userProfile.is_admin) ? <Gallery user={userProfile} /> : <Dashboard user={userProfile} />} />
+            <Route path="/projects" element={userProfile && (userProfile.profile_type !== 'invitado' || userProfile.is_admin) ? <ProjectsView user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/morosos" element={userProfile && (userProfile.profile_type !== 'invitado' || userProfile.is_admin) ? <PublicDefaulters user={userProfile} /> : <Navigate to="/" />} />
             <Route path="/register" element={<Register onRegistered={(p) => setUserProfile(p)} />} />
-            <Route path="/comunidad" element={userProfile && userProfile.profile_type !== 'invitado' ? <CommunityActivity user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/comunidad" element={userProfile && (userProfile.profile_type !== 'invitado' || userProfile.is_admin) ? <CommunityActivity user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/apply" element={userProfile ? <LoanApplication user={userProfile} /> : <Navigate to="/register" />} />
-            <Route path="/ahorros" element={userProfile && userProfile.profile_type !== 'invitado' ? <Savings user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/ahorros" element={userProfile && (userProfile.profile_type !== 'invitado' || userProfile.is_admin) ? <Savings user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/payments" element={userProfile ? <Payments user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/profile" element={userProfile ? <Profile user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/admin" element={userProfile?.is_admin ? <Admin user={userProfile} /> : <Navigate to="/" />} />
-            <Route path="/specialist" element={userProfile && userProfile.profile_type !== 'invitado' ? <SpecialistProfile user={userProfile} /> : <Navigate to="/register" />} />
-            <Route path="/feedback-requests" element={userProfile && userProfile.profile_type !== 'invitado' ? <FeedbackRequests user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/specialist" element={userProfile && (userProfile.profile_type !== 'invitado' || userProfile.is_admin) ? <SpecialistProfile user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/feedback-requests" element={userProfile && (userProfile.profile_type !== 'invitado' || userProfile.is_admin) ? <FeedbackRequests user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/terms" element={<Terms />} />
           </Routes>
         </main>
