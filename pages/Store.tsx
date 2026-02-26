@@ -183,7 +183,7 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-12">
+    <div className="max-w-6xl mx-auto px-2 py-6">
       {notification && (
         <div className={`fixed top-20 left-1/2 -translate-x-1/2 z-[100] w-full max-w-md p-4 rounded-2xl shadow-2xl border animate-bounce-short ${notification.type === 'success' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
           <div className="flex items-center gap-3">
@@ -193,175 +193,175 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
         </div>
       )}
 
-      <div className="text-center mb-12">
-        <h2 className="text-5xl font-black uppercase tracking-tighter text-slate-900 mb-4 italic">Tienda NewBank</h2>
-        <div className="flex flex-wrap justify-center gap-4 bg-white p-4 rounded-3xl shadow-xl inline-flex border border-slate-100">
-          <div className="flex items-center gap-2 px-4 relative overflow-hidden rounded-xl">
-            <div className="absolute inset-0 bg-blue-400/20 blur-md animate-pulse"></div>
+      <div className="text-center mb-6">
+        <h2 className="text-3xl md:text-4xl font-black uppercase tracking-tighter text-slate-900 mb-3 italic">Tienda NewBank</h2>
+        <div className="flex flex-wrap justify-center gap-2 bg-white p-2 rounded-2xl shadow-md inline-flex border border-slate-100 text-sm">
+          <div className="flex items-center gap-1 px-2 relative overflow-hidden rounded-lg">
+            <div className="absolute inset-0 bg-blue-400/20 blur-sm animate-pulse"></div>
             <img 
               src={`https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newBankVideoDiamanteAnimado/videoDiamante_${diamondFrame.toString().padStart(3, '0')}-removebg-preview.png`} 
               alt="Diamond" 
-              className="w-8 h-8 object-contain relative z-10"
+              className="w-5 h-5 object-contain relative z-10"
             />
             <span className="font-black text-slate-700 relative z-10">{displayDiamonds}</span>
           </div>
-          <div className="flex items-center gap-2 border-l border-r px-4">
-            <span className="text-2xl animate-pulse">🛡️</span>
+          <div className="flex items-center gap-1 border-l border-r px-2">
+            <span className="text-lg animate-pulse">🛡️</span>
             <span className="font-black text-slate-700">{profile.project_trust_insignia_count || 0}</span>
           </div>
-          <div className="flex items-center gap-2 border-r px-4">
-            <span className="text-2xl animate-bounce">📍</span>
+          <div className="flex items-center gap-1 border-r px-2">
+            <span className="text-lg animate-bounce">📍</span>
             <span className="font-black text-slate-700">{profile.pref_location_count || 0}</span>
           </div>
-          <div className="flex items-center gap-2 border-r px-4 relative overflow-hidden rounded-xl">
-            <div className="absolute inset-0 bg-yellow-400/20 blur-md animate-pulse"></div>
+          <div className="flex items-center gap-1 border-r px-2 relative overflow-hidden rounded-lg">
+            <div className="absolute inset-0 bg-yellow-400/20 blur-sm animate-pulse"></div>
             <img 
               src={`https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newBankVideoFeedbackAnimado/final_video_feedback_${feedbackFrame.toString().padStart(3, '0')}-removebg-preview.png`} 
               alt="Feedback" 
-              className="w-8 h-8 object-contain relative z-10"
+              className="w-5 h-5 object-contain relative z-10"
             />
             <span className="font-black text-slate-700 relative z-10">{profile.feedback_count || 0}</span>
           </div>
-          <div className="flex items-center gap-2 px-4">
-            <span className="text-2xl animate-spin-slow">🔍</span>
+          <div className="flex items-center gap-1 px-2">
+            <span className="text-lg animate-spin-slow">🔍</span>
             <span className="font-black text-slate-700">{profile.project_vision_units || 0}</span>
           </div>
         </div>
       </div>
 
-      <div className="bg-blue-50 border border-blue-100 p-6 sm:p-8 rounded-[2.5rem] mb-16 flex flex-col md:flex-row justify-around items-center gap-8 animate-fade-in shadow-inner">
+      <div className="bg-blue-50 border border-blue-100 p-4 rounded-2xl mb-8 flex flex-col md:flex-row justify-around items-center gap-4 animate-fade-in shadow-inner">
         <div className="text-center md:text-left">
-          <div className="text-xl font-black text-blue-600 uppercase italic">Escala de Crédito Comunitario</div>
-          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Tu capacidad de préstamo crece con tus diamantes</p>
+          <div className="text-base font-black text-blue-600 uppercase italic">Escala de Crédito Comunitario</div>
+          <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-1">Tu capacidad de préstamo crece con tus diamantes</p>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-8 w-full md:w-auto">
+        <div className="grid grid-cols-3 gap-3 w-full md:w-auto">
           {[
             { diamonds: 100, loan: 25 },
             { diamonds: 200, loan: 50 },
             { diamonds: 300, loan: 75 }
           ].map((tier, idx) => (
-            <div key={idx} className="bg-white p-4 rounded-[1.5rem] shadow-2xl border-4 border-white hover:border-blue-400 transition-all group flex flex-col items-center text-center relative overflow-hidden">
-              <div className="absolute inset-0 bg-blue-600 blur-[40px] opacity-30 group-hover:opacity-60 transition-opacity animate-pulse"></div>
-              <div className="absolute inset-0 bg-cyan-400 blur-[20px] opacity-20 animate-pulse delay-75"></div>
+            <div key={idx} className="bg-white p-2 rounded-xl shadow-md border-2 border-white hover:border-blue-400 transition-all group flex flex-col items-center text-center relative overflow-hidden">
+              <div className="absolute inset-0 bg-blue-600 blur-[20px] opacity-30 group-hover:opacity-60 transition-opacity animate-pulse"></div>
+              <div className="absolute inset-0 bg-cyan-400 blur-[10px] opacity-20 animate-pulse delay-75"></div>
               
-              <div className="relative mb-2 z-10">
+              <div className="relative mb-1 z-10">
                 <img 
                   src={`https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newBankVideoDiamanteAnimado/videoDiamante_${diamondFrame.toString().padStart(3, '0')}-removebg-preview.png`} 
                   alt="Diamond" 
-                  className="w-16 h-16 object-contain drop-shadow-[0_0_15px_rgba(6,182,212,0.8)]"
+                  className="w-8 h-8 object-contain drop-shadow-[0_0_10px_rgba(6,182,212,0.8)]"
                 />
               </div>
               
-              <span className="text-2xl font-black text-slate-900 block mb-1 relative z-10">{tier.diamonds}</span>
-              <span className="text-[9px] font-black text-blue-600 uppercase tracking-widest block mb-0.5 relative z-10">Préstamo de ${tier.loan}</span>
-              <span className="text-[8px] font-bold text-slate-400 uppercase relative z-10">Tasa de Interés: 20%</span>
+              <span className="text-lg font-black text-slate-900 block mb-0.5 relative z-10">{tier.diamonds}</span>
+              <span className="text-[8px] font-black text-blue-600 uppercase tracking-widest block mb-0.5 relative z-10">Préstamo de ${tier.loan}</span>
+              <span className="text-[7px] font-bold text-slate-400 uppercase relative z-10">Tasa de Interés: 20%</span>
             </div>
           ))}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
         {/* DIAMANTE */}
-        <div className="bg-white p-8 rounded-[3rem] shadow-2xl border-4 border-white hover:border-blue-400 transition-all group flex flex-col items-center text-center">
-          <div className="relative mb-8">
-            <div className="absolute inset-0 bg-blue-600 blur-[50px] opacity-40 group-hover:opacity-80 transition-opacity animate-pulse"></div>
-            <div className="absolute inset-0 bg-cyan-400 blur-[20px] opacity-20 animate-pulse delay-75"></div>
+        <div className="bg-white p-4 rounded-2xl shadow-lg border-2 border-white hover:border-blue-400 transition-all group flex flex-col items-center text-center">
+          <div className="relative mb-3">
+            <div className="absolute inset-0 bg-blue-600 blur-[30px] opacity-40 group-hover:opacity-80 transition-opacity animate-pulse"></div>
+            <div className="absolute inset-0 bg-cyan-400 blur-[15px] opacity-20 animate-pulse delay-75"></div>
             <img 
               src={`https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newBankVideoDiamanteAnimado/videoDiamante_${diamondFrame.toString().padStart(3, '0')}-removebg-preview.png`} 
               alt="Diamond Animated" 
-              className="w-32 h-32 object-contain relative z-10 drop-shadow-[0_0_20px_rgba(59,130,246,1)]"
+              className="w-16 h-16 object-contain relative z-10 drop-shadow-[0_0_15px_rgba(59,130,246,1)]"
             />
           </div>
-          <h3 className="text-2xl font-black uppercase text-slate-900 mb-2">Diamante de Crédito</h3>
-          <p className="text-xs font-bold text-slate-500 mb-6 leading-relaxed">
+          <h3 className="text-sm font-black uppercase text-slate-900 mb-1">Diamante de Crédito</h3>
+          <p className="text-[9px] font-bold text-slate-500 mb-3 leading-tight flex-grow">
             Obtén <span className="text-blue-600 font-black">100 diamantes</span> de microcrédito por 25 dólares. 
             Habilita la opción de realizar un <span className="text-slate-900 font-black">préstamo de 25 dólares</span> con una tasa de interés del 20%.
           </p>
-          <div className="text-4xl font-black text-blue-600 mb-8">$25.00</div>
-          <div className="w-full flex justify-center">
+          <div className="text-xl font-black text-blue-600 mb-3">$25.00</div>
+          <div className="w-full flex justify-center transform scale-75 origin-bottom">
             <div className="wompi_button_widget" data-url-pago="https://pagos.wompi.sv/IntentoPago/Redirect?id=0c791599-d163-4cde-b410-1865c1d7e04b&esWidget=1" data-render="widget"></div>
           </div>
         </div>
 
         {/* INSIGNIA DE PROYECTO */}
         <div 
-          className="bg-white p-8 rounded-[3rem] shadow-2xl border-4 border-white hover:border-green-400 transition-all group flex flex-col items-center text-center blur-sm cursor-pointer"
+          className="bg-white p-4 rounded-2xl shadow-lg border-2 border-white hover:border-green-400 transition-all group flex flex-col items-center text-center blur-[2px] cursor-pointer"
           onClick={() => alert("participa para desbloquear nuevas promociones")}
         >
-          <div className="relative mb-8">
-            <div className="absolute inset-0 bg-green-400 blur-3xl opacity-20 group-hover:opacity-40 transition-opacity"></div>
-            <img src="https://cdn-icons-png.flaticon.com/512/7641/7641727.png" alt="Verified" className="w-32 h-32 object-contain animate-pulse relative z-10" style={{ animationDuration: '1.5s' }} />
+          <div className="relative mb-3">
+            <div className="absolute inset-0 bg-green-400 blur-xl opacity-20 group-hover:opacity-40 transition-opacity"></div>
+            <img src="https://cdn-icons-png.flaticon.com/512/7641/7641727.png" alt="Verified" className="w-16 h-16 object-contain animate-pulse relative z-10" style={{ animationDuration: '1.5s' }} />
           </div>
-          <h3 className="text-2xl font-black uppercase text-slate-900 mb-2">Insignia de Confianza en proyecto</h3>
-          <p className="text-xs font-bold text-slate-500 mb-6 leading-relaxed">Adquiere unidades de validación para destacar tus proyectos con sello de confianza.</p>
-          <div className="text-4xl font-black text-green-600 mb-4">$25.00</div>
-          <button className="w-full py-4 bg-green-600 text-white rounded-2xl font-black uppercase tracking-widest shadow-xl hover:scale-105 transition">Comprar Unidad</button>
+          <h3 className="text-sm font-black uppercase text-slate-900 mb-1">Insignia de Confianza en proyecto</h3>
+          <p className="text-[9px] font-bold text-slate-500 mb-3 leading-tight flex-grow">Adquiere unidades de validación para destacar tus proyectos con sello de confianza.</p>
+          <div className="text-xl font-black text-green-600 mb-2">$25.00</div>
+          <button className="w-full py-2 bg-green-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-md hover:scale-105 transition">Comprar Unidad</button>
         </div>
 
         {/* UBICACION PREFERENCIAL */}
         <div 
-          className="bg-white p-8 rounded-[3rem] shadow-2xl border-4 border-white hover:border-purple-400 transition-all group flex flex-col items-center text-center blur-sm cursor-pointer"
+          className="bg-white p-4 rounded-2xl shadow-lg border-2 border-white hover:border-purple-400 transition-all group flex flex-col items-center text-center blur-[2px] cursor-pointer"
           onClick={() => alert("participa para desbloquear nuevas promociones")}
         >
-          <div className="relative mb-8">
-            <div className="absolute inset-0 bg-purple-400 blur-3xl opacity-20 group-hover:opacity-40 transition-opacity"></div>
-            <img src="https://cdn-icons-png.flaticon.com/512/1865/1865269.png" alt="Location" className="w-32 h-32 object-contain animate-bounce relative z-10" style={{ animationDuration: '3s' }} />
+          <div className="relative mb-3">
+            <div className="absolute inset-0 bg-purple-400 blur-xl opacity-20 group-hover:opacity-40 transition-opacity"></div>
+            <img src="https://cdn-icons-png.flaticon.com/512/1865/1865269.png" alt="Location" className="w-16 h-16 object-contain animate-bounce relative z-10" style={{ animationDuration: '3s' }} />
           </div>
-          <h3 className="text-2xl font-black uppercase text-slate-900 mb-2">ubicacion preferencial</h3>
-          <p className="text-xs font-bold text-slate-500 mb-6 leading-relaxed">Obtén el derecho a posicionar un proyecto en los primeros lugares de la galería.</p>
-          <div className="text-4xl font-black text-purple-600 mb-4">$50.00</div>
-          <button className="w-full py-4 bg-purple-600 text-white rounded-2xl font-black uppercase tracking-widest shadow-xl hover:scale-105 transition">Adquirir Unidad</button>
+          <h3 className="text-sm font-black uppercase text-slate-900 mb-1">ubicacion preferencial</h3>
+          <p className="text-[9px] font-bold text-slate-500 mb-3 leading-tight flex-grow">Obtén el derecho a posicionar un proyecto en los primeros lugares de la galería.</p>
+          <div className="text-xl font-black text-purple-600 mb-2">$50.00</div>
+          <button className="w-full py-2 bg-purple-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-md hover:scale-105 transition">Adquirir Unidad</button>
         </div>
 
         {/* FEEDBACK IA */}
         <div 
-          className="bg-white p-8 rounded-[3rem] shadow-2xl border-4 border-white hover:border-yellow-400 transition-all group flex flex-col items-center text-center"
+          className="bg-white p-4 rounded-2xl shadow-lg border-2 border-white hover:border-yellow-400 transition-all group flex flex-col items-center text-center"
         >
-          <div className="relative mb-8">
-            <div className="absolute inset-0 bg-yellow-400 blur-[50px] opacity-40 group-hover:opacity-80 transition-opacity animate-pulse"></div>
+          <div className="relative mb-3">
+            <div className="absolute inset-0 bg-yellow-400 blur-[30px] opacity-40 group-hover:opacity-80 transition-opacity animate-pulse"></div>
             <img 
               src={`https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newBankVideoFeedbackAnimado/final_video_feedback_${feedbackFrame.toString().padStart(3, '0')}-removebg-preview.png`} 
               alt="Feedback Animated" 
-              className="w-32 h-32 object-contain relative z-10 drop-shadow-[0_0_20px_rgba(234,179,8,1)]" 
+              className="w-16 h-16 object-contain relative z-10 drop-shadow-[0_0_15px_rgba(234,179,8,1)]" 
             />
           </div>
-          <h3 className="text-2xl font-black uppercase text-slate-900 mb-2">Comprar Feedback</h3>
-          <p className="text-xs font-bold text-slate-500 mb-6 leading-relaxed">
+          <h3 className="text-sm font-black uppercase text-slate-900 mb-1">Comprar Feedback</h3>
+          <p className="text-[9px] font-bold text-slate-500 mb-3 leading-tight flex-grow">
             Adquiere análisis detallados de IA para mejorar la viabilidad de tus proyectos. <br/>
             <span className="text-yellow-600 font-black">Se agregarán 100 puntos para Feedback.</span>
           </p>
-          <div className="text-4xl font-black text-yellow-600 mb-8">$10.00</div>
-          <div className="w-full flex justify-center">
+          <div className="text-xl font-black text-yellow-600 mb-3">$10.00</div>
+          <div className="w-full flex justify-center transform scale-75 origin-bottom">
             <div className="wompi_button_widget" data-url-pago="https://pagos.wompi.sv/IntentoPago/Redirect?id=48d3c8cf-dbfa-4af3-8f09-5d4baa4473a9&esWidget=1" data-render="widget"></div>
           </div>
         </div>
 
         {/* PODER DE VISION */}
         <div 
-          className="bg-white p-8 rounded-[3rem] shadow-2xl border-4 border-white hover:border-indigo-400 transition-all group flex flex-col items-center text-center blur-sm cursor-pointer"
+          className="bg-white p-4 rounded-2xl shadow-lg border-2 border-white hover:border-indigo-400 transition-all group flex flex-col items-center text-center blur-[2px] cursor-pointer"
           onClick={() => alert("participa para desbloquear nuevas promociones")}
         >
-          <div className="relative mb-8">
-            <div className="absolute inset-0 bg-indigo-400 blur-3xl opacity-20 group-hover:opacity-40 transition-opacity"></div>
-            <img src="https://cdn-icons-png.flaticon.com/512/1000/1000946.png" alt="Vision" className="w-32 h-32 object-contain relative z-10 animate-spin-slow" />
+          <div className="relative mb-3">
+            <div className="absolute inset-0 bg-indigo-400 blur-xl opacity-20 group-hover:opacity-40 transition-opacity"></div>
+            <img src="https://cdn-icons-png.flaticon.com/512/1000/1000946.png" alt="Vision" className="w-16 h-16 object-contain relative z-10 animate-spin-slow" />
           </div>
-          <h3 className="text-2xl font-black uppercase text-slate-900 mb-2">Poder de Visión</h3>
-          <p className="text-xs font-bold text-slate-500 mb-6 leading-relaxed">Desbloquea detalles de proyectos privados.</p>
-          <div className="text-4xl font-black text-indigo-600 mb-8">$5.00</div>
-          <button className="w-full py-4 bg-indigo-600 text-white rounded-2xl font-black uppercase tracking-widest shadow-xl hover:scale-105 transition">Desbloquear Visión</button>
+          <h3 className="text-sm font-black uppercase text-slate-900 mb-1">Poder de Visión</h3>
+          <p className="text-[9px] font-bold text-slate-500 mb-3 leading-tight flex-grow">Desbloquea detalles de proyectos privados.</p>
+          <div className="text-xl font-black text-indigo-600 mb-2">$5.00</div>
+          <button className="w-full py-2 bg-indigo-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-md hover:scale-105 transition">Desbloquear Visión</button>
         </div>
       </div>
 
       {/* SECCION ESTILO TEMU - HIPER REALISTA */}
-      <div className="mt-24 bg-[#f4f4f4] -mx-4 px-4 py-8 sm:-mx-8 sm:px-8 font-sans">
+      <div className="mt-12 bg-[#f4f4f4] -mx-2 px-2 py-6 sm:-mx-4 sm:px-4 font-sans rounded-3xl">
         <div className="max-w-7xl mx-auto">
-          <h2 className="text-3xl font-black text-[#ff6900] uppercase italic tracking-tighter mb-6 flex items-center gap-2">
-            Promociones del Día
+          <h2 className="text-xl font-black text-[#ff6900] uppercase italic tracking-tighter mb-4 flex items-center gap-2">
+            pormociones de nuestros patrocinadores
           </h2>
 
           {/* Grid de Productos */}
-          <div className="bg-white p-4 sm:p-6 rounded-[2.5rem] shadow-xl">
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4">
+          <div className="bg-white p-3 sm:p-4 rounded-2xl shadow-md">
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2">
               {[
                 { link: "https://temu.to/k/gt4wk4u7vga", img: "https://img.kwcdn.com/product/fancy/2e13cbfa-dad9-4836-8f54-34cd35374cd1.jpg?imageView2/2/w/800/q/70/format/avif" },
                 { link: "https://temu.to/k/gay55a072h3", img: "https://img.kwcdn.com/product/fancy/9ed4a52e-01c8-4731-a901-50d35206f399.jpg?imageView2/2/w/800/q/70/format/avif" },
@@ -397,14 +397,14 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
                       referrerPolicy="no-referrer"
                     />
                     <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
-                      <span className="bg-[#ff6900] text-white text-xs font-black px-3 py-1.5 rounded-full uppercase tracking-widest shadow-lg transform scale-90 group-hover:scale-100 transition-transform">
+                      <span className="bg-[#ff6900] text-white text-[8px] font-black px-2 py-1 rounded-full uppercase tracking-widest shadow-lg transform scale-90 group-hover:scale-100 transition-transform">
                         Ver Oferta
                       </span>
                     </div>
                   </div>
                   
-                  <div className="p-3 bg-white text-center border-t border-slate-50">
-                    <div className="text-[#ff6900] font-black text-[10px] uppercase tracking-widest flex items-center justify-center gap-1">
+                  <div className="p-2 bg-white text-center border-t border-slate-50">
+                    <div className="text-[#ff6900] font-black text-[8px] uppercase tracking-widest flex items-center justify-center gap-1">
                       <span>Click para ver</span>
                     </div>
                   </div>
