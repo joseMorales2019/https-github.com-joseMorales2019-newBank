@@ -26,6 +26,138 @@ interface Comment {
   created_at: string;
 }
 
+const startupPhases = [
+  {
+    title: "Fase 0: Ideación y Preparación",
+    time: "Meses 0–3",
+    icon: "💡",
+    color: "from-amber-400 to-orange-500",
+    shadow: "shadow-orange-200",
+    items: [
+      {
+        subtitle: "Identifica un problema real y doloroso (no una solución primero).",
+        desc: "Observa dolores en tu vida, trabajo o mercado. Pregúntate: ¿Hay gente dispuesta a pagar por resolverlo?"
+      },
+      {
+        subtitle: "Define tu idea de negocio escalable (idealmente 0→1 o 10× mejor).",
+        desc: "Describe: problema → solución → propuesta de valor única → tamaño de mercado (TAM/SAM/SOM)."
+      },
+      {
+        subtitle: "Investigación de mercado inicial y validación rápida (lo más importante).",
+        desc: "Entrevistas con 30–100 clientes potenciales (no amigos/familia). Encuestas, landing page con pre-venta o waitlist. Herramientas: Google Forms, Typeform, Carrd + Meta Ads baratos. Meta: ¿Al menos 40 % dicen “lo compraría ahora”?"
+      },
+      {
+        subtitle: "Crea tu Canvas o One-Page Business Model (Lean Canvas o Business Model Canvas).",
+        desc: "Incluye: segmentos de clientes, canales, ingresos, costos, métricas clave."
+      }
+    ]
+  },
+  {
+    title: "Fase 1: Pre-Seed / Validación Profunda",
+    time: "Meses 3–9",
+    icon: "🌱",
+    color: "from-emerald-400 to-green-500",
+    shadow: "shadow-green-200",
+    items: [
+      {
+        subtitle: "Forma el equipo fundador (co-founders).",
+        desc: "Busca complementariedad: técnico + negocio + producto/ventas. Firma acuerdos de co-fundadores (vesting 4 años + cliff 1 año)."
+      },
+      {
+        subtitle: "Desarrolla el Producto Mínimo Viable (MVP).",
+        desc: "La versión más simple que valida la hipótesis principal. Puede ser: no-code (Bubble, Glide, Webflow), prototipo clickable (Figma), servicio manual primero."
+      },
+      {
+        subtitle: "Lanza el MVP y mide feedback real (Build → Measure → Learn).",
+        desc: "Primeros 10–50 usuarios reales (no beta amigos). Métricas clave: retención día 1/7/30, uso activo, NPS, churn."
+      },
+      {
+        subtitle: "Itera basado en datos (pivot, persevere o kill).",
+        desc: "Si no hay tracción real → ajusta o cambia idea."
+      },
+      {
+        subtitle: "Aspectos legales básicos (no lo dejes para después).",
+        desc: "Elige estructura: SRL/SA en Latam, C-Corp si buscas VC global (Delaware ideal). Registra la empresa (en El Salvador: CNR, Ministerio de Economía). Acuerdos de accionistas, IP assignment, NDA. Abre cuenta bancaria empresarial."
+      }
+    ]
+  },
+  {
+    title: "Fase 2: Seed / Primeras Ventas y Tracción",
+    time: "Meses 9–18",
+    icon: "🚀",
+    color: "from-blue-400 to-indigo-500",
+    shadow: "shadow-blue-200",
+    items: [
+      {
+        subtitle: "Consigue primeras ventas pagadas (tracción es rey).",
+        desc: "Bootstrapping o pre-ventas. Precios: empieza alto para validar disposición a pagar."
+      },
+      {
+        subtitle: "Construye métricas de Product-Market Fit (PMF).",
+        desc: "Regla Sean Ellis: ≥40 % “muy decepcionado” si desaparece. Otras: 10–20 % MoM crecimiento sostenido, LTV > 3× CAC."
+      },
+      {
+        subtitle: "Prepara pitch deck y busca financiación seed (si necesitas).",
+        desc: "Deck de 10–15 slides: problema, solución, mercado, tracción, equipo, ask. Fuentes: ángeles, aceleradoras (Y Combinator, 500 Startups, locales), FFF (friends/family/fools), crowdfunding."
+      },
+      {
+        subtitle: "Contrata primeros empleados clave (no más de 5–8 al inicio).",
+        desc: "Ventas, customer success, desarrollo."
+      },
+      {
+        subtitle: "Implementa finanzas básicas (no lo ignores).",
+        desc: "Contabilidad simple (QuickBooks, Xero). Runway: calcula cuánto tiempo sobrevives con cash actual."
+      }
+    ]
+  },
+  {
+    title: "Fase 3: Growth / Escalabilidad",
+    time: "Meses 18–48+",
+    icon: "📈",
+    color: "from-purple-400 to-fuchsia-500",
+    shadow: "shadow-purple-200",
+    items: [
+      {
+        subtitle: "Consigue Product-Market Fit confirmado + Go-to-Market sólido.",
+        desc: "Canal de adquisición repeatable y escalable (SEO, paid ads, partnerships, content, viral). Unit economics positivos: LTV:CAC > 3, payback < 12 meses."
+      },
+      {
+        subtitle: "Levanta rondas Serie A/B (si buscas hipercrecimiento).",
+        desc: "VC: métricas fuertes + equipo + mercado grande. Dilución: cuida no perder control temprano."
+      },
+      {
+        subtitle: "Escala operaciones (proceso y cultura).",
+        desc: "Contrata VP de áreas (marketing, producto, operaciones). Implementa OKRs, procesos, herramientas (Notion/Slack/Linear/HubSpot). Expansión geográfica o nuevos productos."
+      },
+      {
+        subtitle: "Construye marca y comunidad (moat a largo plazo).",
+        desc: "Contenido, redes, partnerships, PR."
+      },
+      {
+        subtitle: "Cumplimiento y madurez (legal, fiscal, compliance).",
+        desc: "GDPR/CCPA si aplicas, auditorías, seguros, patentes si tech."
+      }
+    ]
+  },
+  {
+    title: "Fase 4: Maturity / Exit",
+    time: "Años 4–10+",
+    icon: "🏁",
+    color: "from-slate-700 to-slate-900",
+    shadow: "shadow-slate-300",
+    items: [
+      {
+        subtitle: "Alcanza madurez operativa (revenue estable, eficiencia).",
+        desc: "Margen bruto > 70–80 %, EBITDA positivo."
+      },
+      {
+        subtitle: "Planea y ejecuta exit (opcional pero común en startups VC-backed).",
+        desc: "Opciones: Adquisición (M&A), IPO (salida a bolsa), Secondary sale (venta parcial de acciones), Permanecer independiente (bootstrapped o lifestyle)."
+      }
+    ]
+  }
+];
+
 const Dashboard: React.FC<{ user: any }> = ({ user }) => {
   const [nodes, setNodes] = useState<Node[]>([]);
   const [edges, setEdges] = useState<Edge[]>([]);
@@ -37,6 +169,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
   const [visitorName, setVisitorName] = useState('');
   const [replyText, setReplyText] = useState<Record<string, string>>({});
   const [isPosting, setIsPosting] = useState(false);
+  const [activePhase, setActivePhase] = useState<number | null>(null);
 
   useEffect(() => {
     const fetchTrustNetwork = async () => {
@@ -169,10 +302,27 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center mb-16 sm:mb-24">
         <div className="text-center lg:text-left">
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 leading-tight mb-4 sm:mb-6">
-            Confianza 3.0 <br className="hidden sm:block"/>
-            <span className="text-blue-600">Finanzas Comunitarias con IA</span>
+            En NewBank creemos en ti y en tus proyectos.
           </h1>
-          <p className="text-base sm:text-lg text-slate-600 mb-6 sm:mb-8">Algoritmo de confianza radical. Score de 0 a 300 pts. Tu comportamiento define tu libertad financiera.</p>
+          <div className="text-sm sm:text-base text-slate-600 mb-6 sm:mb-8 space-y-4 text-left">
+            <p className="font-bold text-slate-800">No somos solo una plataforma: somos una comunidad real que apuesta por tus ideas.</p>
+            <p>Cuando demuestras compromiso, consistencia y seriedad, avanzando paso a paso, nosotros entramos en acción para impulsarte de verdad:</p>
+            <ul className="list-disc pl-5 space-y-2">
+              <li>Te ayudamos a encontrar capital inteligente cuando lo necesitas</li>
+              <li>Mentoría personalizada de quienes ya lo lograron</li>
+              <li>Contactos valiosos que abren puertas</li>
+              <li>Difusión para que tu proyecto llegue lejos</li>
+              <li>Estructura y herramientas para que crezcas de forma sólida y sostenible</li>
+            </ul>
+            <p className="font-medium">Lo que sea necesario para llevar tu idea al siguiente nivel… y más allá, de la mejor manera posible.</p>
+            <p className="font-bold text-slate-800 mt-4">Regístrate hoy mismo y descubre:</p>
+            <ul className="list-disc pl-5 space-y-2">
+              <li>Cómo encontrar el punto de partida al éxito</li>
+              <li>Las oportunidades reales que estamos creando para emprendedores como tú</li>
+              <li>Cómo la comunidad ya está apoyando proyectos que empezaron igual que el tuyo</li>
+            </ul>
+            <p className="font-medium italic mt-4">Tu futuro financiero no espera. Tu proyecto merece aliados que crean en él tanto como tú.<br/>Únete ahora y construyamos juntos lo que viene.</p>
+          </div>
           <div className="flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-4">
             {user ? <Link to="/apply" className="bg-blue-600 text-white px-8 py-4 rounded-xl font-black uppercase text-xs shadow-xl shadow-blue-100 transition">Solicitar $25</Link> : <Link to="/register" className="bg-blue-600 text-white px-8 py-4 rounded-xl font-black uppercase text-xs shadow-xl transition">Registrarme</Link>}
           </div>
@@ -185,21 +335,21 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
       <div className="mt-12">
         <div className="text-center mb-10">
           <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mb-2 uppercase tracking-tighter">Red Global de Confianza</h2>
-          <p className="text-sm text-slate-500 max-w-2xl mx-auto">Visualiza los scores dinámicos de la comunidad. Escala de 0 a 300 puntos.</p>
-          <p className="text-[10px] font-black text-blue-600 uppercase mt-4 max-w-2xl mx-auto tracking-widest">por cada dolar ahorrado puedes regalar un punto de score de confianza a tus amigos y conocidos seleccionando las flechitas que estan en su indicador</p>
+          <p className="text-sm text-slate-500 max-w-2xl mx-auto">Explora los scores dinámicos de nuestra comunidad (escala de 0 a 300 puntos).</p>
+          <p className="text-[10px] font-black text-blue-600 uppercase mt-4 max-w-2xl mx-auto tracking-widest leading-relaxed">Por cada dólar que ahorres, podrás otorgar un punto de confianza a tus amigos y conocidos. Solo tienes que seleccionar las flechas en su indicador de score.</p>
           
           <div className="mt-8 flex flex-col sm:flex-row justify-center gap-3 text-[9px] sm:text-[10px] font-black uppercase tracking-wider max-w-4xl mx-auto">
             <div className="flex items-center gap-2 px-4 py-3 bg-blue-50 text-blue-700 rounded-2xl border border-blue-100 shadow-sm flex-1">
               <span className="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0"></span>
-              <span className="text-left">Mínimo para solicitar préstamo: ≥ 100 puntos (sin penalizaciones activas que lo bloqueen)</span>
+              <span className="text-left">Mínimo para solicitar financiamiento: ≥ 100 puntos (sin penalizaciones activas)</span>
             </div>
             <div className="flex items-center gap-2 px-4 py-3 bg-green-50 text-green-700 rounded-2xl border border-green-100 shadow-sm flex-1">
               <span className="w-2.5 h-2.5 rounded-full bg-green-500 shrink-0"></span>
-              <span className="text-left">Recomendado para aprobación fácil: ≥ 150 puntos (mejores términos)</span>
+              <span className="text-left">Recomendado para aprobación rápida: ≥ 150 puntos (acceso a mejores términos)</span>
             </div>
             <div className="flex items-center gap-2 px-4 py-3 bg-red-50 text-red-700 rounded-2xl border border-red-100 shadow-sm flex-1">
               <span className="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0"></span>
-              <span className="text-left">Bloqueado por completo: &lt; 100 puntos (o con penalizaciones específicas como devoluciones o reportes negativos)</span>
+              <span className="text-left">Bloqueado: &lt; 100 puntos (o con penalizaciones por devoluciones o reportes negativos)</span>
             </div>
           </div>
         </div>
@@ -266,6 +416,55 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
               </svg>
             </div>
           )}
+        </div>
+      </div>
+
+      <div className="mt-24 max-w-6xl mx-auto">
+        <div className="text-center mb-12">
+          <h2 className="text-3xl sm:text-4xl font-black text-slate-900 mb-4 uppercase tracking-tighter">El Camino del Emprendedor</h2>
+          <p className="text-sm sm:text-base text-slate-500 max-w-2xl mx-auto font-medium">Conoce las fases clave para llevar tu idea desde cero hasta el éxito. Haz clic en cada fase para explorar los detalles.</p>
+        </div>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-start">
+          {startupPhases.map((phase, idx) => {
+            const isActive = activePhase === idx;
+            return (
+              <div 
+                key={idx}
+                onClick={() => setActivePhase(isActive ? null : idx)}
+                className={`relative bg-white rounded-3xl border border-slate-100 p-6 cursor-pointer transition-all duration-500 overflow-hidden group ${isActive ? `shadow-2xl ring-4 ring-offset-2 ring-slate-100 scale-[1.02] ${phase.shadow}` : 'shadow-md hover:shadow-xl hover:-translate-y-1'}`}
+              >
+                <div className={`absolute top-0 left-0 w-full h-2 bg-gradient-to-r ${phase.color}`}></div>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-3">
+                    <span className="text-4xl drop-shadow-sm group-hover:scale-110 transition-transform">{phase.icon}</span>
+                    <div>
+                      <h3 className="font-black text-slate-900 text-lg leading-tight">{phase.title.split(':')[0]}</h3>
+                      <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">{phase.time}</p>
+                    </div>
+                  </div>
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center bg-slate-50 text-slate-400 transition-transform duration-300 ${isActive ? 'rotate-180 bg-slate-100 text-slate-900' : ''}`}>
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M19 9l-7 7-7-7"></path></svg>
+                  </div>
+                </div>
+                <h4 className="font-black text-sm text-slate-700 mb-2">{phase.title.split(':')[1]?.trim()}</h4>
+                
+                <div className={`grid transition-all duration-500 ease-in-out ${isActive ? 'grid-rows-[1fr] opacity-100 mt-6' : 'grid-rows-[0fr] opacity-0'}`}>
+                  <div className="overflow-hidden">
+                    <ul className="space-y-5">
+                      {phase.items.map((item, i) => (
+                        <li key={i} className="relative pl-4">
+                          <div className={`absolute left-0 top-1.5 w-1.5 h-1.5 rounded-full bg-gradient-to-r ${phase.color}`}></div>
+                          <p className="text-xs font-black text-slate-800 mb-1 leading-snug">{item.subtitle}</p>
+                          <p className="text-[10px] font-medium text-slate-500 leading-relaxed">{item.desc}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 

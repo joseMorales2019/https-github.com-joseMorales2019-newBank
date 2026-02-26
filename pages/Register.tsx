@@ -35,8 +35,6 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
     phone: '',
     address: '',
     workplace: '',
-    bankAccount: '',
-    bankName: '',
     password: '',
   });
 
@@ -84,8 +82,6 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
   const validateDui = (dui: string) => /^\d{8}-\d$/.test(dui);
   const validateEmail = (email: string) => email.includes('@');
   const validatePhone = (phone: string) => /^\d{4}-\d{4}$/.test(phone);
-  const validateBankAccount = (acc: string) => /^\d+$/.test(acc) && parseInt(acc) > 0;
-  const validateBankName = (name: string) => name.trim().length > 0;
   const validateAddress = (addr: string) => addr.trim().split(/\s+/).length >= 2;
 
   const isStep1Valid = 
@@ -95,9 +91,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
       : (validateFullName(formData.fullName) &&
          validateDui(formData.dui) &&
          validateEmail(formData.email) &&
-         validatePhone(formData.phone) &&
-         validateBankName(formData.bankName) &&
-         validateBankAccount(formData.bankAccount))
+         validatePhone(formData.phone))
     );
 
   useEffect(() => {
@@ -259,7 +253,6 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
         phone: formData.phone,
         address: formData.address, 
         workplace: formData.workplace, 
-        bank_account: formData.bankAccount,
         reliability_score: initialScore, 
         dui_url: duiUrl,
         profile_image_url: profileImageUrl,
@@ -355,8 +348,6 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                     {profileType !== 'invitado' && (
                       <>
                         <input type="tel" placeholder="Teléfono" className="w-full px-4 py-3 rounded-xl border font-bold" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
-                        <input type="text" placeholder="Banco" className="w-full px-4 py-3 rounded-xl border font-bold" value={formData.bankName} onChange={e => setFormData({...formData, bankName: e.target.value})} />
-                        <input type="text" placeholder="Cuenta de Banco" className="w-full px-4 py-3 rounded-xl border font-bold" value={formData.bankAccount} onChange={e => setFormData({...formData, bankAccount: e.target.value})} />
                       </>
                     )}
                   </div>
