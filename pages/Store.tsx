@@ -6,6 +6,7 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
   const [profile, setProfile] = useState<any>(user);
   const [notification, setNotification] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
   const [diamondFrame, setDiamondFrame] = useState(0);
+  const [feedbackFrame, setFeedbackFrame] = useState(1);
   
   // New states for diamond burst effect
   const [showBurst, setShowBurst] = useState(false);
@@ -118,7 +119,13 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
     const timer = setInterval(() => {
       setDiamondFrame(prev => (prev >= 61 ? 0 : prev + 1));
     }, 40);
-    return () => clearInterval(timer);
+    const feedbackTimer = setInterval(() => {
+      setFeedbackFrame(prev => (prev >= 48 ? 1 : prev + 1));
+    }, 40);
+    return () => {
+      clearInterval(timer);
+      clearInterval(feedbackTimer);
+    };
   }, []);
 
   // Faster animation for burst
@@ -206,9 +213,14 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
             <span className="text-2xl animate-bounce">📍</span>
             <span className="font-black text-slate-700">{profile.pref_location_count || 0}</span>
           </div>
-          <div className="flex items-center gap-2 border-r px-4">
-            <span className="text-2xl animate-pulse">💬</span>
-            <span className="font-black text-slate-700">{profile.feedback_count || 0}</span>
+          <div className="flex items-center gap-2 border-r px-4 relative overflow-hidden rounded-xl">
+            <div className="absolute inset-0 bg-yellow-400/20 blur-md animate-pulse"></div>
+            <img 
+              src={`https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newBankVideoFeedbackAnimado/final_video_feedback_${feedbackFrame.toString().padStart(3, '0')}-removebg-preview.png`} 
+              alt="Feedback" 
+              className="w-8 h-8 object-contain relative z-10"
+            />
+            <span className="font-black text-slate-700 relative z-10">{profile.feedback_count || 0}</span>
           </div>
           <div className="flex items-center gap-2 px-4">
             <span className="text-2xl animate-spin-slow">🔍</span>
@@ -303,17 +315,25 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
 
         {/* FEEDBACK IA */}
         <div 
-          className="bg-white p-8 rounded-[3rem] shadow-2xl border-4 border-white hover:border-yellow-400 transition-all group flex flex-col items-center text-center blur-sm cursor-pointer"
-          onClick={() => alert("participa para desbloquear nuevas promociones")}
+          className="bg-white p-8 rounded-[3rem] shadow-2xl border-4 border-white hover:border-yellow-400 transition-all group flex flex-col items-center text-center"
         >
           <div className="relative mb-8">
-            <div className="absolute inset-0 bg-yellow-400 blur-3xl opacity-20 group-hover:opacity-40 transition-opacity"></div>
-            <img src="https://cdn-icons-png.flaticon.com/512/3067/3067451.png" alt="Feedback" className="w-32 h-32 object-contain animate-bounce relative z-10" />
+            <div className="absolute inset-0 bg-yellow-400 blur-[50px] opacity-40 group-hover:opacity-80 transition-opacity animate-pulse"></div>
+            <img 
+              src={`https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newBankVideoFeedbackAnimado/final_video_feedback_${feedbackFrame.toString().padStart(3, '0')}-removebg-preview.png`} 
+              alt="Feedback Animated" 
+              className="w-32 h-32 object-contain relative z-10 drop-shadow-[0_0_20px_rgba(234,179,8,1)]" 
+            />
           </div>
           <h3 className="text-2xl font-black uppercase text-slate-900 mb-2">Comprar Feedback</h3>
-          <p className="text-xs font-bold text-slate-500 mb-6 leading-relaxed">Adquiere análisis detallados de IA para mejorar la viabilidad de tus proyectos.</p>
+          <p className="text-xs font-bold text-slate-500 mb-6 leading-relaxed">
+            Adquiere análisis detallados de IA para mejorar la viabilidad de tus proyectos. <br/>
+            <span className="text-yellow-600 font-black">Se agregarán 100 puntos para Feedback.</span>
+          </p>
           <div className="text-4xl font-black text-yellow-600 mb-8">$10.00</div>
-          <button className="w-full py-4 bg-yellow-500 text-white rounded-2xl font-black uppercase tracking-widest shadow-xl hover:scale-105 transition">Adquirir Feedback</button>
+          <div className="w-full flex justify-center">
+            <div className="wompi_button_widget" data-url-pago="https://pagos.wompi.sv/IntentoPago/Redirect?id=48d3c8cf-dbfa-4af3-8f09-5d4baa4473a9&esWidget=1" data-render="widget"></div>
+          </div>
         </div>
 
         {/* PODER DE VISION */}

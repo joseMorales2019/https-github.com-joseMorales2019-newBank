@@ -334,14 +334,10 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                         <button 
                           key={type}
                           onClick={() => {
-                            if (type !== 'invitado') {
-                              setError('Por el momento solo puede acceder como invitado.');
-                              return;
-                            }
                             setProfileType(type as any);
                             setError('');
                           }}
-                          className={`py-3 rounded-xl font-black uppercase text-[10px] border-2 transition ${profileType === type ? 'bg-blue-600 border-blue-600 text-white shadow-lg' : 'bg-slate-50 border-slate-200 text-slate-400 hover:border-blue-400'} ${type !== 'invitado' ? 'opacity-50' : ''}`}
+                          className={`py-3 rounded-xl font-black uppercase text-[10px] border-2 transition ${profileType === type ? 'bg-blue-600 border-blue-600 text-white shadow-lg' : 'bg-slate-50 border-slate-200 text-slate-400 hover:border-blue-400'}`}
                         >
                           {type}
                         </button>
