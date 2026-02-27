@@ -564,6 +564,34 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
     );
   }
 
+  if (machineBalance <= 0) {
+    return (
+      <div className="min-h-screen bg-[#0a235c] flex items-center justify-center p-4 text-center">
+        <motion.div 
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="bg-slate-900 border-4 border-blue-500 rounded-3xl p-8 max-w-md w-full shadow-2xl"
+        >
+          <span className="text-6xl mb-4 block">⏳💎</span>
+          <h2 className="text-2xl font-black text-white uppercase italic mb-4">Máquina en Recarga</h2>
+          <p className="text-slate-400 font-bold mb-6 uppercase text-xs tracking-widest">
+            Regresa pronto mientras Recargamos la máquina.
+          </p>
+          <div className="flex flex-col items-center gap-2">
+            <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+              <motion.div 
+                animate={{ width: ["0%", "100%"] }}
+                transition={{ repeat: Infinity, duration: 3, ease: "easeInOut" }}
+                className="h-full bg-blue-500"
+              />
+            </div>
+            <span className="text-[10px] font-black text-blue-400 uppercase">Procesando diamantes...</span>
+          </div>
+        </motion.div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#0a235c] p-2 sm:p-8 flex flex-col items-center justify-center font-sans overflow-hidden relative">
       {/* Background rays */}
