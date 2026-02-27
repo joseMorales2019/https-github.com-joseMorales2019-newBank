@@ -336,21 +336,7 @@ const GlobalAudioPlayer: React.FC<{ user: any }> = ({ user }) => {
 
   if (!isAllowedPath) return null;
 
-  return (
-    <div className="fixed bottom-20 right-4 z-[100] sm:bottom-8 sm:right-8">
-      <button 
-        onClick={() => {
-          const newState = !soundEnabled;
-          setSoundEnabled(newState);
-          localStorage.setItem('newbank_sound_enabled', String(newState));
-          window.dispatchEvent(new Event('soundStateChanged'));
-        }}
-        className={`${soundEnabled ? 'bg-yellow-500 border-yellow-300' : 'bg-slate-500 border-slate-300'} w-10 h-10 sm:w-14 sm:h-14 rounded-full flex items-center justify-center border-2 sm:border-4 shadow-2xl text-lg sm:text-2xl transition-all hover:scale-110 active:scale-95`}
-      >
-        {soundEnabled ? '🔊' : '🔇'}
-      </button>
-    </div>
-  );
+  return null;
 };
 
 const App: React.FC = () => {

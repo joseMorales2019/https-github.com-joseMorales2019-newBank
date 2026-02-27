@@ -731,7 +731,10 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
         <div className="flex justify-center relative z-10">
           <div className="bg-gradient-to-b from-blue-900/80 to-blue-950/80 backdrop-blur-sm px-4 sm:px-12 py-1 sm:py-4 rounded-full border-2 sm:border-4 border-blue-400 shadow-[0_0_20px_rgba(59,130,246,0.3)] flex items-center gap-2 sm:gap-6">
             <span className="text-blue-200 font-black text-[8px] sm:text-lg uppercase tracking-widest">PREMIO MAYOR</span>
-            <span className="text-cyan-400 font-black text-sm sm:text-5xl drop-shadow-[0_0_10px_rgba(34,211,238,0.8)]">{machineBalance.toLocaleString()}</span>
+            <div className="flex items-center gap-1 sm:gap-3">
+              <span className="text-lg sm:text-4xl">💎</span>
+              <span className="text-cyan-400 font-black text-sm sm:text-5xl drop-shadow-[0_0_10px_rgba(34,211,238,0.8)]">{machineBalance.toLocaleString()}</span>
+            </div>
           </div>
         </div>
 
