@@ -43,8 +43,8 @@ const PaymentRequests: React.FC<{ user: any }> = ({ user }) => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setStatus(null);
-    if (!profile || profile.store_diamonds <= 0) {
-      setStatus({ msg: "No tienes diamantes para cambiar.", type: 'error' });
+    if (!profile || profile.store_diamonds < 40) {
+      setStatus({ msg: "El monto mínimo para cambiar es de 40 diamantes.", type: 'error' });
       return;
     }
 
@@ -227,15 +227,17 @@ const PaymentRequests: React.FC<{ user: any }> = ({ user }) => {
 
             <button 
               type="submit"
-              disabled={submitting || diamondsToExchange <= 0}
+              disabled={submitting || diamondsToExchange < 40}
               className="w-full bg-slate-900 hover:bg-black text-white py-6 rounded-3xl font-black uppercase tracking-[0.2em] shadow-2xl transition-all transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed mt-8"
             >
               {submitting ? 'Procesando...' : 'Solicitar Pago'}
             </button>
             
-            {diamondsToExchange <= 0 && (
+            {diamondsToExchange < 40 && (
               <p className="text-center text-red-500 font-bold text-xs uppercase mt-4">
-                No tienes diamantes disponibles para canjear.
+                {diamondsToExchange <= 0 
+                  ? "No tienes diamantes disponibles para canjear." 
+                  : `El monto mínimo para canjear es de 40 diamantes (Tienes ${diamondsToExchange}).`}
               </p>
             )}
           </div>

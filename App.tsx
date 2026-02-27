@@ -94,7 +94,7 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
     { to: "/apply", label: "Pedido", icon: "💸", roles: ['admin', 'invitado'] },
     { to: "/ahorros", label: "Mis Ahorros", icon: "💰", roles: ['admin', 'MYPE'] },
     { to: "/payments", label: "Mis Pagos", icon: "💳", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE'] },
-    { to: "/profile", label: "Mi Perfil", icon: "👤", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE'] },
+    { to: "/profile", label: "Mi Perfil", icon: "👤", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador'] },
     { to: "/payment-requests", label: "Cobros", icon: "💸", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador'] },
     { to: "/admin", label: "Admin", icon: "⚙️", roles: ['admin'] }
   ].filter(link => {
@@ -146,23 +146,21 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
                    <span className="text-[9px] font-black text-slate-400 uppercase leading-none mb-1">Tu Score</span>
                    <span className="text-xs font-black text-blue-600">{user.reliability_score || 0}/300</span>
                 </div>
-                {user.profile_type !== 'jugador' && (
-                  <Link to="/profile" className="flex items-center space-x-2 group">
-                    <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center font-bold text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-all overflow-hidden relative">
-                      {user.profile_image_url ? (
-                        <img src={user.profile_image_url} alt="P" className="w-full h-full object-cover" />
-                      ) : (
-                        user.full_name[0]
-                      )}
-                      {user.is_verified && (
-                        <div className="absolute bottom-0 right-0 w-3 h-3 bg-blue-500 rounded-full flex items-center justify-center border border-white">
-                          <svg className="w-2 h-2 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
-                        </div>
-                      )}
-                    </div>
-                    <span className="text-xs font-black text-slate-700 hidden lg:block truncate max-w-[100px]">{user.full_name.split(' ')[0]}</span>
-                  </Link>
-                )}
+                <Link to="/profile" className="flex items-center space-x-2 group">
+                  <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center font-bold text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-all overflow-hidden relative">
+                    {user.profile_image_url ? (
+                      <img src={user.profile_image_url} alt="P" className="w-full h-full object-cover" />
+                    ) : (
+                      user.full_name[0]
+                    )}
+                    {user.is_verified && (
+                      <div className="absolute bottom-0 right-0 w-3 h-3 bg-blue-500 rounded-full flex items-center justify-center border border-white">
+                        <svg className="w-2 h-2 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                      </div>
+                    )}
+                  </div>
+                  <span className="text-xs font-black text-slate-700 hidden lg:block truncate max-w-[100px]">{user.full_name.split(' ')[0]}</span>
+                </Link>
                 <button 
                   onClick={onSignOut}
                   className="bg-slate-900 text-white px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-black transition shadow-md"
@@ -242,26 +240,24 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
         <div className="p-6 border-t border-slate-100 bg-slate-50/50">
           {user ? (
             <div className="space-y-4">
-              {user.profile_type !== 'jugador' && (
-                <div className="flex items-center space-x-3">
-                  <div className="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center font-bold text-blue-600 overflow-hidden relative">
-                    {user.profile_image_url ? (
-                      <img src={user.profile_image_url} alt="Profile" className="w-full h-full object-cover" />
-                    ) : (
-                      user.full_name[0]
-                    )}
-                    {user.is_verified && (
-                      <div className="absolute bottom-0 right-0 w-4 h-4 bg-blue-500 rounded-full flex items-center justify-center border border-white">
-                        <svg className="w-2.5 h-2.5 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
-                      </div>
-                    )}
-                  </div>
-                  <div className="overflow-hidden">
-                    <p className="font-bold text-slate-900 truncate text-sm">{user.full_name}</p>
-                    <p className="text-[10px] text-slate-400 font-black uppercase tracking-widest truncate">{user.reliability_score}/300 pts</p>
-                  </div>
+              <div className="flex items-center space-x-3">
+                <div className="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center font-bold text-blue-600 overflow-hidden relative">
+                  {user.profile_image_url ? (
+                    <img src={user.profile_image_url} alt="Profile" className="w-full h-full object-cover" />
+                  ) : (
+                    user.full_name[0]
+                  )}
+                  {user.is_verified && (
+                    <div className="absolute bottom-0 right-0 w-4 h-4 bg-blue-500 rounded-full flex items-center justify-center border border-white">
+                      <svg className="w-2.5 h-2.5 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                    </div>
+                  )}
                 </div>
-              )}
+                <div className="overflow-hidden">
+                  <p className="font-bold text-slate-900 truncate text-sm">{user.full_name}</p>
+                  <p className="text-[10px] text-slate-400 font-black uppercase tracking-widest truncate">{user.reliability_score}/300 pts</p>
+                </div>
+              </div>
               <button 
                 onClick={onSignOut}
                 className="w-full bg-slate-900 text-white py-3 rounded-xl text-xs font-black uppercase tracking-widest hover:bg-black transition shadow-lg"
@@ -319,7 +315,7 @@ const GlobalAudioPlayer: React.FC<{ user: any }> = ({ user }) => {
       return;
     }
 
-    const allowedPaths = ['/store', '/games', '/payment-requests'];
+    const allowedPaths = ['/store', '/games', '/payment-requests', '/profile'];
     const isAllowedPath = allowedPaths.includes(location.pathname);
 
     if (soundEnabled && isAllowedPath) {
@@ -331,7 +327,7 @@ const GlobalAudioPlayer: React.FC<{ user: any }> = ({ user }) => {
 
   if (!user || user.profile_type !== 'jugador') return null;
 
-  const allowedPaths = ['/store', '/games', '/payment-requests'];
+  const allowedPaths = ['/store', '/games', '/payment-requests', '/profile'];
   const isAllowedPath = allowedPaths.includes(location.pathname);
 
   if (!isAllowedPath) return null;
@@ -388,7 +384,7 @@ const App: React.FC = () => {
             <Route path="/apply" element={userProfile && (userProfile.profile_type !== 'jugador') ? <LoanApplication user={userProfile} /> : <Navigate to="/" />} />
             <Route path="/ahorros" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' || userProfile.is_admin) ? <Savings user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/payments" element={userProfile && (userProfile.profile_type !== 'jugador') ? <Payments user={userProfile} /> : <Navigate to="/register" />} />
-            <Route path="/profile" element={userProfile && (userProfile.profile_type !== 'jugador') ? <Profile user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/profile" element={userProfile ? <Profile user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/payment-requests" element={userProfile ? <PaymentRequests user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/admin" element={userProfile?.is_admin ? <Admin user={userProfile} /> : <Navigate to="/" />} />
             <Route path="/games" element={userProfile ? <Games user={userProfile} /> : <Navigate to="/" />} />

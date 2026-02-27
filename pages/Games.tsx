@@ -801,8 +801,8 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
 
           <button 
             onClick={spin}
-            disabled={spinning || (profile.store_diamonds < totalBet && freeSpins === 0)}
-            className={`w-full sm:w-auto bg-gradient-to-b from-green-400 to-green-600 text-white px-8 sm:px-16 py-2.5 sm:py-4 rounded-full font-black text-xl sm:text-4xl border-2 sm:border-4 border-green-200 shadow-[0_4px_0_#166534] sm:shadow-[0_8px_0_#166534] active:translate-y-1 active:shadow-none transition-all ${spinning || (profile.store_diamonds < totalBet && freeSpins === 0) ? 'opacity-50' : 'hover:brightness-110'}`}
+            disabled={spinning}
+            className={`w-full sm:w-auto bg-gradient-to-b from-green-400 to-green-600 text-white px-8 sm:px-16 py-2.5 sm:py-4 rounded-full font-black text-xl sm:text-4xl border-2 sm:border-4 border-green-200 shadow-[0_4px_0_#166534] sm:shadow-[0_8px_0_#166534] active:translate-y-1 active:shadow-none transition-all ${spinning ? 'opacity-50' : 'hover:brightness-110'}`}
           >
             {freeSpins > 0 ? `GRATIS (${freeSpins})` : 'GIRAR'}
           </button>
