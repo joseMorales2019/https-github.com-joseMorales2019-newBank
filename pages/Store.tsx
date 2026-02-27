@@ -1,6 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabase';
 
+const WompiWidget = React.memo(({ urlPago }: { urlPago: string }) => {
+  return (
+    <div className="w-full flex justify-center transform scale-75 origin-bottom">
+      <div className="wompi_button_widget" data-url-pago={urlPago} data-render="widget"></div>
+    </div>
+  );
+}, () => true);
+
 const Store: React.FC<{ user: any }> = ({ user }) => {
   const [loading, setLoading] = useState(false);
   const [profile, setProfile] = useState<any>(user);
@@ -101,8 +109,14 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
     window.addEventListener('message', handleWompiMessage);
 
     // Carga dinámica del script de Wompi
-    const script = document.createElement('script');
-    script.src = "https://pagos.wompi.sv/js/wompi.pagos.js";
+    const scriptId = 'wompi-script';
+    let script = document.getElementById(scriptId) as HTMLScriptElement;
+    if (script) {
+      script.remove();
+    }
+    script = document.createElement('script');
+    script.id = scriptId;
+    script.src = `https://pagos.wompi.sv/js/wompi.pagos.js?t=${Date.now()}`;
     script.async = true;
     document.body.appendChild(script);
 
@@ -278,9 +292,7 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
             Habilita la opción de realizar un <span className="text-slate-900 font-black">préstamo de 25 dólares</span> con una tasa de interés del 20%.
           </p>
           <div className="text-xl font-black text-blue-600 mb-3">$25.00</div>
-          <div className="w-full flex justify-center transform scale-75 origin-bottom">
-            <div className="wompi_button_widget" data-url-pago="https://pagos.wompi.sv/IntentoPago/Redirect?id=0c791599-d163-4cde-b410-1865c1d7e04b&esWidget=1" data-render="widget"></div>
-          </div>
+          <WompiWidget urlPago="https://pagos.wompi.sv/IntentoPago/Redirect?id=0c791599-d163-4cde-b410-1865c1d7e04b&esWidget=1" />
         </div>
 
         {/* INSIGNIA DE PROYECTO */}
@@ -331,9 +343,7 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
             <span className="text-yellow-600 font-black">Se agregarán 100 puntos para Feedback.</span>
           </p>
           <div className="text-xl font-black text-yellow-600 mb-3">$10.00</div>
-          <div className="w-full flex justify-center transform scale-75 origin-bottom">
-            <div className="wompi_button_widget" data-url-pago="https://pagos.wompi.sv/IntentoPago/Redirect?id=48d3c8cf-dbfa-4af3-8f09-5d4baa4473a9&esWidget=1" data-render="widget"></div>
-          </div>
+          <WompiWidget urlPago="https://pagos.wompi.sv/IntentoPago/Redirect?id=48d3c8cf-dbfa-4af3-8f09-5d4baa4473a9&esWidget=1" />
         </div>
 
         {/* PODER DE VISION */}

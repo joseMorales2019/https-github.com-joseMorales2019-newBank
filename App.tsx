@@ -16,6 +16,7 @@ import ProjectsView from './pages/ProjectsView';
 import Gallery from './pages/Gallery';
 import SpecialistProfile from './pages/SpecialistProfile';
 import FeedbackRequests from './pages/FeedbackRequests';
+import Games from './pages/Games';
 
 const CommunityScoreIndicator: React.FC = () => {
   const [score, setScore] = useState(0);
@@ -92,7 +93,8 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
     { to: "/ahorros", label: "Mis Ahorros", icon: "💰", roles: ['admin', 'MYPE'] },
     { to: "/payments", label: "Mis Pagos", icon: "💳", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE'] },
     { to: "/profile", label: "Mi Perfil", icon: "👤", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE'] },
-    { to: "/admin", label: "Admin", icon: "⚙️", roles: ['admin'] }
+    { to: "/admin", label: "Admin", icon: "⚙️", roles: ['admin'] },
+    { to: "/games", label: "Juegos", icon: "🎰", roles: ['admin'] }
   ].filter(link => {
     if (!user) return link.to === "/";
     // Si es administrador, tiene acceso a todas las rutas relevantes
@@ -326,6 +328,7 @@ const App: React.FC = () => {
             <Route path="/payments" element={userProfile ? <Payments user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/profile" element={userProfile ? <Profile user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/admin" element={userProfile?.is_admin ? <Admin user={userProfile} /> : <Navigate to="/" />} />
+            <Route path="/games" element={userProfile?.is_admin ? <Games user={userProfile} /> : <Navigate to="/" />} />
             <Route path="/specialist" element={userProfile && (userProfile.profile_type !== 'invitado' || userProfile.is_admin) ? <SpecialistProfile user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/feedback-requests" element={userProfile && (userProfile.profile_type !== 'invitado' || userProfile.is_admin) ? <FeedbackRequests user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/terms" element={<Terms />} />
