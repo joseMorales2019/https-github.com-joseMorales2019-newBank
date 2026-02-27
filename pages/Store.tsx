@@ -28,7 +28,7 @@ const WompiWidget = React.memo(({ urlPago }: { urlPago: string }) => {
         onClick={handlePay}
         className="bg-[#592c82] hover:bg-[#4a246d] text-white font-black py-3 px-8 rounded-xl shadow-lg transition-all transform hover:scale-105 active:scale-95 flex items-center gap-2 uppercase tracking-tight text-[10px] sm:text-xs"
       >
-        <span className="text-base sm:text-xl">💳</span> Pagar con Wompi
+        <span className="text-base sm:text-xl">💳</span> Recargar
       </button>
     </div>
   );
@@ -91,19 +91,23 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
 
       const data = event.data;
       const diamondId = "0c791599-d163-4cde-b410-1865c1d7e04b";
+      const diamond20Id = "bcc4870c-7acc-40f6-ac40-b27b782e64a5";
       const feedbackId = "48d3c8cf-dbfa-4af3-8f09-5d4baa4473a9";
       
-      if (data && (data.IdIntentoPago === diamondId || data.IdIntentoPago === feedbackId)) {
+      if (data && (data.IdIntentoPago === diamondId || data.IdIntentoPago === diamond20Id || data.IdIntentoPago === feedbackId)) {
         if (data.ResultadoTransaccion === "ExitosaAprobada") {
           // Trigger Burst Animation
           setShowBurst(true);
-          const itemType = data.IdIntentoPago === diamondId ? 'Diamantes' : 'Feedback';
+          let itemType = 'Feedback';
+          if (data.IdIntentoPago === diamondId || data.IdIntentoPago === diamond20Id) itemType = 'Diamantes';
+          
           setNotification({ msg: `¡Transacción Exitosa! ${itemType} acreditados. ID: ${data.IdTransaccion}`, type: 'success' });
           
-          if (data.IdIntentoPago === diamondId) {
+          if (data.IdIntentoPago === diamondId || data.IdIntentoPago === diamond20Id) {
             // Animate Counter for diamonds
+            const amount = data.IdIntentoPago === diamondId ? 100 : 20;
             const startValue = displayDiamondsRef.current;
-            const endValue = startValue + 100;
+            const endValue = startValue + amount;
             const duration = 3000;
             const startTime = performance.now();
 
@@ -291,6 +295,25 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+        {/* DIAMANTE 20 */}
+        <div className="bg-white p-4 rounded-2xl shadow-lg border-2 border-white hover:border-blue-400 transition-all group flex flex-col items-center text-center">
+          <div className="relative mb-3">
+            <div className="absolute inset-0 bg-blue-600 blur-[30px] opacity-40 group-hover:opacity-80 transition-opacity animate-pulse"></div>
+            <div className="absolute inset-0 bg-cyan-400 blur-[15px] opacity-20 animate-pulse delay-75"></div>
+            <img 
+              src={`https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newBankVideoDiamanteAnimado/videoDiamante_${diamondFrame.toString().padStart(3, '0')}-removebg-preview.png`} 
+              alt="Diamond Animated" 
+              className="w-16 h-16 object-contain relative z-10 drop-shadow-[0_0_15px_rgba(59,130,246,1)]"
+            />
+          </div>
+          <h3 className="text-sm font-black uppercase text-slate-900 mb-1">Diamante de Crédito</h3>
+          <p className="text-[9px] font-bold text-slate-500 mb-3 leading-tight flex-grow">
+            Obtén <span className="text-blue-600 font-black">20 diamantes</span> para usar en la plataforma.
+          </p>
+          <div className="text-xl font-black text-blue-600 mb-3">$5.00</div>
+          <WompiWidget urlPago="https://pagos.wompi.sv/IntentoPago/Redirect?id=bcc4870c-7acc-40f6-ac40-b27b782e64a5&esWidget=1" />
+        </div>
+
         {/* DIAMANTE */}
         <div className="bg-white p-4 rounded-2xl shadow-lg border-2 border-white hover:border-blue-400 transition-all group flex flex-col items-center text-center">
           <div className="relative mb-3">

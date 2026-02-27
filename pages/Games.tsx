@@ -1,5 +1,36 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../supabase';
+
+const WompiWidget = React.memo(({ urlPago }: { urlPago: string }) => {
+  const handlePay = () => {
+    const width = 600;
+    const height = 800;
+    const left = (window.screen.width / 2) - (width / 2);
+    const top = (window.screen.height / 2) - (height / 2);
+    
+    const paymentWindow = window.open(
+      urlPago,
+      'WompiPayment',
+      `width=${width},height=${height},top=${top},left=${left},scrollbars=yes,resizable=yes`
+    );
+
+    if (!paymentWindow) {
+      alert("Por favor, permite las ventanas emergentes en tu navegador para continuar con el pago.");
+    }
+  };
+
+  return (
+    <div className="w-full flex justify-center py-2">
+      <button 
+        onClick={handlePay}
+        className="bg-[#592c82] hover:bg-[#4a246d] text-white font-black py-3 px-8 rounded-xl shadow-lg transition-all transform hover:scale-105 active:scale-95 flex items-center gap-2 uppercase tracking-tight text-[10px] sm:text-xs"
+      >
+        <span className="text-base sm:text-xl">💳</span> Recargar
+      </button>
+    </div>
+  );
+});
 
 const SYMBOLS = ['🪙', '🧪', '🍓', '🎁', '💎', '🍀', '🧲', '7️⃣', '🍇', '🏆', '💣', '🍒'];
 const REEL_LENGTH = 20;
@@ -59,8 +90,123 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
   const [winningLines, setWinningLines] = useState<number[]>([]);
   const [winningPositions, setWinningPositions] = useState<{col: number, row: number, amount?: number, isBomb?: boolean, text?: string}[]>([]);
   const [machineBalance, setMachineBalance] = useState(100000);
+  const [soundEnabled, setSoundEnabled] = useState(() => {
+    const saved = localStorage.getItem('newbank_sound_enabled');
+    return saved === null ? true : saved === 'true';
+  });
+  const [showWinEffect, setShowWinEffect] = useState(false);
+  const [showLossEffect, setShowLossEffect] = useState(false);
+  const [showQuickRecharge, setShowQuickRecharge] = useState(false);
+  const [notification, setNotification] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
+  const [diamondFrame, setDiamondFrame] = useState(0);
+  const [showBurst, setShowBurst] = useState(false);
+  const [burstFrame, setBurstFrame] = useState(0);
+  const [displayDiamonds, setDisplayDiamonds] = useState(0);
+  const displayDiamondsRef = useRef(0);
+  const bgMusicRef = useRef<HTMLAudioElement | null>(null);
+  const winSoundRef = useRef<HTMLAudioElement | null>(null);
 
   const betPerLine = totalBet / 20;
+
+  useEffect(() => {
+    if (profile?.store_diamonds !== undefined) {
+      if (!showBurst) {
+        setDisplayDiamonds(profile.store_diamonds);
+      }
+    }
+  }, [profile?.store_diamonds, showBurst]);
+
+  useEffect(() => {
+    displayDiamondsRef.current = displayDiamonds;
+  }, [displayDiamonds]);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setDiamondFrame(prev => (prev >= 61 ? 0 : prev + 1));
+    }, 40);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    let timer: any;
+    if (showBurst) {
+      timer = setInterval(() => {
+        setBurstFrame(prev => (prev >= 61 ? 0 : prev + 1));
+      }, 20);
+    }
+    return () => clearInterval(timer);
+  }, [showBurst]);
+
+  useEffect(() => {
+    // Listener for Wompi notifications
+    const handleWompiMessage = async (event: MessageEvent) => {
+      if (event.origin !== "https://pagos.wompi.sv") return;
+
+      const data = event.data;
+      const diamondId = "0c791599-d163-4cde-b410-1865c1d7e04b";
+      const diamond20Id = "bcc4870c-7acc-40f6-ac40-b27b782e64a5";
+      
+      if (data && (data.IdIntentoPago === diamondId || data.IdIntentoPago === diamond20Id)) {
+        if (data.ResultadoTransaccion === "ExitosaAprobada") {
+          setShowBurst(true);
+          setNotification({ msg: `¡Recarga Exitosa! Diamantes acreditados.`, type: 'success' });
+          setShowQuickRecharge(false);
+          
+          const amount = data.IdIntentoPago === diamondId ? 100 : 20;
+          const startValue = displayDiamondsRef.current;
+          const endValue = startValue + amount;
+          const duration = 3000;
+          const startTime = performance.now();
+
+          const animateCounter = (currentTime: number) => {
+            const elapsed = currentTime - startTime;
+            const progress = Math.min(elapsed / duration, 1);
+            const ease = 1 - Math.pow(1 - progress, 4);
+            const current = Math.floor(startValue + (endValue - startValue) * ease);
+            setDisplayDiamonds(current);
+
+            if (progress < 1) {
+              requestAnimationFrame(animateCounter);
+            } else {
+              setTimeout(() => {
+                setShowBurst(false);
+                setNotification(null);
+              }, 2000);
+            }
+          };
+          requestAnimationFrame(animateCounter);
+        } else if (data.ResultadoTransaccion === "Rechazada" || data.ResultadoTransaccion === "Denegada" || data.ResultadoTransaccion === "Error") {
+          setNotification({ msg: "La transacción ha sido denegada o ha ocurrido un error.", type: 'error' });
+          setTimeout(() => setNotification(null), 5000);
+        }
+      }
+    };
+
+    window.addEventListener('message', handleWompiMessage);
+    return () => window.removeEventListener('message', handleWompiMessage);
+  }, []);
+
+  useEffect(() => {
+    // Initialize win sound
+    const winAudio = new Audio('https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/NewBankSonidoCasinoDos/mixkit-casino-winning-reward-1983.wav');
+    winSoundRef.current = winAudio;
+
+    return () => {
+      if (winSoundRef.current) {
+        winSoundRef.current.pause();
+      }
+      winSoundRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!soundEnabled) {
+      if (winSoundRef.current) {
+        winSoundRef.current.pause();
+        winSoundRef.current.currentTime = 0;
+      }
+    }
+  }, [soundEnabled]);
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -98,13 +244,17 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
   const changeBet = (delta: number) => {
     if (spinning) return;
     const steps = [5, 10, 20, 40, 100, 200];
-    setTotalBet(prev => {
-      const currentIndex = steps.indexOf(prev);
-      let nextIndex = currentIndex + delta;
-      if (nextIndex < 0) nextIndex = 0;
-      if (nextIndex >= steps.length) nextIndex = steps.length - 1;
-      return steps[nextIndex];
-    });
+    const currentIndex = steps.indexOf(totalBet);
+    let nextIndex = currentIndex + delta;
+    if (nextIndex < 0) nextIndex = 0;
+    if (nextIndex >= steps.length) nextIndex = steps.length - 1;
+    
+    const nextBet = steps[nextIndex];
+    if (nextBet > (profile?.store_diamonds || 0)) {
+      setShowQuickRecharge(true);
+      return;
+    }
+    setTotalBet(nextBet);
   };
 
   const spin = async () => {
@@ -114,6 +264,7 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
     if (!isFreeSpin && profile.store_diamonds < totalBet) {
       setMessage('¡Saldo insuficiente!');
       setAutoSpins(0);
+      setShowQuickRecharge(true);
       return;
     }
 
@@ -195,7 +346,7 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
       for (let col = 0; col < 5; col++) {
         for (let row = 0; row < 3; row++) {
           if (finalReels[col][row] === '🍀') {
-            newWinningPositions.push({ col, row, text: 'FREE' });
+            newWinningPositions.push({ col, row, text: 'GRATIS' });
           }
         }
       }
@@ -250,9 +401,23 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
     if (totalWin > 0) {
       setWinAmount(totalWin);
       setWinningLines(linesWon);
+      setShowWinEffect(true);
+      
+      if (soundEnabled && winSoundRef.current) {
+        winSoundRef.current.currentTime = 0;
+        winSoundRef.current.play().catch(err => console.log("Win sound failed:", err));
+      }
+
+      setTimeout(() => {
+        setShowWinEffect(false);
+        if (winSoundRef.current) {
+          winSoundRef.current.pause();
+          winSoundRef.current.currentTime = 0;
+        }
+      }, 3000);
       
       if (totalWin >= totalBet * 50) {
-        setMessage(`¡BIG WIN! Ganaste ${totalWin} 💎`);
+        setMessage(`¡GRAN GANANCIA! Ganaste ${totalWin} 💎`);
       } else {
         setMessage(`¡Ganaste ${totalWin} 💎!`);
       }
@@ -264,19 +429,189 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
       const newMachineBalance = machineBalance - totalWin;
       setMachineBalance(newMachineBalance);
       await supabase.from('game_machine_state').update({ available_diamonds: newMachineBalance }).eq('id', 1);
+    } else if (hasBomb) {
+      setShowLossEffect(true);
+      setTimeout(() => setShowLossEffect(false), 2000);
     } else if (scatterCount < 3) {
-      setMessage('¡Sigue intentando!');
+      // Analyze why it lost
+      let almostWin = false;
+      const almostPositions: { col: number, row: number, text: string }[] = [];
+      
+      PAYLINES.forEach((line) => {
+        const lineSymbols = line.map((row, col) => finalReels[col][row]);
+        let matchCount = 1;
+        let firstSymbol = lineSymbols[0];
+        
+        if (firstSymbol === '💎') {
+          const nextNonWild = lineSymbols.find(s => s !== '💎');
+          firstSymbol = nextNonWild || '🏆';
+        }
+
+        for (let i = 1; i < 5; i++) {
+          if (lineSymbols[i] === firstSymbol || lineSymbols[i] === '💎') {
+            matchCount++;
+          } else {
+            break;
+          }
+        }
+
+        if (matchCount === 2) {
+          almostWin = true;
+          for (let i = 0; i < 2; i++) {
+            almostPositions.push({ col: i, row: line[i], text: 'CASI' });
+          }
+        }
+      });
+
+      if (almostWin) {
+        setMessage('¡Sigue intentando! Te faltó un símbolo para completar la línea.');
+        setWinningPositions(almostPositions);
+      } else {
+        setMessage('¡Sigue intentando! No se formaron combinaciones ganadoras.');
+      }
+      setShowLossEffect(true);
+      setTimeout(() => setShowLossEffect(false), 2000);
     }
   };
 
   if (!profile) return <div className="p-8 text-center font-black uppercase">Cargando...</div>;
 
   return (
-    <div className="min-h-screen bg-[#0a235c] p-4 sm:p-8 flex flex-col items-center justify-center font-sans overflow-hidden relative">
+    <div className="min-h-screen bg-[#0a235c] p-2 sm:p-8 flex flex-col items-center justify-center font-sans overflow-hidden relative">
       {/* Background rays */}
-      <div className="absolute inset-0 opacity-20 pointer-events-none" style={{ background: 'repeating-conic-gradient(from 0deg, transparent 0deg 15deg, #1e40af 15deg 30deg)' }}></div>
+      <div className="absolute inset-0 opacity-10 pointer-events-none" style={{ background: 'repeating-conic-gradient(from 0deg, transparent 0deg 15deg, #1e40af 15deg 30deg)' }}></div>
 
-      <div className="w-full max-w-5xl relative z-10">
+      <div className="w-full max-w-5xl relative z-10 flex flex-col gap-2 sm:gap-4">
+        <AnimatePresence>
+          {showWinEffect && (
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.5 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 1.5 }}
+              className="fixed inset-0 z-[100] flex items-center justify-center pointer-events-none"
+            >
+              <div className="bg-yellow-400/20 absolute inset-0 backdrop-blur-sm" />
+              <motion.div 
+                animate={{ rotate: [0, 10, -10, 0], scale: [1, 1.2, 1] }}
+                transition={{ repeat: Infinity, duration: 0.5 }}
+                className="text-8xl sm:text-[12rem] drop-shadow-[0_0_50px_rgba(250,204,21,1)] relative z-10"
+              >
+                💎✨💰
+              </motion.div>
+            </motion.div>
+          )}
+          {showLossEffect && (
+            <motion.div 
+              initial={{ opacity: 0, y: 50 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -50 }}
+              className="fixed inset-0 z-[100] flex items-center justify-center pointer-events-none"
+            >
+              <div className="bg-red-900/10 absolute inset-0 backdrop-blur-sm" />
+              <motion.div 
+                animate={{ x: [0, -10, 10, -10, 10, 0] }}
+                transition={{ duration: 0.4 }}
+                className="text-6xl sm:text-9xl drop-shadow-[0_0_30px_rgba(239,68,68,0.8)] relative z-10"
+              >
+                💔🎰📉
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {notification && (
+          <div className={`fixed top-20 left-1/2 -translate-x-1/2 z-[300] w-full max-w-md p-4 rounded-2xl shadow-2xl border animate-bounce-short ${notification.type === 'success' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
+            <div className="flex items-center gap-3">
+              <span className="text-2xl">{notification.type === 'success' ? '✅' : '❌'}</span>
+              <p className="text-xs font-black uppercase tracking-tight">{notification.msg}</p>
+            </div>
+          </div>
+        )}
+
+        {showQuickRecharge && (
+          <div className="fixed inset-0 z-[250] flex items-center justify-center bg-black/60 backdrop-blur-md p-4">
+            <motion.div 
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              className="bg-slate-900 border-4 border-blue-500 rounded-3xl p-6 max-w-2xl w-full relative overflow-hidden"
+            >
+              <button 
+                onClick={() => setShowQuickRecharge(false)}
+                className="absolute top-4 right-4 text-white bg-red-500 w-10 h-10 rounded-full font-black text-xl z-10"
+              >
+                X
+              </button>
+              
+              <h2 className="text-2xl font-black text-yellow-400 uppercase italic mb-6 text-center">Recarga Rápida de Diamantes</h2>
+              
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* DIAMANTE 20 */}
+                <div className="bg-white p-4 rounded-2xl shadow-lg border-2 border-white flex flex-col items-center text-center">
+                  <div className="relative mb-3">
+                    <div className="absolute inset-0 bg-blue-600 blur-[20px] opacity-30 animate-pulse"></div>
+                    <img 
+                      src={`https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newBankVideoDiamanteAnimado/videoDiamante_${diamondFrame.toString().padStart(3, '0')}-removebg-preview.png`} 
+                      alt="Diamond" 
+                      className="w-12 h-12 object-contain relative z-10"
+                    />
+                  </div>
+                  <h3 className="text-xs font-black uppercase text-slate-900 mb-1">Diamante de Crédito</h3>
+                  <p className="text-[8px] font-bold text-slate-500 mb-2 leading-tight">Obtén 20 diamantes para seguir jugando.</p>
+                  <div className="text-lg font-black text-blue-600 mb-2">$5.00</div>
+                  <WompiWidget urlPago="https://pagos.wompi.sv/IntentoPago/Redirect?id=bcc4870c-7acc-40f6-ac40-b27b782e64a5&esWidget=1" />
+                </div>
+
+                {/* DIAMANTE 100 */}
+                <div className="bg-white p-4 rounded-2xl shadow-lg border-2 border-white flex flex-col items-center text-center">
+                  <div className="relative mb-3">
+                    <div className="absolute inset-0 bg-blue-600 blur-[20px] opacity-30 animate-pulse"></div>
+                    <img 
+                      src={`https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newBankVideoDiamanteAnimado/videoDiamante_${diamondFrame.toString().padStart(3, '0')}-removebg-preview.png`} 
+                      alt="Diamond" 
+                      className="w-12 h-12 object-contain relative z-10"
+                    />
+                  </div>
+                  <h3 className="text-xs font-black uppercase text-slate-900 mb-1">Diamante de Crédito</h3>
+                  <p className="text-[8px] font-bold text-slate-500 mb-2 leading-tight">Obtén 100 diamantes de microcrédito.</p>
+                  <div className="text-lg font-black text-blue-600 mb-2">$25.00</div>
+                  <WompiWidget urlPago="https://pagos.wompi.sv/IntentoPago/Redirect?id=0c791599-d163-4cde-b410-1865c1d7e04b&esWidget=1" />
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+
+        {/* DIAMOND BURST OVERLAY */}
+        {showBurst && (
+          <div className="fixed inset-0 z-[400] flex items-center justify-center bg-black/80 backdrop-blur-sm">
+            <div className="absolute inset-0 overflow-hidden pointer-events-none">
+               {[...Array(20)].map((_, i) => (
+                 <img
+                   key={i}
+                   src={`https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newBankVideoDiamanteAnimado/videoDiamante_${(burstFrame + i * 3) % 62}.png`} 
+                   className="absolute w-16 h-16 object-contain animate-float-up"
+                   style={{
+                     left: `${Math.random() * 100}%`,
+                     top: `${Math.random() * 100}%`,
+                     animationDelay: `${Math.random()}s`,
+                     animationDuration: `${1 + Math.random()}s`
+                   }}
+                 />
+               ))}
+            </div>
+            <div className="relative z-10 flex flex-col items-center">
+              <img 
+                src={`https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newBankVideoDiamanteAnimado/videoDiamante_${burstFrame.toString().padStart(3, '0')}-removebg-preview.png`}
+                alt="Diamond Burst"
+                className="w-64 h-64 object-contain drop-shadow-[0_0_50px_rgba(59,130,246,1)]"
+              />
+              <h2 className="text-5xl font-black text-white uppercase italic tracking-tighter mt-8 animate-bounce">
+                ¡Recarga Exitosa!
+              </h2>
+            </div>
+          </div>
+        )}
+
         {showPaytable && (
           <div className="absolute inset-0 z-50 bg-[#051130]/95 rounded-3xl p-4 sm:p-8 overflow-y-auto border-4 border-blue-500 shadow-2xl">
             <div className="flex justify-between items-center mb-6">
@@ -308,21 +643,21 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
                     <div className="flex items-start gap-3 bg-black/20 p-3 rounded-lg">
                       <span className="text-3xl shrink-0">💎</span>
                       <div>
-                        <p className="text-yellow-400 font-black">WILD</p>
+                        <p className="text-yellow-400 font-black">COMODÍN</p>
                         <p className="text-white text-xs">Sustituye cualquier símbolo (excepto scatter/bomba).</p>
                       </div>
                     </div>
                     <div className="flex items-start gap-3 bg-black/20 p-3 rounded-lg">
                       <span className="text-3xl shrink-0">🍀</span>
                       <div>
-                        <p className="text-yellow-400 font-black">SCATTER</p>
+                        <p className="text-yellow-400 font-black">DISPERSIÓN</p>
                         <p className="text-white text-xs">3+ en cualquier posición = 10 GIROS GRATIS (+1 por extra).</p>
                       </div>
                     </div>
                     <div className="flex items-start gap-3 bg-black/20 p-3 rounded-lg">
                       <span className="text-3xl shrink-0">🏆</span>
                       <div>
-                        <p className="text-yellow-400 font-black">JACKPOT</p>
+                        <p className="text-yellow-400 font-black">PREMIO MAYOR</p>
                         <p className="text-white text-xs">5 en línea = 5000x apuesta por línea.</p>
                       </div>
                     </div>
@@ -350,128 +685,139 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
         )}
 
         {/* Top Bar */}
-        <div className="flex flex-col md:flex-row justify-between items-center mb-6 bg-[#0f3a8d] p-3 rounded-3xl md:rounded-full border-4 border-[#1e40af] shadow-2xl gap-8 md:gap-0 relative mt-12 md:mt-0">
-          <div className="flex items-center gap-2 sm:gap-4 w-full md:w-auto justify-between md:justify-start">
-            <div className="bg-yellow-500 w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center border-4 border-yellow-300 shadow-lg text-xl sm:text-2xl shrink-0">
-              🔊
-            </div>
-            <div className="bg-gradient-to-b from-red-500 to-red-700 px-2 sm:px-6 py-2 rounded-full border-4 border-red-300 shadow-lg flex items-center justify-between gap-1 sm:gap-2 min-w-[140px] sm:min-w-[200px]">
-              <div className="flex flex-col items-center shrink-0">
-                <span className="text-white font-black text-[8px] sm:text-xs uppercase">APUESTA</span>
-                <span className="text-yellow-300 font-black text-[10px] sm:text-sm">{totalBet} 💎</span>
+        <div className="flex flex-row justify-between items-center bg-[#0f3a8d]/80 backdrop-blur-sm p-2 sm:p-3 rounded-2xl sm:rounded-full border-2 sm:border-4 border-[#1e40af] shadow-xl gap-2 sm:gap-4 relative">
+          <div className="flex items-center gap-2">
+            <button 
+              onClick={() => {
+                const newState = !soundEnabled;
+                setSoundEnabled(newState);
+                localStorage.setItem('newbank_sound_enabled', String(newState));
+                window.dispatchEvent(new Event('soundStateChanged'));
+              }}
+              className={`${soundEnabled ? 'bg-yellow-500 border-yellow-300' : 'bg-slate-500 border-slate-300'} w-8 h-8 sm:w-12 sm:h-12 rounded-full flex items-center justify-center border-2 sm:border-4 shadow-lg text-sm sm:text-2xl shrink-0 transition-colors`}
+            >
+              {soundEnabled ? '🔊' : '🔇'}
+            </button>
+            <div className="bg-gradient-to-b from-red-500 to-red-700 px-2 sm:px-6 py-1 sm:py-2 rounded-full border-2 sm:border-4 border-red-300 shadow-lg flex items-center gap-1 sm:gap-2">
+              <div className="flex flex-col items-center">
+                <span className="text-white font-black text-[8px] sm:text-xs uppercase leading-none">APUESTA</span>
+                <span className="text-yellow-300 font-black text-[10px] sm:text-sm leading-none">{totalBet}</span>
               </div>
-              <div className="flex items-center gap-1 sm:gap-2">
-                <button onClick={() => changeBet(-1)} disabled={spinning || totalBet <= 5} className="w-6 h-6 sm:w-8 sm:h-8 bg-black/30 rounded-full text-white font-black flex items-center justify-center hover:bg-black/50 disabled:opacity-50 shrink-0">-</button>
-                <span className="bg-black/30 px-2 sm:px-3 py-1 rounded-full text-yellow-300 font-black text-xs sm:text-xl min-w-[3rem] sm:min-w-[4rem] text-center shrink-0">{totalBet}</span>
-                <button onClick={() => changeBet(1)} disabled={spinning || totalBet >= 200} className="w-6 h-6 sm:w-8 sm:h-8 bg-black/30 rounded-full text-white font-black flex items-center justify-center hover:bg-black/50 disabled:opacity-50 shrink-0">+</button>
+              <div className="flex items-center gap-1">
+                <button onClick={() => changeBet(-1)} disabled={spinning || totalBet <= 5} className="w-5 h-5 sm:w-8 sm:h-8 bg-black/30 rounded-full text-white font-black flex items-center justify-center hover:bg-black/50 disabled:opacity-50 text-xs">-</button>
+                <button onClick={() => changeBet(1)} disabled={spinning || totalBet >= 200} className="w-5 h-5 sm:w-8 sm:h-8 bg-black/30 rounded-full text-white font-black flex items-center justify-center hover:bg-black/50 disabled:opacity-50 text-xs">+</button>
               </div>
             </div>
           </div>
 
-          <div className="flex flex-col items-center absolute left-1/2 -translate-x-1/2 -top-16 md:-top-4 scale-75 sm:scale-100">
-            <div className="bg-gradient-to-b from-yellow-400 to-yellow-600 px-8 sm:px-12 py-2 sm:py-3 rounded-t-3xl border-4 border-yellow-200 shadow-xl relative">
-              <div className="absolute -top-5 sm:-top-6 left-1/2 -translate-x-1/2 flex gap-1">
-                <span className="text-3xl sm:text-4xl drop-shadow-md">⭐</span>
-                <span className="text-4xl sm:text-5xl drop-shadow-md -mt-2">⭐</span>
-                <span className="text-3xl sm:text-4xl drop-shadow-md">⭐</span>
-              </div>
-              <h1 className="text-3xl sm:text-4xl font-black text-red-600 drop-shadow-[0_2px_2px_rgba(255,255,255,0.8)] tracking-widest">WIN</h1>
+          <div className="flex flex-col items-center absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 scale-[0.6] sm:scale-100">
+            <div className="bg-gradient-to-b from-yellow-400 to-yellow-600 px-6 sm:px-12 py-1 sm:py-3 rounded-t-3xl border-2 sm:border-4 border-yellow-200 shadow-xl relative">
+              <h1 className="text-xl sm:text-4xl font-black text-red-600 drop-shadow-[0_2px_2px_rgba(255,255,255,0.8)] tracking-widest">GANANCIA</h1>
             </div>
-            <div className="bg-gradient-to-b from-yellow-500 to-orange-500 px-6 sm:px-8 py-1 rounded-b-2xl border-x-4 border-b-4 border-yellow-200 shadow-lg -mt-1 z-10 min-w-[120px] text-center">
-              <span className="text-white font-black text-xl sm:text-2xl drop-shadow-md">{winAmount > 0 ? winAmount : '---'}</span>
+            <div className="bg-gradient-to-b from-yellow-500 to-orange-500 px-4 sm:px-8 py-0.5 rounded-b-2xl border-x-2 sm:border-x-4 border-b-2 sm:border-b-4 border-yellow-200 shadow-lg -mt-1 z-10 min-w-[80px] sm:min-w-[120px] text-center">
+              <span className="text-white font-black text-sm sm:text-2xl drop-shadow-md">{winAmount > 0 ? winAmount : '---'}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-4 w-full md:w-auto justify-between md:justify-end">
-            <div className="bg-gradient-to-b from-green-500 to-green-700 px-3 sm:px-6 py-2 rounded-full border-4 border-green-300 shadow-lg flex flex-col items-center">
-              <span className="text-white font-black text-[10px] sm:text-xs uppercase">Balance</span>
-              <span className="bg-black/30 px-2 sm:px-4 py-0.5 rounded-full text-yellow-300 font-black text-sm sm:text-xl">{profile.store_diamonds || 0} 💎</span>
-            </div>
-            <div className="bg-yellow-500 w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center border-4 border-yellow-300 shadow-lg text-xl sm:text-2xl shrink-0">
-              🏠
+          <div className="flex items-center gap-2">
+            <div className="bg-gradient-to-b from-green-500 to-green-700 px-2 sm:px-6 py-1 sm:py-2 rounded-full border-2 sm:border-4 border-green-300 shadow-lg flex flex-col items-center">
+              <span className="text-white font-black text-[8px] sm:text-xs uppercase leading-none">SALDO</span>
+              <span className="text-yellow-300 font-black text-[10px] sm:text-xl leading-none">{displayDiamonds}</span>
             </div>
           </div>
         </div>
 
         {/* Machine Balance / Jackpot */}
-        <div className="flex justify-center mb-4 relative z-10">
-          <div className="bg-gradient-to-b from-blue-900 to-blue-950 px-6 sm:px-12 py-2 sm:py-4 rounded-full border-4 border-blue-400 shadow-[0_0_30px_rgba(59,130,246,0.5)] flex items-center gap-3 sm:gap-6">
-            <span className="text-blue-200 font-black text-xs sm:text-lg uppercase tracking-widest">Premio de la Máquina</span>
-            <span className="text-cyan-400 font-black text-2xl sm:text-5xl drop-shadow-[0_0_10px_rgba(34,211,238,0.8)]">{machineBalance.toLocaleString()} 💎</span>
+        <div className="flex justify-center relative z-10">
+          <div className="bg-gradient-to-b from-blue-900/80 to-blue-950/80 backdrop-blur-sm px-4 sm:px-12 py-1 sm:py-4 rounded-full border-2 sm:border-4 border-blue-400 shadow-[0_0_20px_rgba(59,130,246,0.3)] flex items-center gap-2 sm:gap-6">
+            <span className="text-blue-200 font-black text-[8px] sm:text-lg uppercase tracking-widest">PREMIO MAYOR</span>
+            <span className="text-cyan-400 font-black text-sm sm:text-5xl drop-shadow-[0_0_10px_rgba(34,211,238,0.8)]">{machineBalance.toLocaleString()}</span>
           </div>
         </div>
 
         {/* Slot Machine Grid */}
-        <div className="bg-gradient-to-b from-[#0f3a8d] to-[#0a235c] p-2 sm:p-4 rounded-3xl border-4 sm:border-8 border-yellow-400 shadow-[0_0_30px_rgba(250,204,21,0.3)] sm:shadow-[0_0_50px_rgba(250,204,21,0.3)] relative">
-          <div className="absolute inset-0 border-2 sm:border-4 border-red-500 rounded-2xl m-1 sm:m-2 pointer-events-none"></div>
-          
-          <div className="grid grid-cols-5 gap-1 sm:gap-2 bg-[#051130] p-1 sm:p-2 rounded-xl h-[250px] sm:h-[400px]">
+        <div className="bg-gradient-to-b from-[#0f3a8d] to-[#0a235c] p-1 sm:p-4 rounded-2xl sm:rounded-3xl border-2 sm:border-8 border-yellow-400 shadow-2xl relative">
+          <div className="grid grid-cols-5 gap-0.5 sm:gap-2 bg-[#051130] p-0.5 sm:p-2 rounded-lg h-[180px] sm:h-[400px]">
             {reels.map((col, colIdx) => (
-              <div key={colIdx} className="flex flex-col gap-1 sm:gap-2 border-r-2 border-blue-900/50 last:border-0 relative overflow-hidden bg-gradient-to-b from-blue-900/20 via-transparent to-blue-900/20">
+              <div key={colIdx} className="flex flex-col gap-0.5 sm:gap-2 border-r border-blue-900/30 last:border-0 relative overflow-hidden">
                 {col.map((symbol, rowIdx) => {
                   const winningPos = winningPositions.find(p => p.col === colIdx && p.row === rowIdx);
                   const isWinning = !!winningPos;
+                  const isCasi = isWinning && winningPos.text === 'CASI';
                   const isDimmed = winningPositions.length > 0 && !isWinning;
                   
                   return (
-                    <div 
+                    <motion.div 
                       key={rowIdx} 
-                      className={`flex-1 flex items-center justify-center text-3xl sm:text-6xl drop-shadow-[0_5px_5px_rgba(0,0,0,0.5)] rounded-lg transition-all duration-300 relative ${
+                      layout
+                      className={`flex-1 flex items-center justify-center text-2xl sm:text-6xl drop-shadow-md rounded transition-all duration-300 relative ${
                         isWinning 
                           ? winningPos.isBomb 
-                            ? 'bg-red-500/40 scale-110 z-10 shadow-[0_0_20px_rgba(239,68,68,0.8)] animate-pulse border-2 border-red-400'
-                            : 'bg-yellow-400/40 scale-110 z-10 shadow-[0_0_20px_rgba(250,204,21,0.8)] animate-pulse border-2 border-yellow-300' 
+                            ? 'bg-red-500/40 scale-105 z-10 shadow-lg border border-red-400'
+                            : isCasi
+                              ? 'bg-orange-500/40 scale-105 z-10 shadow-md border border-orange-300'
+                              : 'bg-yellow-400/40 scale-105 z-10 shadow-lg border border-yellow-300' 
                           : isDimmed 
-                            ? 'bg-blue-900/10 opacity-30' 
+                            ? 'opacity-20' 
                             : 'bg-blue-900/10'
                       }`}
                     >
                       {symbol}
                       {isWinning && (winningPos.amount || winningPos.text) && (
-                        <div className="absolute inset-0 flex items-center justify-center z-20 pointer-events-none">
-                          <span className={`font-black text-sm sm:text-xl drop-shadow-[0_2px_2px_rgba(0,0,0,0.8)] px-2 py-1 rounded-full ${winningPos.isBomb ? 'bg-red-600 text-white' : 'bg-green-500 text-white'}`}>
+                        <motion.div 
+                          initial={{ scale: 0, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          className="absolute inset-0 flex items-center justify-center z-20 pointer-events-none"
+                        >
+                          <span className={`font-black text-[8px] sm:text-xl drop-shadow-md px-1.5 py-0.5 rounded-full ${winningPos.isBomb ? 'bg-red-600 text-white' : isCasi ? 'bg-orange-500 text-white' : 'bg-green-500 text-white'}`}>
                             {winningPos.text || `+${winningPos.amount}`}
                           </span>
-                        </div>
+                        </motion.div>
                       )}
-                    </div>
+                    </motion.div>
                   );
                 })}
               </div>
             ))}
           </div>
-
-          {/* Win Line */}
-          {winAmount > 0 && (
-            <div className="absolute top-1/2 left-0 w-full h-1 sm:h-2 bg-yellow-400 shadow-[0_0_10px_rgba(250,204,21,1)] sm:shadow-[0_0_20px_rgba(250,204,21,1)] -translate-y-1/2 z-20 animate-pulse"></div>
-          )}
         </div>
 
         {/* Message */}
-        <div className="text-center mt-2 sm:mt-4 h-6 sm:h-8">
-          <p className="text-yellow-300 font-black text-sm sm:text-xl uppercase tracking-widest animate-pulse drop-shadow-lg">{message}</p>
+        <div className="text-center h-4 sm:h-8">
+          <p className="text-yellow-300 font-black text-[10px] sm:text-xl uppercase tracking-widest animate-pulse">{message}</p>
         </div>
 
         {/* Bottom Bar */}
-        <div className="mt-2 sm:mt-4 flex flex-col md:flex-row justify-between items-center bg-[#4fb3ff] p-3 rounded-3xl md:rounded-full border-4 border-[#2589d6] shadow-xl gap-4 md:gap-0">
-          <div className="flex gap-2 w-full md:w-auto justify-center">
-            <button onClick={() => setTotalBet(200)} disabled={spinning} className="flex-1 md:flex-none bg-gradient-to-b from-purple-500 to-purple-700 text-white px-2 sm:px-4 py-2 rounded-full font-black text-[10px] sm:text-sm border-2 border-purple-300 shadow-md hover:brightness-110 disabled:opacity-50">MAX BET</button>
-            <button onClick={() => setAutoSpins(prev => prev > 0 ? 0 : 10)} disabled={spinning && autoSpins === 0} className="flex-1 md:flex-none bg-gradient-to-b from-pink-500 to-pink-700 text-white px-2 sm:px-4 py-2 rounded-full font-black text-[10px] sm:text-sm border-2 border-pink-300 shadow-md hover:brightness-110 disabled:opacity-50">
-              {autoSpins > 0 ? `STOP (${autoSpins})` : 'AUTO-SPIN'}
+        <div className="flex flex-col sm:flex-row justify-between items-center bg-[#4fb3ff]/90 backdrop-blur-sm p-2 sm:p-3 rounded-2xl sm:rounded-full border-2 sm:border-4 border-[#2589d6] shadow-xl gap-2 sm:gap-4">
+          <div className="flex gap-2 w-full sm:w-auto">
+            <button onClick={() => setAutoSpins(prev => prev > 0 ? 0 : 10)} disabled={spinning && autoSpins === 0} className="flex-1 sm:flex-none bg-gradient-to-b from-pink-500 to-pink-700 text-white px-3 sm:px-6 py-1.5 sm:py-2 rounded-full font-black text-[10px] sm:text-sm border border-pink-300 shadow-md disabled:opacity-50">
+              {autoSpins > 0 ? `PARAR (${autoSpins})` : 'AUTO'}
             </button>
+            <button onClick={() => setShowPaytable(!showPaytable)} className="flex-1 sm:flex-none bg-gradient-to-b from-blue-500 to-blue-700 text-white px-3 sm:px-6 py-1.5 sm:py-2 rounded-full font-black text-[10px] sm:text-sm border border-blue-300 shadow-md">PAGOS</button>
           </div>
 
           <button 
             onClick={spin}
             disabled={spinning || (profile.store_diamonds < totalBet && freeSpins === 0)}
-            className={`w-full md:w-auto bg-gradient-to-b from-green-400 to-green-600 text-white px-8 sm:px-12 py-3 sm:py-4 rounded-full font-black text-2xl sm:text-3xl border-4 border-green-200 shadow-[0_6px_0_#166534] sm:shadow-[0_10px_0_#166534] active:translate-y-1 sm:active:translate-y-2 active:shadow-[0_0px_0_#166534] transition-all ${spinning || (profile.store_diamonds < totalBet && freeSpins === 0) ? 'opacity-50 cursor-not-allowed' : 'hover:brightness-110'}`}
+            className={`w-full sm:w-auto bg-gradient-to-b from-green-400 to-green-600 text-white px-8 sm:px-16 py-2.5 sm:py-4 rounded-full font-black text-xl sm:text-4xl border-2 sm:border-4 border-green-200 shadow-[0_4px_0_#166534] sm:shadow-[0_8px_0_#166534] active:translate-y-1 active:shadow-none transition-all ${spinning || (profile.store_diamonds < totalBet && freeSpins === 0) ? 'opacity-50' : 'hover:brightness-110'}`}
           >
-            {freeSpins > 0 ? `FREE SPIN (${freeSpins})` : 'SPIN'}
+            {freeSpins > 0 ? `GRATIS (${freeSpins})` : 'GIRAR'}
           </button>
 
-          <div className="flex gap-2 w-full md:w-auto justify-center">
-            <button onClick={() => setShowPaytable(!showPaytable)} className="flex-1 md:flex-none bg-gradient-to-b from-blue-500 to-blue-700 text-white px-2 sm:px-4 py-2 rounded-full font-black text-[10px] sm:text-sm border-2 border-blue-300 shadow-md hover:brightness-110">PAYTABLE</button>
-            <button className="flex-1 md:flex-none bg-gradient-to-b from-red-500 to-red-700 text-white px-2 sm:px-4 py-2 rounded-full font-black text-[10px] sm:text-sm border-2 border-red-300 shadow-md hover:brightness-110">INFO</button>
+          <div className="hidden sm:flex gap-2">
+            <button 
+              onClick={() => {
+                if (200 > (profile?.store_diamonds || 0)) {
+                  setShowQuickRecharge(true);
+                } else {
+                  setTotalBet(200);
+                }
+              }} 
+              disabled={spinning} 
+              className="bg-gradient-to-b from-purple-500 to-purple-700 text-white px-6 py-2 rounded-full font-black text-sm border border-purple-300 shadow-md disabled:opacity-50"
+            >
+              MÁX
+            </button>
           </div>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { HashRouter, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
 import { supabase } from './supabase';
 import Dashboard from './pages/Dashboard';
@@ -17,6 +17,7 @@ import Gallery from './pages/Gallery';
 import SpecialistProfile from './pages/SpecialistProfile';
 import FeedbackRequests from './pages/FeedbackRequests';
 import Games from './pages/Games';
+import PaymentRequests from './pages/PaymentRequests';
 
 const CommunityScoreIndicator: React.FC = () => {
   const [score, setScore] = useState(0);
@@ -82,25 +83,25 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
 
   // Definición de enlaces con lógica de roles basada en el prompt
   const navLinks = [
-    { to: "/", label: "Inicio", icon: "🏠", roles: ['all'] },
-    { to: "/gallery", label: "Galería", icon: "🖼️", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE'] },
+    { to: "/", label: "Inicio", icon: "🏠", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE'] },
+    { to: "/gallery", label: "Galería", icon: "🖼️", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE'] },
     { to: "/feedback-requests", label: "Feedback", icon: "📝", roles: ['admin', 'especialista'] },
-    { to: "/store", label: "Tienda", icon: "💎", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE'] },
+    { to: "/store", label: "Tienda", icon: "💎", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador'] },
+    { to: "/games", label: "Juegos", icon: "🎰", roles: ['admin', 'invitado', 'jugador'] },
     { to: "/morosos", label: "Lista pública", icon: "📋", roles: ['admin'] },
     { to: "/comunidad", label: "Validaciones", icon: "🤝", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE'] },
-    { to: "/projects", label: "mis proyectos", icon: "🚀", roles: ['admin', 'estudiante'] },
+    { to: "/projects", label: "mis proyectos", icon: "🚀", roles: ['admin', 'estudiante', 'invitado'] },
     { to: "/apply", label: "Pedido", icon: "💸", roles: ['admin', 'invitado'] },
     { to: "/ahorros", label: "Mis Ahorros", icon: "💰", roles: ['admin', 'MYPE'] },
     { to: "/payments", label: "Mis Pagos", icon: "💳", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE'] },
     { to: "/profile", label: "Mi Perfil", icon: "👤", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE'] },
-    { to: "/admin", label: "Admin", icon: "⚙️", roles: ['admin'] },
-    { to: "/games", label: "Juegos", icon: "🎰", roles: ['admin'] }
+    { to: "/payment-requests", label: "Cobros", icon: "💸", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador'] },
+    { to: "/admin", label: "Admin", icon: "⚙️", roles: ['admin'] }
   ].filter(link => {
     if (!user) return link.to === "/";
     // Si es administrador, tiene acceso a todas las rutas relevantes
     if (user.is_admin) return true;
     const type = user.profile_type;
-    if (link.roles.includes('all')) return true;
     return link.roles.includes(type);
   });
 
@@ -145,21 +146,23 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
                    <span className="text-[9px] font-black text-slate-400 uppercase leading-none mb-1">Tu Score</span>
                    <span className="text-xs font-black text-blue-600">{user.reliability_score || 0}/300</span>
                 </div>
-                <Link to="/profile" className="flex items-center space-x-2 group">
-                  <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center font-bold text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-all overflow-hidden relative">
-                    {user.profile_image_url ? (
-                      <img src={user.profile_image_url} alt="P" className="w-full h-full object-cover" />
-                    ) : (
-                      user.full_name[0]
-                    )}
-                    {user.is_verified && (
-                      <div className="absolute bottom-0 right-0 w-3 h-3 bg-blue-500 rounded-full flex items-center justify-center border border-white">
-                        <svg className="w-2 h-2 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
-                      </div>
-                    )}
-                  </div>
-                  <span className="text-xs font-black text-slate-700 hidden lg:block truncate max-w-[100px]">{user.full_name.split(' ')[0]}</span>
-                </Link>
+                {user.profile_type !== 'jugador' && (
+                  <Link to="/profile" className="flex items-center space-x-2 group">
+                    <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center font-bold text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-all overflow-hidden relative">
+                      {user.profile_image_url ? (
+                        <img src={user.profile_image_url} alt="P" className="w-full h-full object-cover" />
+                      ) : (
+                        user.full_name[0]
+                      )}
+                      {user.is_verified && (
+                        <div className="absolute bottom-0 right-0 w-3 h-3 bg-blue-500 rounded-full flex items-center justify-center border border-white">
+                          <svg className="w-2 h-2 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                        </div>
+                      )}
+                    </div>
+                    <span className="text-xs font-black text-slate-700 hidden lg:block truncate max-w-[100px]">{user.full_name.split(' ')[0]}</span>
+                  </Link>
+                )}
                 <button 
                   onClick={onSignOut}
                   className="bg-slate-900 text-white px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-black transition shadow-md"
@@ -239,24 +242,26 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
         <div className="p-6 border-t border-slate-100 bg-slate-50/50">
           {user ? (
             <div className="space-y-4">
-              <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center font-bold text-blue-600 overflow-hidden relative">
-                  {user.profile_image_url ? (
-                    <img src={user.profile_image_url} alt="Profile" className="w-full h-full object-cover" />
-                  ) : (
-                    user.full_name[0]
-                  )}
-                  {user.is_verified && (
-                    <div className="absolute bottom-0 right-0 w-4 h-4 bg-blue-500 rounded-full flex items-center justify-center border border-white">
-                      <svg className="w-2.5 h-2.5 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
-                    </div>
-                  )}
+              {user.profile_type !== 'jugador' && (
+                <div className="flex items-center space-x-3">
+                  <div className="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center font-bold text-blue-600 overflow-hidden relative">
+                    {user.profile_image_url ? (
+                      <img src={user.profile_image_url} alt="Profile" className="w-full h-full object-cover" />
+                    ) : (
+                      user.full_name[0]
+                    )}
+                    {user.is_verified && (
+                      <div className="absolute bottom-0 right-0 w-4 h-4 bg-blue-500 rounded-full flex items-center justify-center border border-white">
+                        <svg className="w-2.5 h-2.5 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                      </div>
+                    )}
+                  </div>
+                  <div className="overflow-hidden">
+                    <p className="font-bold text-slate-900 truncate text-sm">{user.full_name}</p>
+                    <p className="text-[10px] text-slate-400 font-black uppercase tracking-widest truncate">{user.reliability_score}/300 pts</p>
+                  </div>
                 </div>
-                <div className="overflow-hidden">
-                  <p className="font-bold text-slate-900 truncate text-sm">{user.full_name}</p>
-                  <p className="text-[10px] text-slate-400 font-black uppercase tracking-widest truncate">{user.reliability_score}/300 pts</p>
-                </div>
-              </div>
+              )}
               <button 
                 onClick={onSignOut}
                 className="w-full bg-slate-900 text-white py-3 rounded-xl text-xs font-black uppercase tracking-widest hover:bg-black transition shadow-lg"
@@ -275,6 +280,76 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
         </div>
       </aside>
     </>
+  );
+};
+
+const GlobalAudioPlayer: React.FC<{ user: any }> = ({ user }) => {
+  const location = useLocation();
+  const bgMusicRef = useRef<HTMLAudioElement | null>(null);
+  const [soundEnabled, setSoundEnabled] = useState(() => {
+    const saved = localStorage.getItem('newbank_sound_enabled');
+    return saved === null ? true : saved === 'true';
+  });
+
+  useEffect(() => {
+    const audio = new Audio('https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newBankSonidoCasinoUno/mfcc-lottery-casino-pause-intro-background-music-120443.mp3');
+    audio.loop = true;
+    bgMusicRef.current = audio;
+
+    const handleStorageChange = () => {
+      const saved = localStorage.getItem('newbank_sound_enabled');
+      setSoundEnabled(saved === null ? true : saved === 'true');
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    // Custom event for same-window updates
+    window.addEventListener('soundStateChanged', handleStorageChange);
+
+    return () => {
+      audio.pause();
+      bgMusicRef.current = null;
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('soundStateChanged', handleStorageChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!bgMusicRef.current || !user || user.profile_type !== 'jugador') {
+      bgMusicRef.current?.pause();
+      return;
+    }
+
+    const allowedPaths = ['/store', '/games', '/payment-requests'];
+    const isAllowedPath = allowedPaths.includes(location.pathname);
+
+    if (soundEnabled && isAllowedPath) {
+      bgMusicRef.current.play().catch(err => console.log("Audio play failed:", err));
+    } else {
+      bgMusicRef.current.pause();
+    }
+  }, [location.pathname, soundEnabled, user]);
+
+  if (!user || user.profile_type !== 'jugador') return null;
+
+  const allowedPaths = ['/store', '/games', '/payment-requests'];
+  const isAllowedPath = allowedPaths.includes(location.pathname);
+
+  if (!isAllowedPath) return null;
+
+  return (
+    <div className="fixed bottom-20 right-4 z-[100] sm:bottom-8 sm:right-8">
+      <button 
+        onClick={() => {
+          const newState = !soundEnabled;
+          setSoundEnabled(newState);
+          localStorage.setItem('newbank_sound_enabled', String(newState));
+          window.dispatchEvent(new Event('soundStateChanged'));
+        }}
+        className={`${soundEnabled ? 'bg-yellow-500 border-yellow-300' : 'bg-slate-500 border-slate-300'} w-10 h-10 sm:w-14 sm:h-14 rounded-full flex items-center justify-center border-2 sm:border-4 shadow-2xl text-lg sm:text-2xl transition-all hover:scale-110 active:scale-95`}
+      >
+        {soundEnabled ? '🔊' : '🔇'}
+      </button>
+    </div>
   );
 };
 
@@ -313,24 +388,26 @@ const App: React.FC = () => {
   return (
     <HashRouter>
       <div className="min-h-screen bg-slate-50 flex flex-col relative pb-20">
+        <GlobalAudioPlayer user={userProfile} />
         <SmartSlideMenu user={userProfile} onSignOut={handleSignOut} />
         <main className="flex-grow">
           <Routes>
-            <Route path="/" element={<Dashboard user={userProfile} />} />
+            <Route path="/" element={userProfile?.profile_type === 'jugador' ? <Navigate to="/store" /> : <Dashboard user={userProfile} />} />
             <Route path="/store" element={userProfile ? <Store user={userProfile} /> : <Navigate to="/register" />} />
-            <Route path="/gallery" element={userProfile && (userProfile.profile_type !== 'invitado' || userProfile.is_admin) ? <Gallery user={userProfile} /> : <Dashboard user={userProfile} />} />
-            <Route path="/projects" element={userProfile && (userProfile.profile_type !== 'invitado' || userProfile.is_admin) ? <ProjectsView user={userProfile} /> : <Navigate to="/register" />} />
-            <Route path="/morosos" element={userProfile && (userProfile.profile_type !== 'invitado' || userProfile.is_admin) ? <PublicDefaulters user={userProfile} /> : <Navigate to="/" />} />
+            <Route path="/gallery" element={userProfile && (userProfile.profile_type !== 'jugador') ? <Gallery user={userProfile} /> : <Navigate to="/" />} />
+            <Route path="/projects" element={userProfile && (userProfile.profile_type !== 'jugador') ? <ProjectsView user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/morosos" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' || userProfile.is_admin) ? <PublicDefaulters user={userProfile} /> : <Navigate to="/" />} />
             <Route path="/register" element={<Register onRegistered={(p) => setUserProfile(p)} />} />
-            <Route path="/comunidad" element={userProfile && (userProfile.profile_type !== 'invitado' || userProfile.is_admin) ? <CommunityActivity user={userProfile} /> : <Navigate to="/register" />} />
-            <Route path="/apply" element={userProfile ? <LoanApplication user={userProfile} /> : <Navigate to="/register" />} />
-            <Route path="/ahorros" element={userProfile && (userProfile.profile_type !== 'invitado' || userProfile.is_admin) ? <Savings user={userProfile} /> : <Navigate to="/register" />} />
-            <Route path="/payments" element={userProfile ? <Payments user={userProfile} /> : <Navigate to="/register" />} />
-            <Route path="/profile" element={userProfile ? <Profile user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/comunidad" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' || userProfile.is_admin) ? <CommunityActivity user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/apply" element={userProfile && (userProfile.profile_type !== 'jugador') ? <LoanApplication user={userProfile} /> : <Navigate to="/" />} />
+            <Route path="/ahorros" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' || userProfile.is_admin) ? <Savings user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/payments" element={userProfile && (userProfile.profile_type !== 'jugador') ? <Payments user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/profile" element={userProfile && (userProfile.profile_type !== 'jugador') ? <Profile user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/payment-requests" element={userProfile ? <PaymentRequests user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/admin" element={userProfile?.is_admin ? <Admin user={userProfile} /> : <Navigate to="/" />} />
-            <Route path="/games" element={userProfile?.is_admin ? <Games user={userProfile} /> : <Navigate to="/" />} />
-            <Route path="/specialist" element={userProfile && (userProfile.profile_type !== 'invitado' || userProfile.is_admin) ? <SpecialistProfile user={userProfile} /> : <Navigate to="/register" />} />
-            <Route path="/feedback-requests" element={userProfile && (userProfile.profile_type !== 'invitado' || userProfile.is_admin) ? <FeedbackRequests user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/games" element={userProfile ? <Games user={userProfile} /> : <Navigate to="/" />} />
+            <Route path="/specialist" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' || userProfile.is_admin) ? <SpecialistProfile user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/feedback-requests" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' || userProfile.is_admin) ? <FeedbackRequests user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/terms" element={<Terms />} />
           </Routes>
         </main>

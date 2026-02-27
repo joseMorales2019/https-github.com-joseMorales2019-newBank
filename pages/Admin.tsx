@@ -3,7 +3,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { supabase } from '../supabase';
 
 const Admin: React.FC<{ user: any }> = ({ user }) => {
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'disputes' | 'approvals' | 'active_loans' | 'verify_payments' | 'saving_vouchers' | 'active_savings' | 'return_vouchers' | 'validacion_pagos' | 'all_loans' | 'control_total' | 'control_global_pagos' | 'projects'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'disputes' | 'approvals' | 'active_loans' | 'verify_payments' | 'saving_vouchers' | 'active_savings' | 'return_vouchers' | 'validacion_pagos' | 'all_loans' | 'control_total' | 'control_global_pagos' | 'projects' | 'payment_requests'>('dashboard');
   const [stats, setStats] = useState({
     total_loans: 0,
     active_loans: 0,
@@ -21,6 +21,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
   const [returnRequests, setReturnRequests] = useState<any[]>([]);
   const [allLoans, setAllLoans] = useState<any[]>([]);
   const [backingRelations, setBackingRelations] = useState<any[]>([]);
+  const [paymentRequests, setPaymentRequests] = useState<any[]>([]);
   const [searchDui, setSearchDui] = useState('');
   const [selectedSavingIds, setSelectedSavingIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -294,6 +295,24 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
     }
   };
 
+  const handleMarkPaymentAsPaid = async (requestId: string) => {
+    if (!confirm("¿Marcar esta solicitud como PAGADA?")) return;
+    setActionLoading(requestId);
+    try {
+      const { error } = await supabase
+        .from('payment_requests')
+        .update({ status: 'PAID' })
+        .eq('id', requestId);
+      if (error) throw error;
+      fetchAdminData();
+    } catch (err) {
+      console.error(err);
+      alert("Error al actualizar el estado.");
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   const fetchAdminData = async () => {
     setLoading(true);
     try {
@@ -324,6 +343,9 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
       setSavingVouchers(allSavings?.filter(s => s.status === 'PENDING') || []);
       setActiveSavings(allSavings?.filter(s => s.status === 'ACTIVE') || []);
       setReturnRequests(allSavings?.filter(s => s.status === 'RETURN_REQUESTED') || []);
+
+      const { data: pRequests } = await supabase.from('payment_requests').select('*').order('created_at', { ascending: false });
+      if (pRequests) setPaymentRequests(pRequests);
 
       const { data: profiles } = await supabase.from('profiles').select('*');
       const { data: allLoansWithUsers } = await supabase.from('loans').select('*, user:profiles(*)').order('created_at', { ascending: false });
@@ -531,6 +553,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
             { id: 'return_vouchers', label: 'Vouchers Devolución', icon: '📤' },
             { id: 'active_loans', label: 'Activos', icon: '💸' },
             { id: 'validacion_pagos', label: 'Validación de Pagos', icon: '✅' },
+            { id: 'payment_requests', label: 'Solicitudes de Cambio', icon: '💎' },
             { id: 'control_total', label: 'Control Total', icon: '🛡️' },
             { id: 'control_global_pagos', label: 'Control Global', icon: '🌍' },
             { id: 'projects', label: 'Proyectos', icon: '🚀' },
@@ -548,6 +571,77 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
           ))}
         </div>
       </div>
+
+      {activeTab === 'payment_requests' && (
+        <div className="bg-white rounded-[2.5rem] shadow-xl border overflow-hidden animate-fade-in">
+          <div className="p-8 border-b bg-slate-50 flex justify-between items-center">
+            <div>
+              <h3 className="text-xl font-black uppercase text-slate-900">Solicitudes de Cambio de Diamantes</h3>
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1">Gestión de retiros de usuarios.</p>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-slate-900 text-white uppercase text-[10px] font-black tracking-widest">
+                  <th className="px-6 py-4">Usuario / DUI</th>
+                  <th className="px-6 py-4">Diamantes / Total</th>
+                  <th className="px-6 py-4">Banco / Cuenta</th>
+                  <th className="px-6 py-4">Contacto</th>
+                  <th className="px-6 py-4">Estado</th>
+                  <th className="px-6 py-4">Acciones</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {paymentRequests.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-6 py-12 text-center text-slate-400 font-bold uppercase text-xs">No hay solicitudes registradas</td>
+                  </tr>
+                ) : (
+                  paymentRequests.map(req => (
+                    <tr key={req.id} className="hover:bg-slate-50 transition-colors">
+                      <td className="px-6 py-4">
+                        <div className="font-black text-slate-900 text-xs uppercase">{req.full_name}</div>
+                        <div className="text-[10px] text-slate-400 font-bold">DUI: {req.dui}</div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="font-black text-blue-600 text-xs">💎 {req.diamonds_amount}</div>
+                        <div className="text-[10px] font-black text-green-600 uppercase tracking-tighter">Recibir: ${req.total_amount.toFixed(2)}</div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="font-bold text-slate-700 text-xs">{req.bank_name}</div>
+                        <div className="text-[10px] text-slate-400 font-mono">{req.account_number}</div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="text-[10px] font-bold text-slate-600">{req.phone}</div>
+                        <div className="text-[10px] text-slate-400 truncate max-w-[150px]">{req.email}</div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <span className={`px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest ${
+                          req.status === 'PAID' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'
+                        }`}>
+                          {req.status === 'PAID' ? 'PAGADO' : 'PENDIENTE'}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4">
+                        {req.status === 'PENDING' && (
+                          <button 
+                            onClick={() => handleMarkPaymentAsPaid(req.id)}
+                            disabled={actionLoading === req.id}
+                            className="bg-green-600 text-white px-4 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest hover:bg-green-700 transition shadow-lg shadow-green-100 disabled:opacity-50"
+                          >
+                            {actionLoading === req.id ? '...' : 'Marcar Pagado'}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {activeTab === 'dashboard' && (
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">

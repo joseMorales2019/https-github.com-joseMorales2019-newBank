@@ -18,7 +18,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
   const navigate = useNavigate();
   
   // Perfil y Selección
-  const [profileType, setProfileType] = useState<'invitado' | 'estudiante' | 'especialista' | 'inversionista' | null>('invitado');
+  const [profileType, setProfileType] = useState<'invitado' | 'estudiante' | 'especialista' | 'inversionista' | 'jugador' | null>('jugador');
 
   // Algoritmo de Confianza Inicial
   const [initialScore, setInitialScore] = useState(0);
@@ -86,7 +86,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
 
   const isStep1Valid = 
     profileType !== null &&
-    (profileType === 'invitado' 
+    ((profileType === 'invitado' || profileType === 'jugador')
       ? (validateDui(formData.dui) && validateEmail(formData.email) && formData.password.length >= 4)
       : (validateFullName(formData.fullName) &&
          validateDui(formData.dui) &&
@@ -96,7 +96,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
 
   useEffect(() => {
     let score = 0;
-    if (profileType === 'invitado' && validateDui(formData.dui) && validateEmail(formData.email) && formData.password.length >= 4) {
+    if ((profileType === 'invitado' || profileType === 'jugador') && validateDui(formData.dui) && validateEmail(formData.email) && formData.password.length >= 4) {
       score = 300;
     } else {
       if (files.dui) score += 100;
@@ -236,7 +236,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
       let duiUrl = null;
       let profileImageUrl = null;
 
-      if (profileType !== 'invitado') {
+      if (profileType !== 'invitado' && profileType !== 'jugador') {
         const duiPath = `${formData.dui}_dui.webp`;
         const selfiePath = `${formData.dui}_perfil.webp`;
         await supabase.storage.from('newBankImagesDui').upload(duiPath, base64ToBlob(files.dui!, 'image/webp'), { upsert: true });
@@ -246,9 +246,9 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
       }
 
       const { data: newProfile, error: profErr } = await supabase.from('profiles').insert({
-        full_name: formData.fullName || 'Invitado', 
+        full_name: formData.fullName || (profileType === 'jugador' ? 'Jugador' : 'Invitado'), 
         dui: formData.dui, 
-        password: profileType === 'invitado' ? formData.password : formData.dui, 
+        password: (profileType === 'invitado' || profileType === 'jugador') ? formData.password : formData.dui, 
         email: formData.email, 
         phone: formData.phone,
         address: formData.address, 
@@ -261,7 +261,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
       }).select().single();
       if (profErr) throw profErr;
 
-      if (profileType !== 'invitado') {
+      if (profileType !== 'invitado' && profileType !== 'jugador') {
         const refsToInsert = foundRefs.filter(ref => ref && !ref.is_invalid).map(ref => ({
           applicant_id: newProfile.id, referrer_id: ref.id, is_trustworthy: false, comments: null 
         }));
@@ -290,7 +290,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
           <div>
             <h2 className="text-xl sm:text-3xl font-black">{isLoginMode ? 'Bienvenido' : 'Registro Comunitario'}</h2>
             <p className="opacity-80 text-[10px] sm:text-sm mt-1">
-              {isLoginMode ? 'Ingresa tus credenciales' : `Paso ${step} de 5`}
+              {isLoginMode && 'Ingresa tus credenciales'}
             </p>
           </div>
           <button onClick={() => { setIsLoginMode(!isLoginMode); setError(''); }} className="bg-white/10 hover:bg-white/20 text-[10px] font-bold py-2 px-4 rounded-xl transition">
@@ -322,30 +322,49 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                   {/* Selección de Tipo de Perfil */}
                   <div className="space-y-3">
                     <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block ml-1">Selecciona tu perfil:</label>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      {['invitado', 'estudiante', 'especialista', 'inversionista'].map(type => (
-                        <button 
-                          key={type}
-                          onClick={() => {
-                            setProfileType(type as any);
-                            setError('');
-                          }}
-                          className={`py-3 rounded-xl font-black uppercase text-[10px] border-2 transition ${profileType === type ? 'bg-blue-600 border-blue-600 text-white shadow-lg' : 'bg-slate-50 border-slate-200 text-slate-400 hover:border-blue-400'}`}
-                        >
-                          {type}
-                        </button>
-                      ))}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
+                      {['invitado', 'estudiante', 'especialista', 'inversionista', 'jugador'].map(type => {
+                        const isJugador = type === 'jugador';
+                        const isActive = profileType === type;
+                        
+                        return (
+                          <button 
+                            key={type}
+                            onClick={() => {
+                              setProfileType(type as any);
+                              setError('');
+                            }}
+                            className={`py-3 rounded-xl font-black uppercase text-[10px] border-2 transition-all duration-300 relative overflow-hidden ${
+                              isJugador 
+                                ? isActive
+                                  ? 'bg-gradient-to-br from-purple-600 via-blue-600 to-indigo-600 border-transparent text-white shadow-[0_0_25px_rgba(147,51,234,0.6)] scale-105 ring-2 ring-purple-400 ring-offset-2 animate-[pulse_2s_infinite]'
+                                  : 'bg-white border-purple-200 text-purple-600 hover:border-purple-400 hover:bg-purple-50 shadow-sm'
+                                : isActive
+                                  ? 'bg-blue-600 border-blue-600 text-white shadow-lg'
+                                  : 'bg-slate-50 border-slate-200 text-slate-400 hover:border-blue-400'
+                            }`}
+                          >
+                            {isJugador && (
+                              <span className="absolute -top-1 -right-1 bg-yellow-400 text-[8px] px-1 rounded-full animate-pulse text-black">NEW</span>
+                            )}
+                            <div className="flex flex-col items-center gap-1">
+                              {isJugador && <span className="text-sm">🎮</span>}
+                              <span>{type}</span>
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
                   <div className="space-y-4">
-                    {profileType !== 'invitado' && (
+                    {profileType !== 'invitado' && profileType !== 'jugador' && (
                       <input type="text" placeholder="Nombre Completo" className="w-full px-4 py-3 rounded-xl border font-bold" value={formData.fullName} onChange={e => setFormData({...formData, fullName: e.target.value})} />
                     )}
                     <input type="text" placeholder="DUI (00000000-0)" className="w-full px-4 py-3 rounded-xl border font-bold" value={formData.dui} onChange={e => setFormData({...formData, dui: e.target.value})} />
                     <input type="email" placeholder="Correo" className="w-full px-4 py-3 rounded-xl border font-bold" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
                     <input type="password" placeholder="Contraseña" className="w-full px-4 py-3 rounded-xl border font-bold" value={formData.password} onChange={e => setFormData({...formData, password: e.target.value})} />
-                    {profileType !== 'invitado' && (
+                    {profileType !== 'invitado' && profileType !== 'jugador' && (
                       <>
                         <input type="tel" placeholder="Teléfono" className="w-full px-4 py-3 rounded-xl border font-bold" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
                       </>
@@ -522,10 +541,10 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
 
                   <button 
                     disabled={!isStep1Valid || loading} 
-                    onClick={profileType === 'invitado' ? finalRegister : handleNextStep1} 
+                    onClick={(profileType === 'invitado' || profileType === 'jugador') ? finalRegister : handleNextStep1} 
                     className={`w-full py-5 rounded-2xl font-black uppercase text-sm shadow-xl transition active:scale-[0.98] ${isStep1Valid && !loading ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-400'}`}
                   >
-                    {loading ? 'Procesando...' : (profileType === 'invitado' ? 'Crear Usuario' : 'Siguiente: Captura DUI')}
+                    {loading ? 'Procesando...' : ((profileType === 'invitado' || profileType === 'jugador') ? 'Crear Usuario' : 'Siguiente: Captura DUI')}
                   </button>
                 </div>
               )}
