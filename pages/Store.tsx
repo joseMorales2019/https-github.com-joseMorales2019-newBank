@@ -2,12 +2,37 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabase';
 
 const WompiWidget = React.memo(({ urlPago }: { urlPago: string }) => {
+  const handlePay = () => {
+    // Centering logic for popup window
+    const width = 600;
+    const height = 800;
+    
+    // Calculate position relative to the screen
+    const left = (window.screen.width / 2) - (width / 2);
+    const top = (window.screen.height / 2) - (height / 2);
+    
+    const paymentWindow = window.open(
+      urlPago,
+      'WompiPayment',
+      `width=${width},height=${height},top=${top},left=${left},scrollbars=yes,resizable=yes`
+    );
+
+    if (!paymentWindow) {
+      alert("Por favor, permite las ventanas emergentes en tu navegador para continuar con el pago.");
+    }
+  };
+
   return (
-    <div className="w-full flex justify-center transform scale-75 origin-bottom">
-      <div className="wompi_button_widget" data-url-pago={urlPago} data-render="widget"></div>
+    <div className="w-full flex justify-center py-2">
+      <button 
+        onClick={handlePay}
+        className="bg-[#592c82] hover:bg-[#4a246d] text-white font-black py-3 px-8 rounded-xl shadow-lg transition-all transform hover:scale-105 active:scale-95 flex items-center gap-2 uppercase tracking-tight text-[10px] sm:text-xs"
+      >
+        <span className="text-base sm:text-xl">💳</span> Pagar con Wompi
+      </button>
     </div>
   );
-}, () => true);
+});
 
 const Store: React.FC<{ user: any }> = ({ user }) => {
   const [loading, setLoading] = useState(false);
@@ -65,35 +90,41 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
       if (event.origin !== "https://pagos.wompi.sv") return;
 
       const data = event.data;
+      const diamondId = "0c791599-d163-4cde-b410-1865c1d7e04b";
+      const feedbackId = "48d3c8cf-dbfa-4af3-8f09-5d4baa4473a9";
       
-      if (data && data.IdIntentoPago === "0c791599-d163-4cde-b410-1865c1d7e04b") {
+      if (data && (data.IdIntentoPago === diamondId || data.IdIntentoPago === feedbackId)) {
         if (data.ResultadoTransaccion === "ExitosaAprobada") {
           // Trigger Burst Animation
           setShowBurst(true);
-          setNotification({ msg: `¡Transacción Exitosa! Los diamantes se acreditarán en segundos. ID: ${data.IdTransaccion}`, type: 'success' });
+          const itemType = data.IdIntentoPago === diamondId ? 'Diamantes' : 'Feedback';
+          setNotification({ msg: `¡Transacción Exitosa! ${itemType} acreditados. ID: ${data.IdTransaccion}`, type: 'success' });
           
-          // Animate Counter
-          const startValue = displayDiamondsRef.current;
-          const endValue = startValue + 100;
-          const duration = 3000;
-          const startTime = performance.now();
+          if (data.IdIntentoPago === diamondId) {
+            // Animate Counter for diamonds
+            const startValue = displayDiamondsRef.current;
+            const endValue = startValue + 100;
+            const duration = 3000;
+            const startTime = performance.now();
 
-          const animateCounter = (currentTime: number) => {
-            const elapsed = currentTime - startTime;
-            const progress = Math.min(elapsed / duration, 1);
-            // Ease out quart
-            const ease = 1 - Math.pow(1 - progress, 4);
-            
-            const current = Math.floor(startValue + (endValue - startValue) * ease);
-            setDisplayDiamonds(current);
+            const animateCounter = (currentTime: number) => {
+              const elapsed = currentTime - startTime;
+              const progress = Math.min(elapsed / duration, 1);
+              const ease = 1 - Math.pow(1 - progress, 4);
+              const current = Math.floor(startValue + (endValue - startValue) * ease);
+              setDisplayDiamonds(current);
 
-            if (progress < 1) {
-              requestAnimationFrame(animateCounter);
-            } else {
-              setTimeout(() => setShowBurst(false), 1000);
-            }
-          };
-          requestAnimationFrame(animateCounter);
+              if (progress < 1) {
+                requestAnimationFrame(animateCounter);
+              } else {
+                setTimeout(() => setShowBurst(false), 1000);
+              }
+            };
+            requestAnimationFrame(animateCounter);
+          } else {
+            // Just hide burst after a while for feedback
+            setTimeout(() => setShowBurst(false), 3000);
+          }
 
         } else if (data.ResultadoTransaccion === "Rechazada" || data.ResultadoTransaccion === "Denegada" || data.ResultadoTransaccion === "Error") {
           const customMsg = data.Mensaje?.toLowerCase().includes("tarjeta") || data.Mensaje?.toLowerCase().includes("invalid")
@@ -108,23 +139,8 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
 
     window.addEventListener('message', handleWompiMessage);
 
-    // Carga dinámica del script de Wompi
-    const scriptId = 'wompi-script';
-    let script = document.getElementById(scriptId) as HTMLScriptElement;
-    if (script) {
-      script.remove();
-    }
-    script = document.createElement('script');
-    script.id = scriptId;
-    script.src = `https://pagos.wompi.sv/js/wompi.pagos.js?t=${Date.now()}`;
-    script.async = true;
-    document.body.appendChild(script);
-
     return () => {
       window.removeEventListener('message', handleWompiMessage);
-      if (document.body.contains(script)) {
-        document.body.removeChild(script);
-      }
       supabase.removeChannel(profileChannel);
     };
   }, [user.id]);
