@@ -328,6 +328,7 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
     setWinningLines([]);
     setWinningPositions([]);
 
+    const initialBalance = profile.store_diamonds;
     let newDiamonds = profile.store_diamonds;
     if (!isFreeSpin) {
       newDiamonds -= totalBet;
@@ -360,12 +361,12 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
     setTimeout(() => {
       clearInterval(spinInterval);
       setReels(newReels);
-      checkWin(newReels, newDiamonds);
+      checkWin(newReels, newDiamonds, initialBalance);
       setSpinning(false);
     }, spinDuration);
   };
 
-  const checkWin = async (finalReels: string[][], currentDiamonds: number) => {
+  const checkWin = async (finalReels: string[][], currentDiamonds: number, initialBalance: number) => {
     // Check for bomb
     let hasBomb = false;
     let scatterCount = 0;
@@ -452,6 +453,12 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
     const maxAllowedWin = machineBalance * 0.25;
     if (totalWin > maxAllowedWin) {
       totalWin = Math.floor(maxAllowedWin);
+    }
+
+    // NEW CAP: Win <= 25% of User's starting balance for this spin
+    const userBalanceCap = initialBalance * 0.25;
+    if (totalWin > userBalanceCap) {
+      totalWin = Math.floor(userBalanceCap);
     }
 
     if (totalWin > 0 || scatterCount >= 3 || hasBomb) {
