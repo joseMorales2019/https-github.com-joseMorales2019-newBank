@@ -332,6 +332,71 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
         </div>
       </div>
 
+      {/* Sección Promocional ADOC */}
+      <div className="mb-16 sm:mb-24">
+        <div className="bg-gradient-to-br from-red-600 to-red-800 rounded-[2rem] p-6 sm:p-10 text-white shadow-2xl relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -mr-20 -mt-20 blur-3xl"></div>
+          <div className="absolute bottom-0 left-0 w-48 h-48 bg-black/10 rounded-full -ml-20 -mb-20 blur-2xl"></div>
+          
+          <div className="relative z-10 flex flex-col md:flex-row items-center gap-8">
+            <div className="flex-1 text-center md:text-left">
+              <div className="inline-block bg-white/20 backdrop-blur-md px-4 py-1 rounded-full text-[10px] font-black uppercase tracking-widest mb-4">
+                Alianza Exclusiva
+              </div>
+              <h2 className="text-2xl sm:text-4xl font-black mb-4 leading-tight">
+                Te invitamos a ser parte de <span className="text-yellow-400">PUNTOS DE DESCUENTO ADOC</span>
+              </h2>
+              <p className="text-lg sm:text-xl font-bold mb-6 text-red-100">
+                Gana <span className="text-yellow-400 text-2xl">1000 puntos</span> de bienvenida al usar mi código: <span className="bg-white text-red-700 px-3 py-1 rounded-lg font-black tracking-wider">463040</span>
+              </p>
+              <div className="flex flex-wrap justify-center md:justify-start gap-4 mb-8">
+                <div className="bg-white/10 backdrop-blur-sm p-3 rounded-2xl border border-white/20 flex flex-col items-center min-w-[100px]">
+                  <span className="text-2xl mb-1">📲</span>
+                  <span className="text-[10px] font-black uppercase">Descarga</span>
+                </div>
+                <div className="bg-white/10 backdrop-blur-sm p-3 rounded-2xl border border-white/20 flex flex-col items-center min-w-[100px]">
+                  <span className="text-2xl mb-1">✍️</span>
+                  <span className="text-[10px] font-black uppercase">Regístrate</span>
+                </div>
+                <div className="bg-white/10 backdrop-blur-sm p-3 rounded-2xl border border-white/20 flex flex-col items-center min-w-[100px]">
+                  <span className="text-2xl mb-1">💰</span>
+                  <span className="text-[10px] font-black uppercase">Gana</span>
+                </div>
+              </div>
+              <p className="text-xl font-black italic text-yellow-400 mb-6">¡Que lo disfrutes!</p>
+            </div>
+            
+            <div className="w-full md:w-auto flex flex-col gap-4 min-w-[240px]">
+              <p className="text-sm font-black uppercase tracking-widest text-center md:text-left opacity-80">Descarga la App aquí:</p>
+              <a 
+                href="https://play.google.com/store/apps/details?id=com.intelik.appadoc&pcampaignid=web_share" 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="bg-black text-white px-6 py-4 rounded-2xl flex items-center gap-4 hover:scale-105 transition-transform shadow-xl border border-white/10"
+              >
+                <img src="https://upload.wikimedia.org/wikipedia/commons/7/78/Google_Play_Store_badge_EN.svg" alt="Playstore" className="h-8" />
+                <div className="flex flex-col items-start">
+                  <span className="text-[10px] uppercase font-black opacity-60 leading-none">Disponible en</span>
+                  <span className="text-lg font-bold leading-none">Google Play</span>
+                </div>
+              </a>
+              <a 
+                href="https://apps.apple.com/us/app/puntos-adoc/id1636628003" 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="bg-white text-slate-900 px-6 py-4 rounded-2xl flex items-center gap-4 hover:scale-105 transition-transform shadow-xl"
+              >
+                <img src="https://upload.wikimedia.org/wikipedia/commons/3/3c/Download_on_the_App_Store_Badge.svg" alt="Appstore" className="h-8" />
+                <div className="flex flex-col items-start">
+                  <span className="text-[10px] uppercase font-black opacity-60 leading-none">Descargar en</span>
+                  <span className="text-lg font-bold leading-none">App Store</span>
+                </div>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div className="mt-12">
         <div className="text-center mb-10">
           <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mb-2 uppercase tracking-tighter">Red Global de Confianza</h2>

@@ -833,7 +833,7 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
             </div>
           </div>
 
-          <div className="flex flex-col items-center absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 scale-[0.6] sm:scale-100">
+          <div className="flex flex-col items-center absolute left-1/2 -translate-x-1/2 -top-2 sm:top-1/2 -translate-y-1/2 scale-[0.7] sm:scale-100 z-20">
             <div className="bg-gradient-to-b from-yellow-400 to-yellow-600 px-6 sm:px-12 py-1 sm:py-3 rounded-t-3xl border-2 sm:border-4 border-yellow-200 shadow-xl relative">
               <h1 className="text-xl sm:text-4xl font-black text-red-600 drop-shadow-[0_2px_2px_rgba(255,255,255,0.8)] tracking-widest">GANANCIA</h1>
             </div>
