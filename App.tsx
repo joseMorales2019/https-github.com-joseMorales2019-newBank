@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { HashRouter, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
+import { io } from 'socket.io-client';
 import { supabase } from './supabase';
 import Dashboard from './pages/Dashboard';
 import PublicDefaulters from './pages/PublicDefaulters';
@@ -18,6 +19,7 @@ import SpecialistProfile from './pages/SpecialistProfile';
 import FeedbackRequests from './pages/FeedbackRequests';
 import Games from './pages/Games';
 import PaymentRequests from './pages/PaymentRequests';
+import HelpRequests from './pages/HelpRequests';
 
 const CommunityScoreIndicator: React.FC = () => {
   const [score, setScore] = useState(0);
@@ -86,7 +88,8 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
     { to: "/", label: "Inicio", icon: "🏠", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE'] },
     { to: "/gallery", label: "Galería", icon: "🖼️", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE'] },
     { to: "/feedback-requests", label: "Feedback", icon: "📝", roles: ['admin', 'especialista'] },
-    { to: "/store", label: "Tienda", icon: "💎", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador'] },
+    { to: "/help-requests", label: "Ayúdame", icon: "📄", roles: ['admin', 'ayudame', 'especialista'] },
+    { to: "/store", label: "Tienda", icon: "💎", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'ayudame'] },
     { to: "/games", label: "Juegos", icon: "🎰", roles: ['admin', 'invitado', 'jugador'] },
     { to: "/morosos", label: "Lista pública", icon: "📋", roles: ['admin'] },
     { to: "/comunidad", label: "Validaciones", icon: "🤝", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE'] },
@@ -335,6 +338,67 @@ const GlobalAudioPlayer: React.FC<{ user: any }> = ({ user }) => {
   return null;
 };
 
+const NotificationHandler: React.FC<{ user: any }> = ({ user }) => {
+  const [notification, setNotification] = useState<{ title: string; body: string } | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+
+    const socket = io();
+
+    socket.on('connect', () => {
+      socket.emit('identify', user.id);
+    });
+
+    socket.on('notification', (data) => {
+      setNotification(data);
+      
+      // Try Browser Notification
+      if ("Notification" in window) {
+        if (Notification.permission === "granted") {
+          new Notification(data.title, { body: data.body });
+        } else if (Notification.permission !== "denied") {
+          Notification.requestPermission().then(permission => {
+            if (permission === "granted") {
+              new Notification(data.title, { body: data.body });
+            }
+          });
+        }
+      }
+
+      // Auto-hide in-app notification after 10 seconds
+      setTimeout(() => setNotification(null), 10000);
+    });
+
+    return () => {
+      socket.disconnect();
+    };
+  }, [user]);
+
+  if (!notification) return null;
+
+  return (
+    <div className="fixed top-20 right-4 z-[100] animate-bounce-in">
+      <div className="bg-white border-l-4 border-blue-600 p-4 rounded-2xl shadow-2xl max-w-sm flex items-start gap-4">
+        <div className="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center text-xl shrink-0">
+          🔔
+        </div>
+        <div className="flex-grow">
+          <h4 className="font-black text-slate-900 uppercase text-xs tracking-tight">{notification.title}</h4>
+          <p className="text-[10px] text-slate-500 font-medium mt-1 leading-relaxed">{notification.body}</p>
+          <button 
+            onClick={() => setNotification(null)}
+            className="mt-2 text-[9px] font-black text-blue-600 uppercase hover:underline"
+          >
+            Entendido
+          </button>
+        </div>
+        <button onClick={() => setNotification(null)} className="text-slate-400 hover:text-slate-900">×</button>
+      </div>
+    </div>
+  );
+};
+
 const App: React.FC = () => {
   const [userProfile, setUserProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -370,6 +434,7 @@ const App: React.FC = () => {
   return (
     <HashRouter>
       <div className="min-h-screen bg-slate-50 flex flex-col relative pb-20">
+        <NotificationHandler user={userProfile} />
         <GlobalAudioPlayer user={userProfile} />
         <SmartSlideMenu user={userProfile} onSignOut={handleSignOut} />
         <main className="flex-grow">
@@ -390,6 +455,7 @@ const App: React.FC = () => {
             <Route path="/games" element={userProfile ? <Games user={userProfile} /> : <Navigate to="/" />} />
             <Route path="/specialist" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' || userProfile.is_admin) ? <SpecialistProfile user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/feedback-requests" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' || userProfile.is_admin) ? <FeedbackRequests user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/help-requests" element={userProfile ? <HelpRequests user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/terms" element={<Terms />} />
           </Routes>
         </main>

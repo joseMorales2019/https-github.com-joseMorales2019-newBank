@@ -205,7 +205,7 @@ const ProjectsView: React.FC<{ user: any }> = ({ user }) => {
         try {
           const { data } = await supabase
             .from('profiles')
-            .select('id, full_name, dui, profile_image_url, reliability_score')
+            .select('id, full_name, dui, profile_image_url, reliability_score, email')
             .order('reliability_score', { ascending: false })
             .limit(10);
           
@@ -244,6 +244,23 @@ const ProjectsView: React.FC<{ user: any }> = ({ user }) => {
 
       fetchComments(feedbackProjectId);
       fetchCreators(feedbackProjectId);
+
+      // Send email and push notification
+      if (selectedSpecialistForFeedback.email || selectedSpecialistForFeedback.id) {
+        fetch('/api/notify-specialist', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            specialistId: selectedSpecialistForFeedback.id,
+            specialistEmail: selectedSpecialistForFeedback.email,
+            specialistName: selectedSpecialistForFeedback.full_name,
+            requesterName: user.full_name,
+            requestType: 'Feedback Técnico',
+            projectTitle: projects.find(p => p.id === feedbackProjectId)?.name
+          })
+        }).catch(err => console.error("Notification failed:", err));
+      }
+
       closeFeedbackModal();
     } catch (err) {
       console.error(err);
@@ -544,7 +561,7 @@ const ProjectsView: React.FC<{ user: any }> = ({ user }) => {
                     {isEditing ? (
                       <div className="space-y-4">
                         {(editProject.cover_image_url || selectedProject.cover_image_url) && (
-                          <img src={editProject.cover_image_url || selectedProject.cover_image_url} className="w-full h-64 object-cover rounded-2xl shadow-md border" alt="Portada" />
+                          <img src={editProject.cover_image_url || selectedProject.cover_image_url || undefined} className="w-full h-64 object-cover rounded-2xl shadow-md border" alt="Portada" />
                         )}
                         <div className="flex items-center gap-4 bg-white p-4 rounded-xl border-2 border-dashed border-blue-200">
                           <input 
@@ -561,7 +578,7 @@ const ProjectsView: React.FC<{ user: any }> = ({ user }) => {
                       </div>
                     ) : (
                       selectedProject.cover_image_url ? (
-                        <img src={selectedProject.cover_image_url} className="w-full h-64 object-cover rounded-2xl shadow-md border" alt="Portada" />
+                        <img src={selectedProject.cover_image_url || undefined} className="w-full h-64 object-cover rounded-2xl shadow-md border" alt="Portada" />
                       ) : (
                         <div className="w-full h-64 bg-slate-200 rounded-2xl flex items-center justify-center text-slate-400 font-bold uppercase text-xs">Sin Portada</div>
                       )
@@ -753,7 +770,7 @@ const ProjectsView: React.FC<{ user: any }> = ({ user }) => {
                               }}
                             />
                             {newProject.cover_image_url && (
-                              <img src={newProject.cover_image_url} className="w-12 h-12 rounded object-cover border border-blue-200" alt="Previa" />
+                              <img src={newProject.cover_image_url || undefined} className="w-12 h-12 rounded object-cover border border-blue-200" alt="Previa" />
                             )}
                             {actionLoading === 'uploading-project-image' && <span className="animate-pulse text-[9px] font-black text-blue-600 uppercase">Procesando...</span>}
                          </div>

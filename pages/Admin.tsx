@@ -706,7 +706,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                     <h4 className="font-black text-xs uppercase tracking-widest mb-4 text-blue-600">Portada del Proyecto</h4>
                     <div className="flex flex-col gap-4">
                       {selectedProject.cover_image_url ? (
-                        <img src={selectedProject.cover_image_url} className="w-full h-48 object-cover rounded-2xl shadow-md border" alt="Portada" />
+                        <img src={selectedProject.cover_image_url || undefined} className="w-full h-48 object-cover rounded-2xl shadow-md border" alt="Portada" />
                       ) : (
                         <div className="w-full h-48 bg-slate-200 rounded-2xl flex items-center justify-center text-slate-400 font-bold uppercase text-xs">Sin Portada</div>
                       )}
@@ -968,7 +968,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                                 }}
                               />
                               {newProject.cover_image_url && (
-                                <img src={newProject.cover_image_url} className="w-12 h-12 rounded object-cover border border-blue-200" alt="Previa" />
+                                <img src={newProject.cover_image_url || undefined} className="w-12 h-12 rounded object-cover border border-blue-200" alt="Previa" />
                               )}
                               {actionLoading === 'uploading-project-image' && <span className="animate-pulse text-[9px] font-black text-blue-600 uppercase">Procesando...</span>}
                            </div>
@@ -1237,7 +1237,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                     <td className="px-6 py-4">
                       <div className="font-bold text-slate-700">{u.dui}</div>
                       <a href={u.dui_url} target="_blank" rel="noreferrer" className="block mt-1">
-                        <img src={u.dui_url} className="w-12 h-8 object-cover rounded border border-slate-200" alt="DUI" />
+                        <img src={u.dui_url || undefined} className="w-12 h-8 object-cover rounded border border-slate-200" alt="DUI" />
                       </a>
                     </td>
                     <td className="px-6 py-4">
@@ -1451,7 +1451,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                       <td className="px-8 py-4">
                         {loan.payment_voucher_url ? (
                           <a href={loan.payment_voucher_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 group">
-                            <img src={loan.payment_voucher_url} className="w-12 h-12 object-cover rounded-xl border border-slate-200 shadow-sm transition group-hover:ring-2 group-hover:ring-blue-500" alt="Comprobante" />
+                            <img src={loan.payment_voucher_url || undefined} className="w-12 h-12 object-cover rounded-xl border border-slate-200 shadow-sm transition group-hover:ring-2 group-hover:ring-blue-500" alt="Comprobante" />
                             <span className="text-[10px] font-black text-blue-600 uppercase group-hover:underline">Ver Imagen</span>
                           </a>
                         ) : (
@@ -1586,7 +1586,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                     <td className="px-8 py-4">
                       {loan.payment_voucher_url ? (
                         <a href={loan.payment_voucher_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 group">
-                          <img src={loan.payment_voucher_url} className="w-10 h-10 object-cover rounded-lg border border-slate-200 shadow-sm transition group-hover:scale-105" alt="Voucher" />
+                          <img src={loan.payment_voucher_url || undefined} className="w-10 h-10 object-cover rounded-lg border border-slate-200 shadow-sm transition group-hover:scale-105" alt="Voucher" />
                           <span className="text-[10px] font-black text-blue-600 uppercase group-hover:underline">Ver Imagen</span>
                         </a>
                       ) : (
@@ -1657,7 +1657,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                     <td className="px-8 py-4">
                       {loan.payment_voucher_url ? (
                         <a href={loan.payment_voucher_url} target="_blank" rel="noreferrer" className="block w-16 h-16 group relative">
-                          <img src={loan.payment_voucher_url} className="w-full h-full object-cover rounded-xl border border-slate-100 transition-transform group-hover:scale-105" alt="Voucher" />
+                          <img src={loan.payment_voucher_url || undefined} className="w-full h-full object-cover rounded-xl border border-slate-100 transition-transform group-hover:scale-105" alt="Voucher" />
                           <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors rounded-xl flex items-center justify-center">
                             <svg className="w-5 h-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
                           </div>
@@ -1781,7 +1781,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                   <td className="px-8 py-4 text-slate-500">{s.deposit_date} {s.deposit_time}</td>
                   <td className="px-8 py-4">
                     <a href={s.voucher_url} target="_blank" rel="noreferrer">
-                      <img src={s.voucher_url} className="w-12 h-12 object-cover rounded-lg border border-slate-200" alt="Voucher" />
+                      <img src={s.voucher_url || undefined} className="w-12 h-12 object-cover rounded-lg border border-slate-200" alt="Voucher" />
                     </a>
                   </td>
                   <td className="px-8 py-4 flex gap-2">

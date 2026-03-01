@@ -9,6 +9,11 @@ const Savings: React.FC<{ user: any }> = ({ user }) => {
   const [loading, setLoading] = useState(false);
   const [mySavings, setMySavings] = useState<any[]>([]);
 
+  const sanitizeInput = (val: string) => {
+    if (typeof val !== 'string') return '';
+    return val.replace(/[<>"';%()]/g, '').trim();
+  };
+
   useEffect(() => { fetchMySavings(); }, []);
 
   const calculateSavingTotal = (saving: any) => {
@@ -50,7 +55,7 @@ const Savings: React.FC<{ user: any }> = ({ user }) => {
       await supabase.from('savings').insert({
         user_id: user.id, amount: parseFloat(amount), deposit_date: new Date().toISOString().split('T')[0],
         deposit_time: new Date().toTimeString().split(' ')[0].substring(0, 5),
-        depositor_name: depositorName, depositor_dui: depositorDui,
+        depositor_name: sanitizeInput(depositorName), depositor_dui: sanitizeInput(depositorDui),
         voucher_url: publicUrl.publicUrl, status: 'PENDING'
       });
 

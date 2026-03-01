@@ -18,6 +18,17 @@ const Profile: React.FC<{ user: any }> = ({ user }) => {
   });
   const [newProfileImage, setNewProfileImage] = useState<string | null>(null);
 
+  // Funciones de validación
+  const validateFullName = (name: string) => {
+    const trimmed = name.trim();
+    const words = trimmed.split(/\s+/);
+    const noSpecialChars = /^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/.test(trimmed);
+    return words.length >= 2 && noSpecialChars;
+  };
+  const validateEmail = (email: string) => email.includes('@');
+  const validatePhone = (phone: string) => /^\d{4}-\d{4}$/.test(phone);
+  const validateAddress = (addr: string) => addr.trim().split(/\s+/).length >= 2;
+
   useEffect(() => {
     const checkUserStatus = async () => {
       if (!user?.id) return;
@@ -158,12 +169,17 @@ const Profile: React.FC<{ user: any }> = ({ user }) => {
             </div>
             <div className="flex-grow text-center sm:text-left">
               {isEditing ? (
-                <input 
-                  type="text" 
-                  className="bg-white/10 border-b-2 border-white/30 outline-none text-xl sm:text-3xl font-black tracking-tight w-full focus:border-white transition text-center sm:text-left"
-                  value={editedUser.full_name}
-                  onChange={e => setEditedUser({...editedUser, full_name: e.target.value})}
-                />
+                <>
+                  <input 
+                    type="text" 
+                    className={`bg-white/10 border-b-2 outline-none text-xl sm:text-3xl font-black tracking-tight w-full focus:border-white transition text-center sm:text-left ${editedUser.full_name && !validateFullName(editedUser.full_name) ? 'border-red-500' : 'border-white/30'}`}
+                    value={editedUser.full_name}
+                    onChange={e => setEditedUser({...editedUser, full_name: e.target.value})}
+                  />
+                  {editedUser.full_name && !validateFullName(editedUser.full_name) && (
+                    <p className="text-[10px] text-red-300 font-bold mt-1">Mínimo 2 palabras y solo letras.</p>
+                  )}
+                </>
               ) : (
                 <h2 className="text-xl sm:text-3xl font-black tracking-tight">{user.full_name}</h2>
               )}
@@ -220,13 +236,18 @@ const Profile: React.FC<{ user: any }> = ({ user }) => {
                   <div className="flex flex-col">
                     <span className="text-[8px] font-black text-slate-400 uppercase">Contraseña</span>
                     {isEditing ? (
-                      <input 
-                        type="password"
-                        className="mt-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs sm:text-sm font-bold" 
-                        value={editedUser.password} 
-                        onChange={e => setEditedUser({...editedUser, password: e.target.value})} 
-                        placeholder="Nueva contraseña"
-                      />
+                      <>
+                        <input 
+                          type="password"
+                          className={`mt-1 px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-bold ${editedUser.password && editedUser.password.length < 4 ? 'border-red-500' : 'border-slate-200'}`} 
+                          value={editedUser.password} 
+                          onChange={e => setEditedUser({...editedUser, password: e.target.value})} 
+                          placeholder="Nueva contraseña"
+                        />
+                        {editedUser.password && editedUser.password.length < 4 && (
+                          <p className="text-[10px] text-red-500 font-bold mt-1">Mínimo 4 caracteres.</p>
+                        )}
+                      </>
                     ) : (
                       <span className="text-slate-900 font-bold text-xs sm:text-sm">••••••••</span>
                     )}
@@ -246,12 +267,17 @@ const Profile: React.FC<{ user: any }> = ({ user }) => {
                   <div className="flex flex-col">
                     <span className="text-[8px] font-black text-slate-400 uppercase">Email</span>
                     {isEditing ? (
-                      <input 
-                        type="email"
-                        className="mt-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs sm:text-sm font-bold" 
-                        value={editedUser.email} 
-                        onChange={e => setEditedUser({...editedUser, email: e.target.value})} 
-                      />
+                      <>
+                        <input 
+                          type="email"
+                          className={`mt-1 px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-bold ${editedUser.email && !validateEmail(editedUser.email) ? 'border-red-500' : 'border-slate-200'}`} 
+                          value={editedUser.email} 
+                          onChange={e => setEditedUser({...editedUser, email: e.target.value})} 
+                        />
+                        {editedUser.email && !validateEmail(editedUser.email) && (
+                          <p className="text-[10px] text-red-500 font-bold mt-1">Correo inválido.</p>
+                        )}
+                      </>
                     ) : (
                       <span className="text-slate-900 font-bold text-xs sm:text-sm">{user.email || 'N/A'}</span>
                     )}
@@ -259,7 +285,12 @@ const Profile: React.FC<{ user: any }> = ({ user }) => {
                   <div className="flex flex-col">
                     <span className="text-[8px] font-black text-slate-400 uppercase">Teléfono</span>
                     {isEditing ? (
-                      <input className="mt-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs sm:text-sm font-bold" value={editedUser.phone} onChange={e => setEditedUser({...editedUser, phone: e.target.value})} />
+                      <>
+                        <input className={`mt-1 px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-bold ${editedUser.phone && !validatePhone(editedUser.phone) ? 'border-red-500' : 'border-slate-200'}`} value={editedUser.phone} onChange={e => setEditedUser({...editedUser, phone: e.target.value})} />
+                        {editedUser.phone && !validatePhone(editedUser.phone) && (
+                          <p className="text-[10px] text-red-500 font-bold mt-1">Formato: 0000-0000</p>
+                        )}
+                      </>
                     ) : (
                       <span className="text-slate-900 font-bold text-xs sm:text-sm">{user.phone || 'N/A'}</span>
                     )}
@@ -273,7 +304,12 @@ const Profile: React.FC<{ user: any }> = ({ user }) => {
                   <div className="flex flex-col">
                     <span className="text-[8px] font-black text-slate-400 uppercase">Dirección</span>
                     {isEditing ? (
-                      <textarea className="mt-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium" rows={2} value={editedUser.address} onChange={e => setEditedUser({...editedUser, address: e.target.value})} />
+                      <>
+                        <textarea className={`mt-1 px-3 py-1.5 rounded-lg border text-xs font-medium ${editedUser.address && !validateAddress(editedUser.address) ? 'border-red-500' : 'border-slate-200'}`} rows={2} value={editedUser.address} onChange={e => setEditedUser({...editedUser, address: e.target.value})} />
+                        {editedUser.address && !validateAddress(editedUser.address) && (
+                          <p className="text-[10px] text-red-500 font-bold mt-1">Mínimo 2 palabras.</p>
+                        )}
+                      </>
                     ) : (
                       <span className="text-slate-900 font-medium text-xs leading-relaxed">{user.address || 'N/A'}</span>
                     )}

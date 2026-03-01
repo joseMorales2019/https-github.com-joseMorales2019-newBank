@@ -18,7 +18,17 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
   const navigate = useNavigate();
   
   // Perfil y Selección
-  const [profileType, setProfileType] = useState<'invitado' | 'estudiante' | 'especialista' | 'inversionista' | 'jugador' | null>('jugador');
+  const [profileType, setProfileType] = useState<'invitado' | 'estudiante' | 'especialista' | 'inversionista' | 'jugador' | 'ayudame' | null>('jugador');
+  const [hoveredType, setHoveredType] = useState<string | null>(null);
+
+  const profileMessages: Record<string, string> = {
+    invitado: "registrate como invitado si solo quieres ver todo lo que NewBank tiene para ti",
+    estudiante: " Registrate como estudiante si quieres recibir orientación sobre tus proyectos e ideas",
+    especialista: " Registrate como especialista si buscas generar ingresos corrigiendo trabajos y brindando tus conocimientos a otras personas",
+    inversionista: "Registrate como inversionista si buscas talento salvadoreña y quieres apoyar sus proyectos",
+    jugador: "Registrate como jugador si te sientes con suerte y quieres ganar dinero",
+    ayudame: "Clic aquí si quieres que nuestro equipo te ayude en trabajos específicos"
+  };
 
   // Algoritmo de Confianza Inicial
   const [initialScore, setInitialScore] = useState(0);
@@ -72,6 +82,13 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isCapturingDui, setIsCapturingDui] = useState(false);
 
+  // Sanitización de entradas para prevenir inyecciones
+  const sanitizeInput = (val: string) => {
+    if (typeof val !== 'string') return '';
+    // Eliminar caracteres sospechosos de SQL y XSS
+    return val.replace(/[<>"';%()]/g, '').trim();
+  };
+
   // Funciones de validación
   const validateFullName = (name: string) => {
     const trimmed = name.trim();
@@ -86,17 +103,18 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
 
   const isStep1Valid = 
     profileType !== null &&
-    ((profileType === 'invitado' || profileType === 'jugador')
+    ((profileType === 'invitado' || profileType === 'jugador' || profileType === 'ayudame')
       ? (validateDui(formData.dui) && validateEmail(formData.email) && formData.password.length >= 4)
       : (validateFullName(formData.fullName) &&
          validateDui(formData.dui) &&
          validateEmail(formData.email) &&
-         validatePhone(formData.phone))
+         validatePhone(formData.phone) &&
+         (profileType === 'especialista' ? specialistData.professional_title.trim().length > 0 : true))
     );
 
   useEffect(() => {
     let score = 0;
-    if ((profileType === 'invitado' || profileType === 'jugador') && validateDui(formData.dui) && validateEmail(formData.email) && formData.password.length >= 4) {
+    if ((profileType === 'invitado' || profileType === 'jugador' || profileType === 'ayudame') && validateDui(formData.dui) && validateEmail(formData.email) && formData.password.length >= 4) {
       score = 300;
     } else {
       if (files.dui) score += 100;
@@ -135,8 +153,9 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
 
   const checkDuiExists = async () => {
     setLoading(true); setError('');
-    const cleanDui = formData.dui.replace(/-/g, '');
-    const { data } = await supabase.from('profiles').select('id').or(`dui.eq."${formData.dui}",dui.eq."${cleanDui}"`).maybeSingle();
+    const sanitizedDui = sanitizeInput(formData.dui);
+    const cleanDui = sanitizedDui.replace(/-/g, '');
+    const { data } = await supabase.from('profiles').select('id').or(`dui.eq."${sanitizedDui}",dui.eq."${cleanDui}"`).maybeSingle();
     setLoading(false);
     if (data) { setError('Este número de DUI ya se encuentra registrado en el sistema.'); return true; }
     return false;
@@ -236,7 +255,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
       let duiUrl = null;
       let profileImageUrl = null;
 
-      if (profileType !== 'invitado' && profileType !== 'jugador') {
+      if (profileType !== 'invitado' && profileType !== 'jugador' && profileType !== 'ayudame') {
         const duiPath = `${formData.dui}_dui.webp`;
         const selfiePath = `${formData.dui}_perfil.webp`;
         await supabase.storage.from('newBankImagesDui').upload(duiPath, base64ToBlob(files.dui!, 'image/webp'), { upsert: true });
@@ -246,13 +265,13 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
       }
 
       const { data: newProfile, error: profErr } = await supabase.from('profiles').insert({
-        full_name: formData.fullName || (profileType === 'jugador' ? 'Jugador' : 'Invitado'), 
-        dui: formData.dui, 
-        password: (profileType === 'invitado' || profileType === 'jugador') ? formData.password : formData.dui, 
-        email: formData.email, 
-        phone: formData.phone,
-        address: formData.address, 
-        workplace: formData.workplace, 
+        full_name: sanitizeInput(formData.fullName) || (profileType === 'jugador' ? 'Jugador' : (profileType === 'ayudame' ? 'Ayúdame' : 'Invitado')), 
+        dui: sanitizeInput(formData.dui), 
+        password: (profileType === 'invitado' || profileType === 'jugador' || profileType === 'ayudame') ? formData.password : sanitizeInput(formData.dui), 
+        email: sanitizeInput(formData.email), 
+        phone: sanitizeInput(formData.phone),
+        address: sanitizeInput(formData.address), 
+        workplace: sanitizeInput(formData.workplace), 
         reliability_score: initialScore, 
         dui_url: duiUrl,
         profile_image_url: profileImageUrl,
@@ -261,7 +280,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
       }).select().single();
       if (profErr) throw profErr;
 
-      if (profileType !== 'invitado' && profileType !== 'jugador') {
+      if (profileType !== 'invitado' && profileType !== 'jugador' && profileType !== 'ayudame') {
         const refsToInsert = foundRefs.filter(ref => ref && !ref.is_invalid).map(ref => ({
           applicant_id: newProfile.id, referrer_id: ref.id, is_trustworthy: false, comments: null 
         }));
@@ -319,23 +338,45 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
             <>
               {step === 1 && (
                 <div className="space-y-8">
+                  {/* Leyenda de Requisitos */}
+                  <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl">
+                    <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Indicaciones de Validación:</h4>
+                    <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-[9px] text-slate-400 font-bold">
+                      <li className={validateDui(formData.dui) ? 'text-green-600' : ''}>• DUI: 8 números, guión y 1 número (00000000-0)</li>
+                      <li className={validateEmail(formData.email) ? 'text-green-600' : ''}>• Correo: Debe incluir un símbolo '@'</li>
+                      <li className={formData.password.length >= 4 ? 'text-green-600' : ''}>• Contraseña: Al menos 4 caracteres</li>
+                      {profileType !== 'invitado' && profileType !== 'jugador' && profileType !== 'ayudame' && (
+                        <>
+                          <li className={validateFullName(formData.fullName) ? 'text-green-600' : ''}>• Nombre: Al menos 2 palabras, sin números</li>
+                          <li className={validatePhone(formData.phone) ? 'text-green-600' : ''}>• Teléfono: 4 números, guión y 4 números (0000-0000)</li>
+                        </>
+                      )}
+                      {profileType === 'especialista' && (
+                        <li className={specialistData.professional_title.trim().length > 0 ? 'text-green-600' : ''}>• Título: Campo obligatorio para especialistas</li>
+                      )}
+                    </ul>
+                  </div>
+
                   {/* Selección de Tipo de Perfil */}
                   <div className="space-y-3">
                     <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block ml-1">Selecciona tu perfil:</label>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
-                      {['invitado', 'estudiante', 'especialista', 'inversionista', 'jugador'].map(type => {
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
+                      {['invitado', 'estudiante', 'especialista', 'inversionista', 'jugador', 'ayudame'].map(type => {
                         const isJugador = type === 'jugador';
+                        const isAyudame = type === 'ayudame';
                         const isActive = profileType === type;
                         
                         return (
                           <button 
                             key={type}
+                            onMouseEnter={() => setHoveredType(type)}
+                            onMouseLeave={() => setHoveredType(null)}
                             onClick={() => {
                               setProfileType(type as any);
                               setError('');
                             }}
                             className={`py-3 rounded-xl font-black uppercase text-[10px] border-2 transition-all duration-300 relative overflow-hidden ${
-                              isJugador 
+                              isJugador || isAyudame
                                 ? isActive
                                   ? 'bg-gradient-to-br from-purple-600 via-blue-600 to-indigo-600 border-transparent text-white shadow-[0_0_25px_rgba(147,51,234,0.6)] scale-105 ring-2 ring-purple-400 ring-offset-2 animate-[pulse_2s_infinite]'
                                   : 'bg-white border-purple-200 text-purple-600 hover:border-purple-400 hover:bg-purple-50 shadow-sm'
@@ -344,29 +385,52 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                                   : 'bg-slate-50 border-slate-200 text-slate-400 hover:border-blue-400'
                             }`}
                           >
-                            {isJugador && (
+                            {(isJugador || isAyudame) && (
                               <span className="absolute -top-1 -right-1 bg-yellow-400 text-[8px] px-1 rounded-full animate-pulse text-black">NEW</span>
                             )}
                             <div className="flex flex-col items-center gap-1">
                               {isJugador && <span className="text-sm">🎮</span>}
-                              <span>{type}</span>
+                              {isAyudame && <span className="text-sm">📄</span>}
+                              <span>{type === 'ayudame' ? 'ayúdame' : type}</span>
                             </div>
                           </button>
                         );
                       })}
                     </div>
+                    {hoveredType && (
+                      <div className="mt-4 p-4 bg-blue-50 border border-blue-100 rounded-2xl text-blue-700 text-[11px] font-bold animate-fade-in text-center shadow-sm">
+                        {profileMessages[hoveredType]}
+                      </div>
+                    )}
                   </div>
 
                   <div className="space-y-4">
-                    {profileType !== 'invitado' && profileType !== 'jugador' && (
-                      <input type="text" placeholder="Nombre Completo" className="w-full px-4 py-3 rounded-xl border font-bold" value={formData.fullName} onChange={e => setFormData({...formData, fullName: e.target.value})} />
-                    )}
-                    <input type="text" placeholder="DUI (00000000-0)" className="w-full px-4 py-3 rounded-xl border font-bold" value={formData.dui} onChange={e => setFormData({...formData, dui: e.target.value})} />
-                    <input type="email" placeholder="Correo" className="w-full px-4 py-3 rounded-xl border font-bold" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
-                    <input type="password" placeholder="Contraseña" className="w-full px-4 py-3 rounded-xl border font-bold" value={formData.password} onChange={e => setFormData({...formData, password: e.target.value})} />
-                    {profileType !== 'invitado' && profileType !== 'jugador' && (
+                    {profileType !== 'invitado' && profileType !== 'jugador' && profileType !== 'ayudame' && (
                       <>
-                        <input type="tel" placeholder="Teléfono" className="w-full px-4 py-3 rounded-xl border font-bold" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
+                        <input type="text" placeholder="Nombre Completo" className={`w-full px-4 py-3 rounded-xl border font-bold ${formData.fullName && !validateFullName(formData.fullName) ? 'border-red-500' : 'border-slate-200'}`} value={formData.fullName} onChange={e => setFormData({...formData, fullName: e.target.value})} />
+                        {formData.fullName && !validateFullName(formData.fullName) && (
+                          <p className="text-[10px] text-red-500 font-bold mt-[-12px] ml-1 mb-2">Mínimo 2 palabras y solo letras.</p>
+                        )}
+                      </>
+                    )}
+                    <input type="text" placeholder="DUI (00000000-0)" className={`w-full px-4 py-3 rounded-xl border font-bold ${formData.dui && !validateDui(formData.dui) ? 'border-red-500' : 'border-slate-200'}`} value={formData.dui} onChange={e => setFormData({...formData, dui: e.target.value})} />
+                    {formData.dui && !validateDui(formData.dui) && (
+                      <p className="text-[10px] text-red-500 font-bold mt-[-12px] ml-1 mb-2">Formato requerido: 00000000-0</p>
+                    )}
+                    <input type="email" placeholder="Correo" className={`w-full px-4 py-3 rounded-xl border font-bold ${formData.email && !validateEmail(formData.email) ? 'border-red-500' : 'border-slate-200'}`} value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
+                    {formData.email && !validateEmail(formData.email) && (
+                      <p className="text-[10px] text-red-500 font-bold mt-[-12px] ml-1 mb-2">Correo inválido (debe incluir @).</p>
+                    )}
+                    <input type="password" placeholder="Contraseña" className={`w-full px-4 py-3 rounded-xl border font-bold ${formData.password && formData.password.length < 4 ? 'border-red-500' : 'border-slate-200'}`} value={formData.password} onChange={e => setFormData({...formData, password: e.target.value})} />
+                    {formData.password && formData.password.length < 4 && (
+                      <p className="text-[10px] text-red-500 font-bold mt-[-12px] ml-1 mb-2">Mínimo 4 caracteres.</p>
+                    )}
+                    {profileType !== 'invitado' && profileType !== 'jugador' && profileType !== 'ayudame' && (
+                      <>
+                        <input type="tel" placeholder="Teléfono" className={`w-full px-4 py-3 rounded-xl border font-bold ${formData.phone && !validatePhone(formData.phone) ? 'border-red-500' : 'border-slate-200'}`} value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
+                        {formData.phone && !validatePhone(formData.phone) && (
+                          <p className="text-[10px] text-red-500 font-bold mt-[-12px] ml-1 mb-2">Formato requerido: 0000-0000</p>
+                        )}
                       </>
                     )}
                   </div>
@@ -384,11 +448,14 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                              <input 
                               type="text" 
                               placeholder="Título profesional exacto (ej: Dr. Cardiólogo Intervencionista)" 
-                              className="w-full p-3 rounded-xl border font-bold text-sm" 
+                              className={`w-full p-3 rounded-xl border font-bold text-sm ${specialistData.professional_title === '' ? 'border-slate-200' : (specialistData.professional_title.trim().length > 0 ? 'border-green-500' : 'border-red-500')}`} 
                               value={specialistData.professional_title}
                               onChange={e => setSpecialistData({...specialistData, professional_title: e.target.value})}
                               required
                             />
+                            {specialistData.professional_title !== '' && specialistData.professional_title.trim().length === 0 && (
+                              <p className="text-[10px] text-red-500 font-bold mt-1 ml-1">El título profesional es obligatorio.</p>
+                            )}
                           </div>
                           <input type="email" placeholder="Correo electrónico profesional" className="p-3 rounded-xl border text-sm" value={specialistData.professional_email} onChange={e => setSpecialistData({...specialistData, professional_email: e.target.value})} />
                           <div className="flex items-center gap-3 px-3">
@@ -541,10 +608,10 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
 
                   <button 
                     disabled={!isStep1Valid || loading} 
-                    onClick={(profileType === 'invitado' || profileType === 'jugador') ? finalRegister : handleNextStep1} 
+                    onClick={(profileType === 'invitado' || profileType === 'jugador' || profileType === 'ayudame') ? finalRegister : handleNextStep1} 
                     className={`w-full py-5 rounded-2xl font-black uppercase text-sm shadow-xl transition active:scale-[0.98] ${isStep1Valid && !loading ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-400'}`}
                   >
-                    {loading ? 'Procesando...' : ((profileType === 'invitado' || profileType === 'jugador') ? 'Crear Usuario' : 'Siguiente: Captura DUI')}
+                    {loading ? 'Procesando...' : ((profileType === 'invitado' || profileType === 'jugador' || profileType === 'ayudame') ? 'Crear Usuario' : 'Siguiente: Captura DUI')}
                   </button>
                 </div>
               )}
@@ -582,8 +649,17 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
               )}
               {step === 3 && (
                 <div className="space-y-6">
-                   <button onClick={handleGeo} disabled={geoLoading} className="w-full bg-slate-50 border p-3 rounded-xl text-blue-600 font-black uppercase text-[10px]">📍 Obtener Ubicación</button>
-                   <textarea className="w-full p-4 rounded-xl border font-medium text-sm" rows={3} value={formData.address} onChange={e => setFormData({...formData, address: e.target.value})} placeholder="Dirección residencial..." />
+                  <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl mb-4">
+                    <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Indicación de Dirección:</h4>
+                    <p className={`text-[9px] font-bold ${validateAddress(formData.address) ? 'text-green-600' : 'text-slate-400'}`}>
+                      • La dirección debe contener al menos 2 palabras para ser válida.
+                    </p>
+                  </div>
+                  <button onClick={handleGeo} disabled={geoLoading} className="w-full bg-slate-50 border p-3 rounded-xl text-blue-600 font-black uppercase text-[10px]">📍 Obtener Ubicación</button>
+                   <textarea className={`w-full p-4 rounded-xl border font-medium text-sm ${formData.address && !validateAddress(formData.address) ? 'border-red-500' : 'border-slate-200'}`} rows={3} value={formData.address} onChange={e => setFormData({...formData, address: e.target.value})} placeholder="Dirección residencial..." />
+                   {formData.address && !validateAddress(formData.address) && (
+                     <p className="text-[10px] text-red-500 font-bold mt-[-12px] ml-1 mb-2">Mínimo 2 palabras para la dirección.</p>
+                   )}
                    <div className="flex gap-4">
                     <button onClick={() => setStep(2)} className="flex-1 py-4 bg-slate-100 text-slate-600 rounded-xl font-black uppercase text-[10px]">Volver</button>
                     <button disabled={!validateAddress(formData.address)} onClick={() => setStep(4)} className="flex-[2] py-4 bg-blue-600 text-white rounded-xl font-black uppercase text-[10px]">Siguiente: Entrevista IA</button>
@@ -672,17 +748,6 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
         </div>
       </div>
       
-      {!isLoginMode && (
-        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 bg-white px-8 py-3 rounded-2xl shadow-xl border border-blue-100 flex flex-col items-center z-50">
-          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Score de Confianza Inicial</span>
-          <div className="flex items-center gap-4">
-            <div className="text-2xl font-black text-blue-600">{initialScore}/300</div>
-            <div className="w-32 h-2 bg-slate-100 rounded-full overflow-hidden">
-               <div className="h-full bg-blue-600 transition-all duration-500" style={{ width: `${(initialScore/300)*100}%` }}></div>
-            </div>
-          </div>
-        </div>
-      )}
       <canvas ref={canvasRef} width="640" height="480" className="hidden" />
 
       <style>{`

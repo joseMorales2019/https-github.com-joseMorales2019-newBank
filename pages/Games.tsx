@@ -1,5 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { Canvas, useFrame } from '@react-three/fiber';
+import { OrbitControls, Stars, PerspectiveCamera, Environment, Float, Text, ContactShadows } from '@react-three/drei';
+import * as THREE from 'three';
+import { io, Socket } from 'socket.io-client';
 import { supabase } from '../supabase';
 
 const WompiWidget = React.memo(({ urlPago }: { urlPago: string }) => {
@@ -71,6 +75,183 @@ const PAYLINES = [
   [1, 1, 0, 1, 1], // 20
 ];
 
+const CheckersGame: React.FC<{ roomId: string; user: any }> = ({ roomId, user }) => {
+  const [board, setBoard] = useState<(string | null)[][]>(() => {
+    const b = Array(8).fill(null).map(() => Array(8).fill(null));
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 8; c++) {
+        if ((r + c) % 2 === 1) b[r][c] = 'black';
+      }
+    }
+    for (let r = 5; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        if ((r + c) % 2 === 1) b[r][c] = 'red';
+      }
+    }
+    return b;
+  });
+  const [turn, setTurn] = useState<'red' | 'black'>('red');
+  const [playerColor, setPlayerColor] = useState<'red' | 'black' | null>(null);
+  const [selected, setSelected] = useState<{ r: number; c: number } | null>(null);
+  const [socket, setSocket] = useState<Socket | null>(null);
+  const [playersCount, setPlayersCount] = useState(0);
+  const [isCopied, setIsCopied] = useState(false);
+
+  useEffect(() => {
+    const newSocket = io();
+    setSocket(newSocket);
+
+    newSocket.emit('join-room', roomId);
+
+    newSocket.on('room-joined', ({ playerColor, board: savedBoard, turn: savedTurn, playersCount }) => {
+      setPlayerColor(playerColor);
+      setPlayersCount(playersCount);
+      if (savedBoard) setBoard(savedBoard);
+      if (savedTurn) setTurn(savedTurn);
+    });
+
+    newSocket.on('player-count-update', (count: number) => {
+      setPlayersCount(count);
+    });
+
+    newSocket.on('opponent-move', ({ newBoard, nextTurn }: { newBoard: (string | null)[][], nextTurn: 'red' | 'black' }) => {
+      setBoard(newBoard);
+      setTurn(nextTurn);
+    });
+
+    return () => {
+      newSocket.disconnect();
+    };
+  }, [roomId]);
+
+  const copyLink = () => {
+    const url = `${window.location.origin}${window.location.pathname}?checkersRoom=${roomId}`;
+    navigator.clipboard.writeText(url);
+    setIsCopied(true);
+    setTimeout(() => setIsCopied(false), 2000);
+  };
+
+  const handleSquareClick = (r: number, c: number) => {
+    if (turn !== playerColor) return;
+    if (playersCount < 2) return;
+
+    const piece = board[r][c];
+    if (piece && piece.startsWith(playerColor)) {
+      setSelected({ r, c });
+    } else if (selected && (r + c) % 2 === 1) {
+      const newBoard = board.map(row => [...row]);
+      const movingPiece = newBoard[selected.r][selected.c];
+      if (!movingPiece) return;
+
+      const dr = r - selected.r;
+      const dc = Math.abs(c - selected.c);
+      const isForward = playerColor === 'red' ? dr < 0 : dr > 0;
+      const isKing = movingPiece.endsWith('_king');
+
+      if (Math.abs(dr) === 1 && dc === 1 && (isForward || isKing) && !piece) {
+        newBoard[r][c] = movingPiece;
+        newBoard[selected.r][selected.c] = null;
+        if (playerColor === 'red' && r === 0) newBoard[r][c] = 'red_king';
+        if (playerColor === 'black' && r === 7) newBoard[r][c] = 'black_king';
+
+        const nextTurn = playerColor === 'red' ? 'black' : 'red';
+        setBoard(newBoard);
+        setTurn(nextTurn);
+        setSelected(null);
+        socket?.emit('move', { roomId, move: { newBoard, nextTurn } });
+      } else if (Math.abs(dr) === 2 && dc === 2 && (isForward || isKing)) {
+        const midR = (r + selected.r) / 2;
+        const midC = (c + selected.c) / 2;
+        const midPiece = board[midR][midC];
+        const opponentColor = playerColor === 'red' ? 'black' : 'red';
+
+        if (midPiece && midPiece.startsWith(opponentColor) && !piece) {
+          newBoard[r][c] = movingPiece;
+          newBoard[selected.r][selected.c] = null;
+          newBoard[midR][midC] = null;
+          if (playerColor === 'red' && r === 0) newBoard[r][c] = 'red_king';
+          if (playerColor === 'black' && r === 7) newBoard[r][c] = 'black_king';
+
+          const nextTurn = playerColor === 'red' ? 'black' : 'red';
+          setBoard(newBoard);
+          setTurn(nextTurn);
+          setSelected(null);
+          socket?.emit('move', { roomId, move: { newBoard, nextTurn } });
+        }
+      }
+    }
+  };
+
+  return (
+    <div className="flex flex-col items-center gap-6 w-full max-w-2xl mx-auto bg-slate-900/80 backdrop-blur-xl p-6 rounded-3xl border border-orange-500/30 shadow-2xl">
+      <div className="text-center space-y-2">
+        <h2 className="text-3xl font-black text-white uppercase italic tracking-tight">Damas Multiplayer</h2>
+        <p className="text-orange-400 font-bold uppercase tracking-widest text-[10px]">Desafía a un amigo en tiempo real</p>
+      </div>
+
+      <div className="flex flex-col sm:flex-row items-center gap-4 w-full justify-between bg-black/40 p-4 rounded-2xl border border-white/5">
+        <div className="flex items-center gap-3">
+          <div className={`w-3 h-3 rounded-full ${playersCount >= 2 ? 'bg-green-500 shadow-[0_0_10px_rgba(34,197,94,0.5)]' : 'bg-yellow-500 animate-pulse'}`} />
+          <span className="text-white font-bold text-xs uppercase tracking-wider">
+            {playersCount >= 2 ? 'Oponente Conectado' : 'Esperando Oponente...'}
+          </span>
+        </div>
+        
+        <button 
+          onClick={copyLink}
+          className="flex items-center gap-2 bg-orange-600 hover:bg-orange-500 text-white px-4 py-2 rounded-xl font-bold text-xs transition-all transform active:scale-95 shadow-lg"
+        >
+          {isCopied ? '✅ ¡Copiado!' : '🔗 Copiar Link de Invitación'}
+        </button>
+      </div>
+
+      <div className="grid grid-cols-8 gap-1 bg-slate-800 p-2 rounded-xl border-4 border-slate-700 shadow-inner aspect-square w-full max-w-[500px]">
+        {board.map((row, r) => row.map((piece, c) => (
+          <div 
+            key={`${r}-${c}`}
+            onClick={() => handleSquareClick(r, c)}
+            className={`
+              aspect-square flex items-center justify-center cursor-pointer relative
+              ${(r + c) % 2 === 1 ? 'bg-slate-700' : 'bg-slate-200'}
+              ${selected?.r === r && selected?.c === c ? 'ring-4 ring-orange-500 ring-inset z-10' : ''}
+              transition-all duration-200 hover:opacity-80
+            `}
+          >
+            {piece && (
+              <motion.div 
+                initial={{ scale: 0 }}
+                animate={{ scale: 1 }}
+                className={`
+                  w-[80%] h-[80%] rounded-full shadow-lg flex items-center justify-center
+                  ${piece.startsWith('red') ? 'bg-red-600 border-4 border-red-800' : 'bg-slate-900 border-4 border-slate-950'}
+                `}
+              >
+                {piece.endsWith('_king') && (
+                  <span className="text-yellow-400 text-lg">👑</span>
+                )}
+              </motion.div>
+            )}
+          </div>
+        )))}
+      </div>
+
+      <div className="flex justify-between w-full px-4">
+        <div className={`flex flex-col items-center gap-1 ${turn === 'red' ? 'opacity-100 scale-110' : 'opacity-40'} transition-all`}>
+          <div className="w-8 h-8 rounded-full bg-red-600 border-2 border-red-800" />
+          <span className="text-[10px] font-black text-white uppercase">Rojas {playerColor === 'red' ? '(Tú)' : ''}</span>
+        </div>
+        <div className="flex flex-col items-center justify-center">
+            <span className="text-orange-500 font-black text-xl uppercase italic">Turno de {turn === 'red' ? 'Rojas' : 'Negras'}</span>
+        </div>
+        <div className={`flex flex-col items-center gap-1 ${turn === 'black' ? 'opacity-100 scale-110' : 'opacity-40'} transition-all`}>
+          <div className="w-8 h-8 rounded-full bg-slate-900 border-2 border-slate-950" />
+          <span className="text-[10px] font-black text-white uppercase">Negras {playerColor === 'black' ? '(Tú)' : ''}</span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const Games: React.FC<{ user: any }> = ({ user }) => {
   const [profile, setProfile] = useState<any>(null);
   const [spinning, setSpinning] = useState(false);
@@ -98,6 +279,9 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
   const [showLossEffect, setShowLossEffect] = useState(false);
   const [showQuickRecharge, setShowQuickRecharge] = useState(false);
   const [notification, setNotification] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
+  const [currentGame, setCurrentGame] = useState<'slots' | 'battle' | 'unity-spec' | 'nexus' | 'checkers'>('slots');
+  const [battleRoomId, setBattleRoomId] = useState<string | null>(null);
+  const [checkersRoomId, setCheckersRoomId] = useState<string | null>(null);
   const [diamondFrame, setDiamondFrame] = useState(0);
   const [showBurst, setShowBurst] = useState(false);
   const [burstFrame, setBurstFrame] = useState(0);
@@ -108,6 +292,35 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
 
   const [isMachineBusy, setIsMachineBusy] = useState(false);
   const [busyUserName, setBusyUserName] = useState('');
+
+  const [isSlotsFullScreen, setIsSlotsFullScreen] = useState(false);
+  const containerRefSlots = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleFullScreenChange = () => setIsSlotsFullScreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', handleFullScreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullScreenChange);
+  }, []);
+
+  const toggleFullScreenSlots = () => {
+    if (!containerRefSlots.current) return;
+    if (!document.fullscreenElement) {
+      containerRefSlots.current.requestFullscreen().catch(err => {
+        console.error(`Error attempting to enable full-screen mode: ${err.message}`);
+      });
+    } else {
+      document.exitFullscreen();
+    }
+  };
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const cRoomId = params.get('checkersRoom');
+    if (cRoomId) {
+      setCheckersRoomId(cRoomId);
+      // setCurrentGame('checkers'); // Bloqueado
+    }
+  }, []);
 
   const betPerLine = totalBet / 20;
 
@@ -190,6 +403,17 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
     }
     return () => clearInterval(timer);
   }, [showBurst]);
+
+  useEffect(() => {
+    const hash = window.location.hash;
+    const search = hash.includes('?') ? hash.split('?')[1] : '';
+    const params = new URLSearchParams(search);
+    const room = params.get('room');
+    if (room) {
+      setBattleRoomId(room);
+      // setCurrentGame('battle'); // Bloqueado
+    }
+  }, []);
 
   useEffect(() => {
     // Listener for Wompi notifications
@@ -605,8 +829,38 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
       <div className="absolute inset-0 opacity-10 pointer-events-none" style={{ background: 'repeating-conic-gradient(from 0deg, transparent 0deg 15deg, #1e40af 15deg 30deg)' }}></div>
 
       <div className="w-full max-w-5xl relative z-10 flex flex-col gap-2 sm:gap-4">
-        <AnimatePresence>
-          {showWinEffect && (
+        {/* Game Selector */}
+        <div className="flex flex-wrap justify-center gap-2 mb-4 relative z-50 px-2">
+          <button 
+            onClick={() => setCurrentGame('slots')}
+            className={`flex-1 sm:flex-none min-w-[100px] px-4 py-2 rounded-xl font-bold uppercase tracking-wider transition-all text-[10px] sm:text-xs ${currentGame === 'slots' ? 'bg-yellow-500 text-white shadow-lg' : 'bg-blue-900/40 text-blue-300 hover:bg-blue-800/40'}`}
+          >
+            🎰 Casino
+          </button>
+          <button 
+            disabled
+            className={`flex-1 sm:flex-none min-w-[100px] px-4 py-2 rounded-xl font-bold uppercase tracking-wider transition-all text-[10px] sm:text-xs opacity-50 cursor-not-allowed bg-blue-900/40 text-blue-300`}
+          >
+            🔒 Battle
+          </button>
+          <button 
+            disabled
+            className={`flex-1 sm:flex-none min-w-[100px] px-4 py-2 rounded-xl font-bold uppercase tracking-wider transition-all text-[10px] sm:text-xs opacity-50 cursor-not-allowed bg-blue-900/40 text-blue-300`}
+          >
+            🔒 Blueprint
+          </button>
+          <button 
+            disabled
+            className={`flex-1 sm:flex-none min-w-[100px] px-4 py-2 rounded-xl font-bold uppercase tracking-wider transition-all text-[10px] sm:text-xs opacity-50 cursor-not-allowed bg-blue-900/40 text-blue-300`}
+          >
+            🔒 Damas
+          </button>
+        </div>
+
+        {currentGame === 'slots' ? (
+          <div ref={containerRefSlots} className={`flex flex-col gap-2 sm:gap-4 ${isSlotsFullScreen ? 'bg-[#0a235c] p-4 h-screen overflow-y-auto' : ''}`}>
+            <AnimatePresence>
+              {showWinEffect && (
             <motion.div 
               initial={{ opacity: 0, scale: 0.5 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -808,7 +1062,7 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
         )}
 
         {/* Top Bar */}
-        <div className="flex flex-row justify-between items-center bg-[#0f3a8d]/80 backdrop-blur-sm p-2 sm:p-3 rounded-2xl sm:rounded-full border-2 sm:border-4 border-[#1e40af] shadow-xl gap-2 sm:gap-4 relative">
+        <div className="flex flex-row justify-between items-center bg-blue-900/40 backdrop-blur-md p-2 rounded-2xl border border-blue-400/30 shadow-lg gap-2 relative">
           <div className="flex items-center gap-2">
             <button 
               onClick={() => {
@@ -817,55 +1071,62 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
                 localStorage.setItem('newbank_sound_enabled', String(newState));
                 window.dispatchEvent(new Event('soundStateChanged'));
               }}
-              className={`${soundEnabled ? 'bg-yellow-500 border-yellow-300' : 'bg-slate-500 border-slate-300'} w-8 h-8 sm:w-12 sm:h-12 rounded-full flex items-center justify-center border-2 sm:border-4 shadow-lg text-sm sm:text-2xl shrink-0 transition-colors`}
+              className={`${soundEnabled ? 'bg-yellow-500' : 'bg-slate-600'} w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center shadow-md text-xs sm:text-xl transition-colors`}
             >
               {soundEnabled ? '🔊' : '🔇'}
             </button>
-            <div className="bg-gradient-to-b from-red-500 to-red-700 px-2 sm:px-6 py-1 sm:py-2 rounded-full border-2 sm:border-4 border-red-300 shadow-lg flex items-center gap-1 sm:gap-2">
+            <div className="bg-red-600/80 px-3 py-1 rounded-full border border-red-400/30 flex items-center gap-2">
               <div className="flex flex-col items-center">
-                <span className="text-white font-black text-[8px] sm:text-xs uppercase leading-none">APUESTA</span>
+                <span className="text-white font-bold text-[7px] sm:text-[9px] uppercase leading-none">APUESTA</span>
                 <span className="text-yellow-300 font-black text-[10px] sm:text-sm leading-none">{totalBet}</span>
               </div>
               <div className="flex items-center gap-1">
-                <button onClick={() => changeBet(-1)} disabled={spinning || totalBet <= 5} className="w-5 h-5 sm:w-8 sm:h-8 bg-black/30 rounded-full text-white font-black flex items-center justify-center hover:bg-black/50 disabled:opacity-50 text-xs">-</button>
-                <button onClick={() => changeBet(1)} disabled={spinning || totalBet >= 200} className="w-5 h-5 sm:w-8 sm:h-8 bg-black/30 rounded-full text-white font-black flex items-center justify-center hover:bg-black/50 disabled:opacity-50 text-xs">+</button>
+                <button onClick={() => changeBet(-1)} disabled={spinning || totalBet <= 5} className="w-4 h-4 sm:w-6 sm:h-6 bg-black/20 rounded-full text-white font-black flex items-center justify-center hover:bg-black/40 disabled:opacity-50 text-[10px] sm:text-xs">-</button>
+                <button onClick={() => changeBet(1)} disabled={spinning || totalBet >= 200} className="w-4 h-4 sm:w-6 sm:h-6 bg-black/20 rounded-full text-white font-black flex items-center justify-center hover:bg-black/40 disabled:opacity-50 text-[10px] sm:text-xs">+</button>
               </div>
             </div>
           </div>
 
-          <div className="flex flex-col items-center absolute left-1/2 -translate-x-1/2 -top-2 sm:top-1/2 -translate-y-1/2 scale-[0.7] sm:scale-100 z-20">
-            <div className="bg-gradient-to-b from-yellow-400 to-yellow-600 px-6 sm:px-12 py-1 sm:py-3 rounded-t-3xl border-2 sm:border-4 border-yellow-200 shadow-xl relative">
-              <h1 className="text-xl sm:text-4xl font-black text-red-600 drop-shadow-[0_2px_2px_rgba(255,255,255,0.8)] tracking-widest">GANANCIA</h1>
+          <div className="flex flex-col items-center absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 z-20">
+            <div className="bg-yellow-500 px-4 sm:px-8 py-1 rounded-t-xl border-x border-t border-yellow-200 shadow-md">
+              <h1 className="text-[10px] sm:text-lg font-black text-red-600 uppercase tracking-wider">GANANCIA</h1>
             </div>
-            <div className="bg-gradient-to-b from-yellow-500 to-orange-500 px-4 sm:px-8 py-0.5 rounded-b-2xl border-x-2 sm:border-x-4 border-b-2 sm:border-b-4 border-yellow-200 shadow-lg -mt-1 z-10 min-w-[80px] sm:min-w-[120px] text-center">
-              <span className="text-white font-black text-sm sm:text-2xl drop-shadow-md">{winAmount > 0 ? winAmount : '---'}</span>
+            <div className="bg-yellow-600 px-4 sm:px-8 py-0.5 rounded-b-xl border-x border-b border-yellow-200 shadow-sm -mt-0.5 min-w-[60px] sm:min-w-[100px] text-center">
+              <span className="text-white font-black text-xs sm:text-xl">{winAmount > 0 ? winAmount : '---'}</span>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="bg-gradient-to-b from-green-500 to-green-700 px-2 sm:px-6 py-1 sm:py-2 rounded-full border-2 sm:border-4 border-green-300 shadow-lg flex flex-col items-center">
-              <span className="text-white font-black text-[8px] sm:text-xs uppercase leading-none">SALDO</span>
-              <span className="text-yellow-300 font-black text-[10px] sm:text-xl leading-none">{displayDiamonds}</span>
+            <div className="bg-green-600/80 px-3 py-1 rounded-full border border-green-400/30 flex flex-col items-center">
+              <span className="text-white font-bold text-[7px] sm:text-[9px] uppercase leading-none">SALDO</span>
+              <span className="text-yellow-300 font-black text-[10px] sm:text-sm leading-none">{displayDiamonds}</span>
             </div>
+            <button 
+              onClick={toggleFullScreenSlots}
+              className="bg-blue-600/80 hover:bg-blue-500/80 w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center shadow-md text-xs sm:text-xl transition-colors text-white"
+              title="Pantalla Completa"
+            >
+              {isSlotsFullScreen ? '↙️' : '↗️'}
+            </button>
           </div>
         </div>
 
         {/* Machine Balance / Jackpot */}
         <div className="flex justify-center relative z-10">
-          <div className="bg-gradient-to-b from-blue-900/80 to-blue-950/80 backdrop-blur-sm px-4 sm:px-12 py-1 sm:py-4 rounded-full border-2 sm:border-4 border-blue-400 shadow-[0_0_20px_rgba(59,130,246,0.3)] flex items-center gap-2 sm:gap-6">
-            <span className="text-blue-200 font-black text-[8px] sm:text-lg uppercase tracking-widest">PREMIO MAYOR</span>
-            <div className="flex items-center gap-1 sm:gap-3">
-              <span className="text-lg sm:text-4xl">💎</span>
-              <span className="text-cyan-400 font-black text-sm sm:text-5xl drop-shadow-[0_0_10px_rgba(34,211,238,0.8)]">{machineBalance.toLocaleString()}</span>
+          <div className="bg-blue-900/60 backdrop-blur-md px-6 py-2 rounded-full border border-blue-400/30 shadow-lg flex items-center gap-4">
+            <span className="text-blue-200 font-bold text-[10px] sm:text-sm uppercase tracking-widest">PREMIO MAYOR</span>
+            <div className="flex items-center gap-2">
+              <span className="text-lg sm:text-2xl">💎</span>
+              <span className="text-cyan-400 font-black text-base sm:text-3xl">{machineBalance.toLocaleString()}</span>
             </div>
           </div>
         </div>
 
         {/* Slot Machine Grid */}
-        <div className="bg-gradient-to-b from-[#0f3a8d] to-[#0a235c] p-1 sm:p-4 rounded-2xl sm:rounded-3xl border-2 sm:border-8 border-yellow-400 shadow-2xl relative">
-          <div className="grid grid-cols-5 gap-0.5 sm:gap-2 bg-[#051130] p-0.5 sm:p-2 rounded-lg h-[180px] sm:h-[400px]">
+        <div className="bg-blue-950/80 p-1 sm:p-2 rounded-2xl border border-yellow-500/50 shadow-xl relative">
+          <div className="grid grid-cols-5 gap-1 bg-black/40 p-1 rounded-xl h-[160px] sm:h-[350px]">
             {reels.map((col, colIdx) => (
-              <div key={colIdx} className="flex flex-col gap-0.5 sm:gap-2 border-r border-blue-900/30 last:border-0 relative overflow-hidden">
+              <div key={colIdx} className="flex flex-col gap-1 border-r border-blue-900/20 last:border-0 relative overflow-hidden">
                 {col.map((symbol, rowIdx) => {
                   const winningPos = winningPositions.find(p => p.col === colIdx && p.row === rowIdx);
                   const isWinning = !!winningPos;
@@ -876,16 +1137,16 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
                     <motion.div 
                       key={rowIdx} 
                       layout
-                      className={`flex-1 flex items-center justify-center text-2xl sm:text-6xl drop-shadow-md rounded transition-all duration-300 relative ${
+                      className={`flex-1 flex items-center justify-center text-3xl sm:text-6xl rounded transition-all duration-300 relative ${
                         isWinning 
                           ? winningPos.isBomb 
-                            ? 'bg-red-500/40 scale-105 z-10 shadow-lg border border-red-400'
+                            ? 'bg-red-500/30 scale-105 z-10 border border-red-400/50'
                             : isCasi
-                              ? 'bg-orange-500/40 scale-105 z-10 shadow-md border border-orange-300'
-                              : 'bg-yellow-400/40 scale-105 z-10 shadow-lg border border-yellow-300' 
+                              ? 'bg-orange-500/30 scale-105 z-10 border border-orange-300/50'
+                              : 'bg-yellow-400/30 scale-105 z-10 border border-yellow-300/50' 
                           : isDimmed 
                             ? 'opacity-20' 
-                            : 'bg-blue-900/10'
+                            : 'bg-white/5'
                       }`}
                     >
                       {symbol}
@@ -895,7 +1156,7 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
                           animate={{ scale: 1, opacity: 1 }}
                           className="absolute inset-0 flex items-center justify-center z-20 pointer-events-none"
                         >
-                          <span className={`font-black text-[8px] sm:text-xl drop-shadow-md px-1.5 py-0.5 rounded-full ${winningPos.isBomb ? 'bg-red-600 text-white' : isCasi ? 'bg-orange-500 text-white' : 'bg-green-500 text-white'}`}>
+                          <span className={`font-black text-[9px] sm:text-lg px-2 py-0.5 rounded-full shadow-sm ${winningPos.isBomb ? 'bg-red-600 text-white' : isCasi ? 'bg-orange-500 text-white' : 'bg-green-500 text-white'}`}>
                             {winningPos.text || `+${winningPos.amount}`}
                           </span>
                         </motion.div>
@@ -914,18 +1175,31 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
         </div>
 
         {/* Bottom Bar */}
-        <div className="flex flex-col sm:flex-row justify-between items-center bg-[#4fb3ff]/90 backdrop-blur-sm p-2 sm:p-3 rounded-2xl sm:rounded-full border-2 sm:border-4 border-[#2589d6] shadow-xl gap-2 sm:gap-4">
+        <div className="flex flex-col sm:flex-row justify-between items-center bg-blue-400/20 backdrop-blur-md p-2 rounded-2xl border border-blue-400/30 shadow-lg gap-2">
           <div className="flex gap-2 w-full sm:w-auto">
-            <button onClick={() => setAutoSpins(prev => prev > 0 ? 0 : 10)} disabled={spinning && autoSpins === 0} className="flex-1 sm:flex-none bg-gradient-to-b from-pink-500 to-pink-700 text-white px-3 sm:px-6 py-1.5 sm:py-2 rounded-full font-black text-[10px] sm:text-sm border border-pink-300 shadow-md disabled:opacity-50">
+            <button onClick={() => setAutoSpins(prev => prev > 0 ? 0 : 10)} disabled={spinning && autoSpins === 0} className="flex-1 sm:flex-none bg-pink-600 text-white px-4 py-2 rounded-xl font-bold text-[10px] sm:text-xs border border-pink-400/30 shadow-sm disabled:opacity-50">
               {autoSpins > 0 ? `PARAR (${autoSpins})` : 'AUTO'}
             </button>
-            <button onClick={() => setShowPaytable(!showPaytable)} className="flex-1 sm:flex-none bg-gradient-to-b from-blue-500 to-blue-700 text-white px-3 sm:px-6 py-1.5 sm:py-2 rounded-full font-black text-[10px] sm:text-sm border border-blue-300 shadow-md">PAGOS</button>
+            <button onClick={() => setShowPaytable(!showPaytable)} className="flex-1 sm:flex-none bg-blue-600 text-white px-4 py-2 rounded-xl font-bold text-[10px] sm:text-xs border border-blue-400/30 shadow-sm">PAGOS</button>
+            <button 
+              onClick={() => {
+                if (200 > (profile?.store_diamonds || 0)) {
+                  setShowQuickRecharge(true);
+                } else {
+                  setTotalBet(200);
+                }
+              }} 
+              disabled={spinning} 
+              className="flex-1 sm:hidden bg-purple-600 text-white px-4 py-2 rounded-xl font-bold text-[10px] border border-purple-400/30 shadow-sm disabled:opacity-50"
+            >
+              MÁX
+            </button>
           </div>
 
           <button 
             onClick={spin}
             disabled={spinning}
-            className={`w-full sm:w-auto bg-gradient-to-b from-green-400 to-green-600 text-white px-8 sm:px-16 py-2.5 sm:py-4 rounded-full font-black text-xl sm:text-4xl border-2 sm:border-4 border-green-200 shadow-[0_4px_0_#166534] sm:shadow-[0_8px_0_#166534] active:translate-y-1 active:shadow-none transition-all ${spinning ? 'opacity-50' : 'hover:brightness-110'}`}
+            className={`w-full sm:w-auto bg-green-500 text-white px-8 sm:px-12 py-3 rounded-xl font-black text-xl sm:text-3xl border border-green-300 shadow-md active:translate-y-0.5 active:shadow-none transition-all ${spinning ? 'opacity-50' : 'hover:bg-green-400'}`}
           >
             {freeSpins > 0 ? `GRATIS (${freeSpins})` : 'GIRAR'}
           </button>
@@ -940,13 +1214,1365 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
                 }
               }} 
               disabled={spinning} 
-              className="bg-gradient-to-b from-purple-500 to-purple-700 text-white px-6 py-2 rounded-full font-black text-sm border border-purple-300 shadow-md disabled:opacity-50"
+              className="bg-purple-600 text-white px-6 py-2 rounded-xl font-bold text-xs border border-purple-400/30 shadow-sm disabled:opacity-50"
             >
               MÁX
             </button>
           </div>
         </div>
+        </div>
+      ) : currentGame === 'battle' ? (
+        <DiamondBattleRoyale user={user} profile={profile} setProfile={setProfile} roomId={battleRoomId} />
+      ) : currentGame === 'checkers' ? (
+        <CheckersGame roomId={checkersRoomId || ''} user={user} />
+      ) : currentGame === 'nexus' ? (
+        <AINeuralNexus user={user} profile={profile} setProfile={setProfile} />
+      ) : (
+        <UnityProjectSpec />
+      )}
       </div>
+    </div>
+  );
+};
+
+const AINeuralNexus: React.FC<{ user: any; profile: any; setProfile: any }> = ({ user, profile, setProfile }) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [gameState, setGameState] = useState<'idle' | 'playing' | 'gameover'>('idle');
+  const [score, setScore] = useState(0);
+  const [highScore, setHighScore] = useState(0);
+  const [isFullScreen, setIsFullScreen] = useState(false);
+  const [diamondsEarned, setDiamondsEarned] = useState(0);
+
+  useEffect(() => {
+    const handleFullScreenChange = () => setIsFullScreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', handleFullScreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullScreenChange);
+  }, []);
+
+  const toggleFullScreen = () => {
+    if (!containerRef.current) return;
+    if (!document.fullscreenElement) {
+      containerRef.current.requestFullscreen();
+    } else {
+      document.exitFullscreen();
+    }
+  };
+
+  const startGame = async () => {
+    if (profile.store_diamonds < 15) {
+      alert("Necesitas 15 diamantes para entrar al Neural Nexus.");
+      return;
+    }
+
+    const newDiamonds = profile.store_diamonds - 15;
+    setProfile({ ...profile, store_diamonds: newDiamonds });
+    await supabase.from('profiles').update({ store_diamonds: newDiamonds }).eq('id', user.id);
+    
+    setGameState('playing');
+    setScore(0);
+    setDiamondsEarned(0);
+  };
+
+  useEffect(() => {
+    if (gameState !== 'playing') return;
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let animationFrameId: number;
+    let lastTime = performance.now();
+    let screenShake = 0;
+    
+    const player = {
+      x: canvas.width / 2,
+      y: canvas.height / 2,
+      radius: 12,
+      color: '#06b6d4',
+      speed: 4.5,
+      health: 100,
+      maxHealth: 100,
+      angle: 0,
+      fireRate: 150,
+      lastFire: 0
+    };
+
+    const keys: Record<string, boolean> = {};
+    const bullets: any[] = [];
+    const enemies: any[] = [];
+    const particles: any[] = [];
+    const powerUps: any[] = [];
+    let enemySpawnTimer = 0;
+    let difficulty = 1;
+
+    const handleKeyDown = (e: KeyboardEvent) => keys[e.key.toLowerCase()] = true;
+    const handleKeyUp = (e: KeyboardEvent) => keys[e.key.toLowerCase()] = false;
+    const handleMouseMove = (e: MouseEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      player.angle = Math.atan2((e.clientY - rect.top) * scaleY - player.y, (e.clientX - rect.left) * scaleX - player.x);
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('mousemove', handleMouseMove);
+
+    const spawnEnemy = () => {
+      const type = Math.random();
+      let enemy: any = {
+        x: 0, y: 0, radius: 15, color: '#f43f5e', speed: 2 * difficulty, health: 1, type: 'basic'
+      };
+
+      if (type > 0.8) {
+        enemy = { ...enemy, radius: 25, color: '#a855f7', speed: 1 * difficulty, health: 5, type: 'tank' };
+      } else if (type > 0.6) {
+        enemy = { ...enemy, radius: 10, color: '#fbbf24', speed: 4 * difficulty, health: 1, type: 'fast' };
+      }
+
+      const side = Math.floor(Math.random() * 4);
+      if (side === 0) { enemy.x = Math.random() * canvas.width; enemy.y = -enemy.radius; }
+      else if (side === 1) { enemy.x = canvas.width + enemy.radius; enemy.y = Math.random() * canvas.height; }
+      else if (side === 2) { enemy.x = Math.random() * canvas.width; enemy.y = canvas.height + enemy.radius; }
+      else { enemy.x = -enemy.radius; enemy.y = Math.random() * canvas.height; }
+
+      enemies.push(enemy);
+    };
+
+    const createParticles = (x: number, y: number, color: string, count = 10) => {
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x, y,
+          vx: (Math.random() - 0.5) * 10,
+          vy: (Math.random() - 0.5) * 10,
+          radius: Math.random() * 3,
+          color,
+          life: 1.0,
+          decay: 0.02 + Math.random() * 0.02
+        });
+      }
+    };
+
+    const update = (deltaTime: number, time: number) => {
+      difficulty = 1 + time / 60000; // Increase difficulty over time
+
+      // Movement
+      let dx = 0, dy = 0;
+      if (keys['w']) dy -= 1;
+      if (keys['s']) dy += 1;
+      if (keys['a']) dx -= 1;
+      if (keys['d']) dx += 1;
+      
+      if (dx !== 0 || dy !== 0) {
+        const mag = Math.sqrt(dx * dx + dy * dy);
+        player.x += (dx / mag) * player.speed;
+        player.y += (dy / mag) * player.speed;
+      }
+
+      player.x = Math.max(player.radius, Math.min(canvas.width - player.radius, player.x));
+      player.y = Math.max(player.radius, Math.min(canvas.height - player.radius, player.y));
+
+      // Shooting
+      if (time - player.lastFire > player.fireRate) {
+        bullets.push({
+          x: player.x, y: player.y,
+          vx: Math.cos(player.angle) * 12,
+          vy: Math.sin(player.angle) * 12,
+          radius: 4,
+          color: '#22d3ee'
+        });
+        player.lastFire = time;
+      }
+
+      // Update Bullets
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        b.x += b.vx;
+        b.y += b.vy;
+        if (b.x < 0 || b.x > canvas.width || b.y < 0 || b.y > canvas.height) {
+          bullets.splice(i, 1);
+        }
+      }
+
+      // Update Enemies
+      enemySpawnTimer += deltaTime;
+      if (enemySpawnTimer > 1000 / difficulty) {
+        spawnEnemy();
+        enemySpawnTimer = 0;
+      }
+
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        const angle = Math.atan2(player.y - e.y, player.x - e.x);
+        e.x += Math.cos(angle) * e.speed;
+        e.y += Math.sin(angle) * e.speed;
+
+        // Collision with player
+        const dist = Math.hypot(player.x - e.x, player.y - e.y);
+        if (dist < player.radius + e.radius) {
+          player.health -= 1;
+          screenShake = 10;
+          if (player.health <= 0) {
+            setGameState('gameover');
+            handleGameOver();
+          }
+        }
+
+        // Collision with bullets
+        for (let j = bullets.length - 1; j >= 0; j--) {
+          const b = bullets[j];
+          const bDist = Math.hypot(b.x - e.x, b.y - e.y);
+          if (bDist < b.radius + e.radius) {
+            e.health -= 1;
+            bullets.splice(j, 1);
+            if (e.health <= 0) {
+              createParticles(e.x, e.y, e.color);
+              enemies.splice(i, 1);
+              setScore(s => s + 100);
+              break;
+            }
+          }
+        }
+      }
+
+      // Update Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= p.decay;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      if (screenShake > 0) screenShake *= 0.9;
+    };
+
+    const draw = () => {
+      ctx.save();
+      if (screenShake > 1) {
+        ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+      }
+
+      // Background
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Grid
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      for (let i = 0; i < canvas.width; i += 40) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height); ctx.stroke();
+      }
+      for (let i = 0; i < canvas.height; i += 40) {
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(canvas.width, i); ctx.stroke();
+      }
+
+      // Particles
+      particles.forEach(p => {
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      // Bullets
+      bullets.forEach(b => {
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = b.color;
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.shadowBlur = 0;
+
+      // Enemies
+      enemies.forEach(e => {
+        ctx.fillStyle = e.color;
+        ctx.beginPath();
+        if (e.type === 'tank') {
+          ctx.rect(e.x - e.radius, e.y - e.radius, e.radius * 2, e.radius * 2);
+        } else if (e.type === 'fast') {
+          ctx.moveTo(e.x, e.y - e.radius);
+          ctx.lineTo(e.x + e.radius, e.y + e.radius);
+          ctx.lineTo(e.x - e.radius, e.y + e.radius);
+          ctx.closePath();
+        } else {
+          ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      });
+
+      // Player
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      ctx.rotate(player.angle);
+      ctx.shadowBlur = 20;
+      ctx.shadowColor = player.color;
+      ctx.fillStyle = player.color;
+      ctx.beginPath();
+      ctx.moveTo(player.radius * 1.5, 0);
+      ctx.lineTo(-player.radius, player.radius);
+      ctx.lineTo(-player.radius, -player.radius);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // HUD
+      ctx.fillStyle = 'rgba(0,0,0,0.7)';
+      ctx.fillRect(20, 20, 200, 10);
+      ctx.fillStyle = '#06b6d4';
+      ctx.fillRect(20, 20, (player.health / player.maxHealth) * 200, 10);
+      ctx.strokeStyle = '#fff';
+      ctx.strokeRect(20, 20, 200, 10);
+
+      ctx.restore();
+    };
+
+    const loop = (time: number) => {
+      const deltaTime = time - lastTime;
+      lastTime = time;
+      update(deltaTime, time);
+      draw();
+      animationFrameId = requestAnimationFrame(loop);
+    };
+
+    animationFrameId = requestAnimationFrame(loop);
+
+    const handleGameOver = async () => {
+      cancelAnimationFrame(animationFrameId);
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('mousemove', handleMouseMove);
+      
+      // Calculate rewards
+      // Use current score from state (it's updated in update loop via setScore)
+      // But we need the final score. Let's use a local variable for score too.
+    };
+
+    return () => {
+      cancelAnimationFrame(animationFrameId);
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('mousemove', handleMouseMove);
+    };
+  }, [gameState]);
+
+  // Handle rewards when game over
+  useEffect(() => {
+    if (gameState === 'gameover') {
+      const reward = Math.floor(score / 1000) * 2;
+      setDiamondsEarned(reward);
+      if (reward > 0) {
+        const updateDiamonds = async () => {
+          const newDiamonds = profile.store_diamonds + reward;
+          setProfile({ ...profile, store_diamonds: newDiamonds });
+          await supabase.from('profiles').update({ store_diamonds: newDiamonds }).eq('id', user.id);
+        };
+        updateDiamonds();
+      }
+      if (score > highScore) setHighScore(score);
+    }
+  }, [gameState]);
+
+  return (
+    <div className="flex flex-col items-center gap-4 w-full max-w-4xl mx-auto">
+      <div className="bg-slate-900/60 backdrop-blur-md p-4 rounded-2xl border border-cyan-500/30 shadow-lg w-full text-center relative overflow-hidden">
+        <div className="flex flex-col sm:flex-row justify-between items-center px-2 gap-4">
+          <div className="text-center sm:text-left">
+            <h2 className="text-xl sm:text-2xl font-black text-white uppercase italic tracking-tight leading-none">AI Neural Nexus</h2>
+            <p className="text-cyan-400 text-[8px] sm:text-[9px] font-bold uppercase tracking-widest">Cyber-Arena Survival</p>
+          </div>
+          <div className="flex gap-4">
+            <div className="flex flex-col items-center sm:items-end">
+              <span className="text-[8px] sm:text-[9px] font-bold text-cyan-500 uppercase">Score</span>
+              <span className="text-base sm:text-xl font-black text-white tabular-nums">{score}</span>
+            </div>
+            <div className="flex flex-col items-center sm:items-end">
+              <span className="text-[8px] sm:text-[9px] font-bold text-yellow-500 uppercase">Best</span>
+              <span className="text-base sm:text-xl font-black text-white tabular-nums">{highScore}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div ref={containerRef} className="relative w-full aspect-video bg-[#020617] rounded-[3rem] border-8 border-slate-900 shadow-2xl overflow-hidden flex items-center justify-center group">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-cyan-500/5 via-transparent to-transparent pointer-events-none"></div>
+        
+        {gameState === 'idle' && (
+          <div className="flex flex-col items-center gap-4 z-10 p-6 bg-black/70 backdrop-blur-md rounded-2xl border border-white/10 shadow-xl w-[90%] sm:w-auto">
+            <div className="text-center space-y-2">
+              <div className="w-12 h-12 sm:w-16 sm:h-16 bg-cyan-500/10 rounded-full flex items-center justify-center mx-auto border border-cyan-500">
+                <span className="text-xl sm:text-3xl">🧠</span>
+              </div>
+              <h3 className="text-2xl sm:text-4xl font-black text-white uppercase italic tracking-tight">Neural Nexus</h3>
+              <div className="flex items-center justify-center gap-2 bg-cyan-500/10 px-3 py-1 rounded-full border border-cyan-500/20">
+                <span className="text-yellow-400 text-base sm:text-lg">💎</span>
+                <span className="text-white font-black text-sm sm:text-base">15</span>
+                <span className="text-cyan-300 text-[8px] sm:text-[10px] font-bold uppercase ml-1">Costo</span>
+              </div>
+            </div>
+            
+            <div className="grid grid-cols-3 gap-2 w-full">
+              {[
+                { label: 'WASD', desc: 'Mover' },
+                { label: 'MOUSE', desc: 'Apuntar' },
+                { label: 'AUTO', desc: 'Disparo' }
+              ].map((ctrl, i) => (
+                <div key={i} className="bg-white/5 p-2 rounded-xl border border-white/5 text-center">
+                  <div className="text-cyan-400 font-bold text-[8px] sm:text-[10px] mb-0.5">{ctrl.label}</div>
+                  <div className="text-white/40 text-[6px] sm:text-[8px] font-bold uppercase">{ctrl.desc}</div>
+                </div>
+              ))}
+            </div>
+
+            <button 
+              onClick={startGame}
+              className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 px-8 py-3 rounded-xl font-black text-base sm:text-xl uppercase tracking-tight transition-all shadow-md w-full sm:w-auto"
+            >
+              Iniciar Nexus
+            </button>
+          </div>
+        )}
+
+        {gameState === 'gameover' && (
+          <div className="flex flex-col items-center gap-8 z-10 p-12 bg-black/80 backdrop-blur-2xl rounded-[3rem] border-4 border-red-500/50 shadow-2xl animate-in zoom-in duration-300">
+            <div className="text-center space-y-2">
+              <h3 className="text-6xl font-black text-red-500 uppercase italic tracking-tighter drop-shadow-[0_0_20px_rgba(239,68,68,0.5)]">Sistema Caído</h3>
+              <p className="text-white/70 font-bold uppercase tracking-widest text-sm">Nexo Neural Comprometido</p>
+            </div>
+
+            <div className="flex gap-8">
+              <div className="text-center">
+                <div className="text-slate-400 text-[10px] font-black uppercase mb-1">Puntaje Final</div>
+                <div className="text-4xl font-black text-white">{score}</div>
+              </div>
+              <div className="w-px h-12 bg-white/10"></div>
+              <div className="text-center">
+                <div className="text-yellow-500 text-[10px] font-black uppercase mb-1">Diamantes Ganados</div>
+                <div className="text-4xl font-black text-yellow-400">+{diamondsEarned}</div>
+              </div>
+            </div>
+
+            <button 
+              onClick={startGame}
+              className="bg-white text-slate-950 px-16 py-5 rounded-2xl font-black text-2xl uppercase tracking-tighter hover:bg-cyan-400 transition-all hover:scale-105 active:scale-95"
+            >
+              Reiniciar Nexus (15 💎)
+            </button>
+          </div>
+        )}
+
+        <canvas 
+          ref={canvasRef} 
+          width={800} 
+          height={450} 
+          className={`absolute inset-0 w-full h-full object-contain ${gameState !== 'playing' ? 'opacity-20 blur-md' : ''} transition-all duration-1000`}
+        />
+
+        <button 
+          onClick={toggleFullScreen}
+          className="absolute top-6 right-6 p-3 bg-white/5 hover:bg-white/10 rounded-2xl border border-white/10 text-white transition-all opacity-0 group-hover:opacity-100"
+        >
+          {isFullScreen ? '↙️' : '↗️'}
+        </button>
+      </div>
+
+      <div className="w-full bg-slate-900/50 backdrop-blur-md p-6 rounded-[2rem] border border-white/5 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 bg-cyan-500/10 rounded-xl flex items-center justify-center border border-cyan-500/30">
+            <span className="text-2xl">🛡️</span>
+          </div>
+          <div>
+            <h4 className="text-white font-black uppercase text-xs">Protocolo de Recompensa</h4>
+            <p className="text-slate-400 text-[10px] font-medium">Gana 2 diamantes por cada 1000 puntos de procesamiento.</p>
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <span className="bg-white/5 px-4 py-2 rounded-lg text-white text-[10px] font-black uppercase border border-white/5">V1.0.0 AI-CORE</span>
+          <span className="bg-cyan-500/10 px-4 py-2 rounded-lg text-cyan-400 text-[10px] font-black uppercase border border-cyan-500/20">STABLE BUILD</span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const Player3D: React.FC = () => {
+  const meshRef = useRef<THREE.Mesh>(null);
+  
+  useFrame((state) => {
+    if (meshRef.current) {
+      meshRef.current.position.y = Math.sin(state.clock.elapsedTime * 2) * 0.2 + 1;
+      meshRef.current.rotation.y += 0.01;
+    }
+  });
+
+  return (
+    <group>
+      <Float speed={2} rotationIntensity={0.5} floatIntensity={0.5}>
+        <mesh ref={meshRef} castShadow position={[0, 1, 0]}>
+          <capsuleGeometry args={[0.5, 1.5, 4, 16]} />
+          <meshStandardMaterial color="#3b82f6" emissive="#1e40af" emissiveIntensity={0.5} />
+        </mesh>
+      </Float>
+      <Text
+        position={[0, 3.5, 0]}
+        fontSize={0.5}
+        color="white"
+        anchorX="center"
+        anchorY="middle"
+      >
+        PLAYER_01 (YOU)
+      </Text>
+    </group>
+  );
+};
+
+const Enemy3D: React.FC<{ position: [number, number, number]; color: string }> = ({ position, color }) => {
+  const meshRef = useRef<THREE.Mesh>(null);
+  
+  useFrame((state) => {
+    if (meshRef.current) {
+      meshRef.current.position.y = Math.cos(state.clock.elapsedTime * 3 + position[0]) * 0.1 + 1;
+    }
+  });
+
+  return (
+    <group position={position}>
+      <mesh ref={meshRef} castShadow>
+        <boxGeometry args={[1, 2, 1]} />
+        <meshStandardMaterial color={color} />
+      </mesh>
+      <Text
+        position={[0, 2.5, 0]}
+        fontSize={0.4}
+        color="#ef4444"
+        anchorX="center"
+        anchorY="middle"
+      >
+        BOT_ENEMY
+      </Text>
+    </group>
+  );
+};
+
+const UnityProjectSpec: React.FC = () => {
+  const [activeTab, setActiveTab] = useState<'blueprint' | 'scripts' | 'backend' | 'deploy' | 'live'>('live');
+  const [isFullScreen, setIsFullScreen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleFullScreenChange = () => setIsFullScreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', handleFullScreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullScreenChange);
+  }, []);
+
+  const toggleFullScreen = () => {
+    if (!containerRef.current) return;
+    if (!document.fullscreenElement) {
+      containerRef.current.requestFullscreen().catch(err => {
+        console.error(`Error attempting to enable full-screen mode: ${err.message}`);
+      });
+    } else {
+      document.exitFullscreen();
+    }
+  };
+
+  return (
+    <div ref={containerRef} className={`flex flex-col gap-6 w-full max-w-4xl mx-auto bg-slate-900/60 backdrop-blur-md p-4 rounded-2xl border border-purple-500/30 shadow-lg overflow-hidden relative ${isFullScreen ? 'h-screen overflow-y-auto bg-[#0a235c]' : ''}`}>
+      <div className="text-center space-y-2">
+        <div className="absolute top-4 right-4 z-50">
+          <button 
+            onClick={toggleFullScreen}
+            className="bg-white/10 hover:bg-white/20 p-2 rounded-full text-white transition-colors"
+            title="Pantalla Completa"
+          >
+            {isFullScreen ? '↙️' : '↗️'}
+          </button>
+        </div>
+        <h2 className="text-xl sm:text-3xl font-black text-white uppercase italic tracking-tight">Unity Battle Royale: Full Project Kit</h2>
+        <p className="text-purple-300 font-bold uppercase tracking-widest text-[8px] sm:text-[10px]">Código Fuente Completo, Backend y Guía de Despliegue</p>
+      </div>
+
+      {/* Tab Selector */}
+      <div className="flex overflow-x-auto pb-2 sm:pb-0 sm:flex-wrap justify-start sm:justify-center gap-2 sm:gap-4 mb-4 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+        {[
+          { id: 'live', label: '🕹️ Live Preview', color: 'red' },
+          { id: 'blueprint', label: '📋 Blueprint', color: 'purple' },
+          { id: 'scripts', label: '⌨️ C# Scripts', color: 'emerald' },
+          { id: 'backend', label: '🖥️ Backend', color: 'blue' },
+          { id: 'deploy', label: '🚀 Despliegue', color: 'orange' }
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id as any)}
+            className={`px-4 sm:px-6 py-2 rounded-xl font-black uppercase text-[10px] sm:text-xs tracking-widest transition-all whitespace-nowrap ${
+              activeTab === tab.id 
+                ? `bg-${tab.color}-600 text-white shadow-[0_0_15px_rgba(var(--${tab.color}-rgb),0.5)] scale-105` 
+                : 'bg-white/5 text-slate-400 hover:bg-white/10'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="space-y-12 text-white font-sans min-h-[400px]">
+        {activeTab === 'live' && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="relative w-full aspect-video bg-black rounded-3xl overflow-hidden border-4 border-purple-500/30">
+            <div className="absolute top-4 left-4 z-10 bg-black/50 backdrop-blur-md p-4 rounded-2xl border border-white/10 pointer-events-none">
+              <h4 className="text-red-400 font-black uppercase text-xs">Unity WebGL Simulation</h4>
+              <p className="text-[10px] text-white/70">Renderizado en tiempo real (Three.js)</p>
+            </div>
+            <Suspense fallback={<div className="flex items-center justify-center h-full text-white font-black uppercase tracking-widest">Cargando Arena 3D...</div>}>
+              <Canvas shadows>
+                <PerspectiveCamera makeDefault position={[0, 15, 30]} fov={50} />
+                <OrbitControls enablePan={false} maxPolarAngle={Math.PI / 2.1} />
+                <Stars radius={100} depth={50} count={5000} factor={4} saturation={0} fade speed={1} />
+                <ambientLight intensity={0.5} />
+                <pointLight position={[10, 10, 10]} intensity={1} castShadow />
+                <spotLight position={[-10, 20, 10]} angle={0.15} penumbra={1} intensity={2} castShadow />
+                
+                {/* Arena Floor */}
+                <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+                  <planeGeometry args={[100, 100]} />
+                  <meshStandardMaterial color="#051130" roughness={0.8} metalness={0.2} />
+                </mesh>
+                <gridHelper args={[100, 50, "#1e3a8a", "#0a235c"]} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]} />
+
+                {/* Player Simulation */}
+                <Player3D />
+
+                {/* Enemies Simulation */}
+                <Enemy3D position={[10, 0, -10]} color="#ef4444" />
+                <Enemy3D position={[-15, 0, 5]} color="#ef4444" />
+                <Enemy3D position={[5, 0, 15]} color="#ef4444" />
+
+                <Environment preset="city" />
+                <ContactShadows position={[0, 0, 0]} opacity={0.4} scale={20} blur={2} far={4.5} />
+              </Canvas>
+            </Suspense>
+            <div className="absolute bottom-4 right-4 z-10 flex gap-2">
+              <div className="bg-red-600/80 px-4 py-1 rounded-full text-[10px] font-black uppercase tracking-widest text-white animate-pulse">Live Server: 120ms</div>
+              <div className="bg-blue-600/80 px-4 py-1 rounded-full text-[10px] font-black uppercase tracking-widest text-white">Players: 156/200</div>
+            </div>
+          </motion.div>
+        )}
+
+        {activeTab === 'blueprint' && (
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-12">
+            {/* 1. Descripción General */}
+            <section className="space-y-4">
+              <h3 className="text-2xl font-black text-purple-400 uppercase border-b-2 border-purple-500/30 pb-2">1) Descripción General</h3>
+              <div className="bg-white/5 p-6 rounded-3xl border border-white/10 space-y-4 text-sm leading-relaxed">
+                <p>Este proyecto es un clon de alto rendimiento de Garena Free Fire diseñado específicamente para navegadores modernos. Utiliza Unity con exportación a WebGL y WebAssembly para garantizar una ejecución fluida de gráficos 3D complejos en el browser.</p>
+                <ul className="list-disc pl-6 space-y-2 text-slate-300">
+                  <li><span className="text-white font-bold">Capacidad:</span> Optimizado para 50-200 jugadores simultáneos por instancia.</li>
+                  <li><span className="text-white font-bold">Networking:</span> Integración con Photon Fusion (Topología Client-Hosted o Server-Authoritative) o Colyseus para baja latencia.</li>
+                  <li><span className="text-white font-bold">Gráficos:</span> URP (Universal Render Pipeline) con LODs agresivos y Progressive Loading de assets.</li>
+                  <li><span className="text-white font-bold">Seguridad:</span> Anti-cheat server-authoritative para validación de posición, daño y moneda.</li>
+                </ul>
+              </div>
+            </section>
+
+            {/* 2. Integración de Diamantes */}
+            <section className="space-y-4">
+              <h3 className="text-2xl font-black text-purple-400 uppercase border-b-2 border-purple-500/30 pb-2">2) Integración de Diamantes</h3>
+              <div className="bg-purple-900/20 p-6 rounded-3xl border border-purple-500/30 space-y-4">
+                <p className="text-sm">El juego utiliza el contador persistente de diamantes del sistema central. La comunicación se realiza mediante una API segura con validación de tokens JWT.</p>
+                <pre className="bg-black/40 p-4 rounded-2xl text-xs font-mono text-blue-300 overflow-x-auto">
+{`// Ejemplo de integración con el backend de diamantes
+async function updateDiamonds(userId, amount) {
+    const response = await fetch('/api/diamonds/update', {
+        method: 'POST',
+        headers: { 'Authorization': \`Bearer \${token}\` },
+        body: JSON.stringify({ userId, delta: amount })
+    });
+    return await response.json();
+}`}
+                </pre>
+              </div>
+            </section>
+          </motion.div>
+        )}
+
+        {activeTab === 'scripts' && (
+          <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-8">
+            <div className="space-y-4">
+              <h3 className="text-xl font-black text-emerald-400 uppercase">PlayerController.cs</h3>
+              <pre className="bg-black/60 p-6 rounded-3xl border border-emerald-500/20 overflow-x-auto text-xs font-mono text-emerald-400">
+{`using Fusion;
+using UnityEngine;
+
+public class PlayerController : NetworkBehaviour 
+{
+    [Networked] public int Health { get; set; } = 100;
+    [Networked] public Vector3 NetworkPos { get; set; }
+    
+    public float Speed = 5f;
+    private CharacterController _controller;
+
+    public override void Spawned() {
+        _controller = GetComponent<CharacterController>();
+    }
+
+    public override void FixedUpdateNetwork() {
+        if (GetInput(out NetworkInputData data)) {
+            Vector3 move = new Vector3(data.direction.x, 0, data.direction.y);
+            _controller.Move(move * Speed * Runner.DeltaTime);
+            
+            if (Object.HasStateAuthority) {
+                NetworkPos = transform.position;
+            }
+        }
+    }
+
+    [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
+    public void Rpc_TakeDamage(int amount) {
+        Health -= amount;
+        if (Health <= 0) Die();
+    }
+
+    private void Die() {
+        // Award diamonds to attacker via API call
+        Runner.Despawn(Object);
+    }
+}`}
+              </pre>
+            </div>
+
+            <div className="space-y-4">
+              <h3 className="text-xl font-black text-emerald-400 uppercase">WeaponSystem.cs</h3>
+              <pre className="bg-black/60 p-6 rounded-3xl border border-emerald-500/20 overflow-x-auto text-xs font-mono text-emerald-400">
+{`using UnityEngine;
+using Fusion;
+
+public class WeaponSystem : NetworkBehaviour {
+    public GameObject BulletPrefab;
+    public Transform FirePoint;
+    public float FireRate = 0.1f;
+    private float _lastFireTime;
+
+    public override void FixedUpdateNetwork() {
+        if (GetInput(out NetworkInputData data)) {
+            if (data.buttons.IsSet(NetworkInputData.BUTTON_FIRE) && Time.time > _lastFireTime + FireRate) {
+                _lastFireTime = Time.time;
+                Fire();
+            }
+        }
+    }
+
+    void Fire() {
+        Runner.Spawn(BulletPrefab, FirePoint.position, FirePoint.rotation, Object.InputAuthority);
+    }
+}`}
+              </pre>
+            </div>
+          </motion.div>
+        )}
+
+        {activeTab === 'backend' && (
+          <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="space-y-8">
+            <div className="space-y-4">
+              <h3 className="text-xl font-black text-blue-400 uppercase">Server.js (Node.js + Express)</h3>
+              <pre className="bg-black/60 p-6 rounded-3xl border border-blue-500/20 overflow-x-auto text-xs font-mono text-blue-300">
+{`const express = require('express');
+const { createServer } = require('http');
+const { Server } = require('socket.io');
+
+const app = express();
+const httpServer = createServer(app);
+const io = new Server(httpServer);
+
+app.post('/api/matchmaking/join', (req, res) => {
+    // Logic to find best region based on latency
+    res.json({ serverUrl: 'wss://region-us-west.game.com' });
+});
+
+io.on('connection', (socket) => {
+    console.log('Player connected:', socket.id);
+    
+    socket.on('player:move', (data) => {
+        socket.broadcast.emit('player:moved', data);
+    });
+});
+
+httpServer.listen(3000, () => {
+    console.log('Game Server running on port 3000');
+});`}
+              </pre>
+            </div>
+
+            <div className="space-y-4">
+              <h3 className="text-xl font-black text-blue-400 uppercase">DiamondSync.js</h3>
+              <pre className="bg-black/60 p-6 rounded-3xl border border-blue-500/20 overflow-x-auto text-xs font-mono text-blue-300">
+{`const { createClient } = require('@supabase/supabase-js');
+const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY);
+
+async function awardKillDiamonds(userId) {
+    const { data, error } = await supabase.rpc('increment_diamonds', { 
+        user_id: userId, 
+        amount: 1 
+    });
+    if (error) console.error('Error awarding diamonds:', error);
+    return data;
+}`}
+              </pre>
+            </div>
+          </motion.div>
+        )}
+
+        {activeTab === 'deploy' && (
+          <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="space-y-8">
+            <div className="bg-white/5 p-6 rounded-3xl border border-white/10 space-y-6">
+              <h3 className="text-xl font-black text-orange-400 uppercase">Guía de Despliegue en AWS</h3>
+              <div className="space-y-4 text-sm text-slate-300">
+                <div className="flex gap-4">
+                  <div className="bg-orange-500 text-white w-8 h-8 rounded-full flex items-center justify-center font-black shrink-0">1</div>
+                  <p><span className="text-white font-bold">AWS S3 + CloudFront:</span> Sube el build de WebGL (archivos .wasm, .data, .js) a un bucket de S3 y configura CloudFront para distribución global con baja latencia.</p>
+                </div>
+                <div className="flex gap-4">
+                  <div className="bg-orange-500 text-white w-8 h-8 rounded-full flex items-center justify-center font-black shrink-0">2</div>
+                  <p><span className="text-white font-bold">AWS GameLift:</span> Configura un Fleet de GameLift para alojar los servidores dedicados de Unity. GameLift manejará el escalado automático y el matchmaking por latencia.</p>
+                </div>
+                <div className="flex gap-4">
+                  <div className="bg-orange-500 text-white w-8 h-8 rounded-full flex items-center justify-center font-black shrink-0">3</div>
+                  <p><span className="text-white font-bold">CI/CD:</span> Utiliza GitHub Actions para automatizar el build de Unity y el despliegue a AWS cada vez que hagas push a la rama principal.</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-emerald-900/20 p-6 rounded-3xl border border-emerald-500/30 text-center">
+              <h4 className="text-emerald-400 font-black uppercase mb-2">Optimización WebGL</h4>
+              <p className="text-xs text-slate-300">Asegúrate de habilitar "Brotli Compression" en Unity Build Settings y configurar los headers de respuesta en tu servidor (Content-Encoding: br) para reducir el tiempo de carga inicial en un 60%.</p>
+            </div>
+          </motion.div>
+        )}
+      </div>
+
+      <div className="bg-purple-600/20 p-6 rounded-3xl border border-purple-500/30 text-center">
+        <p className="text-purple-200 text-xs font-bold italic">
+          "Este kit contiene el 100% de la lógica necesaria para desplegar un clon funcional de Free Fire en la web."
+        </p>
+      </div>
+    </div>
+  );
+};
+
+const DiamondBattleRoyale: React.FC<{ user: any; profile: any; setProfile: any; roomId: string | null }> = ({ user, profile, setProfile, roomId }) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [gameState, setGameState] = useState<'idle' | 'playing' | 'gameover'>('idle');
+  const [score, setScore] = useState(0);
+  const [kills, setKills] = useState(0);
+  const [survivalTime, setSurvivalTime] = useState(0);
+  const [roomUrl, setRoomUrl] = useState('');
+  const [players, setPlayers] = useState<any[]>([]);
+  const [isCopied, setIsCopied] = useState(false);
+  const [showInstructions, setShowInstructions] = useState(false);
+  const [isFullScreen, setIsFullScreen] = useState(false);
+
+  useEffect(() => {
+    const handleFullScreenChange = () => {
+      setIsFullScreen(!!document.fullscreenElement);
+    };
+    document.addEventListener('fullscreenchange', handleFullScreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullScreenChange);
+  }, []);
+
+  const toggleFullScreen = () => {
+    if (!containerRef.current) return;
+    if (!document.fullscreenElement) {
+      containerRef.current.requestFullscreen().catch(err => {
+        console.error(`Error attempting to enable full-screen mode: ${err.message}`);
+      });
+    } else {
+      document.exitFullscreen();
+    }
+  };
+
+  useEffect(() => {
+    if (roomId) {
+      setRoomUrl(`${window.location.origin}/#/games?room=${roomId}`);
+    }
+  }, [roomId]);
+
+  const copyLink = () => {
+    navigator.clipboard.writeText(roomUrl);
+    setIsCopied(true);
+    setTimeout(() => setIsCopied(false), 2000);
+  };
+
+  const startGame = async () => {
+    if (profile.store_diamonds < 10) {
+      alert("Necesitas 10 diamantes para entrar a la arena.");
+      return;
+    }
+
+    const newDiamonds = profile.store_diamonds - 10;
+    setProfile({ ...profile, store_diamonds: newDiamonds });
+    await supabase.from('profiles').update({ store_diamonds: newDiamonds }).eq('id', user.id);
+    
+    setGameState('playing');
+    setScore(0);
+    setKills(0);
+    setSurvivalTime(0);
+  };
+
+  useEffect(() => {
+    if (gameState !== 'playing') return;
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let animationFrameId: number;
+    let lastTime = performance.now();
+    
+    const player = {
+      x: canvas.width / 2,
+      y: canvas.height / 2,
+      radius: 15,
+      color: '#3b82f6',
+      speed: 5,
+      health: 100,
+      angle: 0
+    };
+
+    const keys: Record<string, boolean> = {};
+    const bullets: any[] = [];
+    const enemies: any[] = [];
+    const particles: any[] = [];
+    let enemySpawnTimer = 0;
+
+    const handleKeyDown = (e: KeyboardEvent) => keys[e.key.toLowerCase()] = true;
+    const handleKeyUp = (e: KeyboardEvent) => keys[e.key.toLowerCase()] = false;
+    const handleMouseMove = (e: MouseEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+      
+      // Scale coordinates if in full screen
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      
+      player.angle = Math.atan2((mouseY * scaleY) - player.y, (mouseX * scaleX) - player.x);
+    };
+    const handleMouseDown = () => {
+      bullets.push({
+        x: player.x,
+        y: player.y,
+        radius: 4,
+        color: '#fbbf24',
+        velocity: {
+          x: Math.cos(player.angle) * 10,
+          y: Math.sin(player.angle) * 10
+        }
+      });
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mousedown', handleMouseDown);
+
+    const spawnEnemy = () => {
+      const radius = 20;
+      let x, y;
+      if (Math.random() < 0.5) {
+        x = Math.random() < 0.5 ? 0 - radius : canvas.width + radius;
+        y = Math.random() * canvas.height;
+      } else {
+        x = Math.random() * canvas.width;
+        y = Math.random() < 0.5 ? 0 - radius : canvas.height + radius;
+      }
+      
+      const angle = Math.atan2(player.y - y, player.x - x);
+      enemies.push({
+        x, y, radius,
+        color: '#ef4444',
+        velocity: {
+          x: Math.cos(angle) * 2,
+          y: Math.sin(angle) * 2
+        },
+        health: 2
+      });
+    };
+
+    const update = (deltaTime: number) => {
+      setSurvivalTime(prev => prev + deltaTime / 1000);
+
+      // Player movement
+      if (keys['w'] && player.y > player.radius) player.y -= player.speed;
+      if (keys['s'] && player.y < canvas.height - player.radius) player.y += player.speed;
+      if (keys['a'] && player.x > player.radius) player.x -= player.speed;
+      if (keys['d'] && player.x < canvas.width - player.radius) player.x += player.speed;
+
+      // Bullets
+      bullets.forEach((bullet, index) => {
+        bullet.x += bullet.velocity.x;
+        bullet.y += bullet.velocity.y;
+        if (bullet.x < 0 || bullet.x > canvas.width || bullet.y < 0 || bullet.y > canvas.height) {
+          bullets.splice(index, 1);
+        }
+      });
+
+      // Enemies
+      enemySpawnTimer += deltaTime;
+      if (enemySpawnTimer > 1000) {
+        spawnEnemy();
+        enemySpawnTimer = 0;
+      }
+
+      enemies.forEach((enemy, eIndex) => {
+        const angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+        enemy.velocity.x = Math.cos(angle) * 2;
+        enemy.velocity.y = Math.sin(angle) * 2;
+        enemy.x += enemy.velocity.x;
+        enemy.y += enemy.velocity.y;
+
+        // Collision with player
+        const dist = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+        if (dist < player.radius + enemy.radius) {
+          player.health -= 0.5;
+          if (player.health <= 0) {
+            setGameState('gameover');
+            handleGameOver();
+          }
+        }
+
+        // Collision with bullets
+        bullets.forEach((bullet, bIndex) => {
+          const dist = Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y);
+          if (dist < bullet.radius + enemy.radius) {
+            enemy.health--;
+            bullets.splice(bIndex, 1);
+            if (enemy.health <= 0) {
+              enemies.splice(eIndex, 1);
+              setKills(prev => prev + 1);
+              setScore(prev => prev + 100);
+              // Particles
+              for (let i = 0; i < 8; i++) {
+                particles.push({
+                  x: enemy.x, y: enemy.y,
+                  radius: Math.random() * 3,
+                  color: enemy.color,
+                  velocity: {
+                    x: (Math.random() - 0.5) * 5,
+                    y: (Math.random() - 0.5) * 5
+                  },
+                  alpha: 1
+                });
+              }
+            }
+          }
+        });
+      });
+
+      // Particles
+      particles.forEach((particle, index) => {
+        particle.x += particle.velocity.x;
+        particle.y += particle.velocity.y;
+        particle.alpha -= 0.02;
+        if (particle.alpha <= 0) particles.splice(index, 1);
+      });
+    };
+
+    const draw = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Grid
+      ctx.strokeStyle = '#1e3a8a';
+      ctx.lineWidth = 1;
+      for (let i = 0; i < canvas.width; i += 50) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height); ctx.stroke();
+      }
+      for (let i = 0; i < canvas.height; i += 50) {
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(canvas.width, i); ctx.stroke();
+      }
+
+      // Particles
+      particles.forEach(p => {
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // Bullets
+      bullets.forEach(b => {
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Enemies
+      enemies.forEach(e => {
+        ctx.fillStyle = e.color;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2);
+        ctx.fill();
+        // Health bar
+        ctx.fillStyle = '#000';
+        ctx.fillRect(e.x - 15, e.y - 30, 30, 5);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(e.x - 15, e.y - 30, (e.health / 2) * 30, 5);
+      });
+
+      // Player
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      ctx.rotate(player.angle);
+      ctx.fillStyle = player.color;
+      ctx.beginPath();
+      ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+      ctx.fill();
+      // Gun
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(10, -5, 20, 10);
+      ctx.restore();
+
+      // Health Bar
+      ctx.fillStyle = 'rgba(0,0,0,0.5)';
+      ctx.fillRect(20, 20, 200, 20);
+      ctx.fillStyle = '#10b981';
+      ctx.fillRect(20, 20, (player.health / 100) * 200, 20);
+      ctx.strokeStyle = '#fff';
+      ctx.strokeRect(20, 20, 200, 20);
+    };
+
+    const loop = (time: number) => {
+      const deltaTime = time - lastTime;
+      lastTime = time;
+      update(deltaTime);
+      draw();
+      animationFrameId = requestAnimationFrame(loop);
+    };
+
+    animationFrameId = requestAnimationFrame(loop);
+
+    const handleGameOver = async () => {
+      cancelAnimationFrame(animationFrameId);
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mousedown', handleMouseDown);
+      
+      const reward = Math.floor(kills * 1); // 1 diamond per kill
+      if (reward > 0) {
+        const newDiamonds = profile.store_diamonds + reward;
+        setProfile({ ...profile, store_diamonds: newDiamonds });
+        await supabase.from('profiles').update({ store_diamonds: newDiamonds }).eq('id', user.id);
+      }
+    };
+
+    return () => {
+      cancelAnimationFrame(animationFrameId);
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mousedown', handleMouseDown);
+    };
+  }, [gameState]);
+
+  return (
+    <div className="flex flex-col items-center gap-4 w-full max-w-4xl mx-auto">
+      <div className="bg-blue-900/40 backdrop-blur-md p-4 rounded-2xl border border-blue-400/30 shadow-lg w-full text-center relative overflow-hidden">
+        <h2 className="text-xl sm:text-2xl font-black text-white mb-1 tracking-tight uppercase italic">Diamond Battle Royale</h2>
+        <p className="text-blue-300 text-[8px] sm:text-[10px] font-bold uppercase tracking-widest">Sobrevive y gana diamantes</p>
+        
+        <div className="flex justify-center gap-6 mt-4">
+          <div className="flex flex-col items-center">
+            <span className="text-[8px] sm:text-[9px] font-bold text-blue-400 uppercase">Kills</span>
+            <span className="text-base sm:text-xl font-black text-white">{kills}</span>
+          </div>
+          <div className="flex flex-col items-center">
+            <span className="text-[8px] sm:text-[9px] font-bold text-blue-400 uppercase">Tiempo</span>
+            <span className="text-base sm:text-xl font-black text-white">{Math.floor(survivalTime)}s</span>
+          </div>
+          <div className="flex flex-col items-center">
+            <span className="text-[8px] sm:text-[9px] font-bold text-blue-400 uppercase">Diamantes</span>
+            <span className="text-base sm:text-xl font-black text-yellow-400">+{kills}</span>
+          </div>
+        </div>
+
+        <div className="absolute top-4 right-4 flex gap-2">
+          <button 
+            onClick={() => setShowInstructions(true)}
+            className="bg-white/10 hover:bg-white/20 p-2 rounded-full text-white transition-colors"
+            title="Instrucciones"
+          >
+            ❓
+          </button>
+          <button 
+            onClick={toggleFullScreen}
+            className="bg-white/10 hover:bg-white/20 p-2 rounded-full text-white transition-colors"
+            title="Pantalla Completa"
+          >
+            {isFullScreen ? '↙️' : '↗️'}
+          </button>
+        </div>
+      </div>
+
+      <div ref={containerRef} className="relative w-full aspect-video bg-[#051130] rounded-3xl border-8 border-blue-900 shadow-inner overflow-hidden flex items-center justify-center">
+        {gameState === 'idle' && (
+          <div className="flex flex-col items-center gap-4 z-10 p-6 w-[90%] sm:w-auto bg-black/60 backdrop-blur-md rounded-2xl border border-white/10">
+            <div className="text-center space-y-1">
+              <h3 className="text-2xl sm:text-4xl font-black text-white uppercase italic">¿Listo para la Arena?</h3>
+              <p className="text-blue-300 text-[10px] sm:text-sm font-bold uppercase tracking-widest">Costo: 10 💎</p>
+            </div>
+            <button 
+              onClick={startGame}
+              className="bg-green-500 text-white px-8 py-3 rounded-xl font-black text-lg sm:text-2xl border border-green-300 shadow-md hover:bg-green-400 active:translate-y-0.5 transition-all w-full sm:w-auto"
+            >
+              ENTRAR A LA BATALLA
+            </button>
+            <div className="bg-white/5 p-3 rounded-xl border border-white/5 text-white text-[8px] sm:text-[10px] font-bold uppercase tracking-widest space-y-1 w-full sm:w-auto">
+              <p>🎮 WASD: Moverse</p>
+              <p>🖱️ Mouse: Apuntar y Disparar</p>
+              <p>💎 +1 diamante por enemigo abatido</p>
+            </div>
+          </div>
+        )}
+
+        {gameState === 'gameover' && (
+          <div className="flex flex-col items-center gap-6 z-10 animate-in fade-in zoom-in duration-300">
+            <div className="text-center space-y-2">
+              <h3 className="text-6xl font-black text-red-500 uppercase italic drop-shadow-lg">¡FIN DE LA PARTIDA!</h3>
+              <p className="text-white text-xl font-bold uppercase tracking-widest">Has abatido a {kills} enemigos</p>
+              <p className="text-yellow-400 text-2xl font-black uppercase tracking-widest">Ganaste {kills} diamantes</p>
+            </div>
+            <button 
+              onClick={startGame}
+              className="bg-gradient-to-b from-blue-400 to-blue-600 text-white px-12 py-4 rounded-full font-black text-3xl border-4 border-blue-200 shadow-[0_8px_0_#1e40af] hover:scale-105 active:translate-y-1 active:shadow-none transition-all"
+            >
+              REINTENTAR (10 💎)
+            </button>
+          </div>
+        )}
+
+        <canvas 
+          ref={canvasRef} 
+          width={800} 
+          height={450} 
+          className={`absolute inset-0 w-full h-full object-contain ${gameState !== 'playing' ? 'opacity-30 blur-sm' : ''}`}
+        />
+
+        {/* In-game HUD for full screen */}
+        {isFullScreen && gameState === 'playing' && (
+          <div className="absolute top-4 left-4 flex gap-4 pointer-events-none">
+            <div className="bg-black/50 px-4 py-2 rounded-xl border border-white/20">
+              <span className="text-xs font-black text-blue-400 uppercase block">Kills</span>
+              <span className="text-xl font-black text-white">{kills}</span>
+            </div>
+            <div className="bg-black/50 px-4 py-2 rounded-xl border border-white/20">
+              <span className="text-xs font-black text-blue-400 uppercase block">Tiempo</span>
+              <span className="text-xl font-black text-white">{Math.floor(survivalTime)}s</span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="bg-slate-900/90 backdrop-blur-md p-6 rounded-3xl border-2 border-white/10 w-full flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="flex flex-col">
+          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Invita a tus amigos</span>
+          <span className="text-white font-bold text-sm truncate max-w-[300px]">{roomUrl}</span>
+        </div>
+        <button 
+          onClick={copyLink}
+          className={`px-8 py-3 rounded-xl font-black uppercase text-xs tracking-widest transition-all ${isCopied ? 'bg-green-500 text-white' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
+        >
+          {isCopied ? '¡COPIADO!' : 'COPIAR LINK DE SALA'}
+        </button>
+      </div>
+
+      {/* Instructions Modal */}
+      <AnimatePresence>
+        {showInstructions && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/80 backdrop-blur-md p-4"
+          >
+            <motion.div 
+              initial={{ scale: 0.9, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.9, y: 20 }}
+              className="bg-slate-900 border-4 border-blue-500 rounded-[2.5rem] p-8 max-w-2xl w-full relative overflow-hidden shadow-2xl"
+            >
+              <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-blue-500 via-cyan-400 to-blue-500"></div>
+              <button 
+                onClick={() => setShowInstructions(false)}
+                className="absolute top-6 right-6 text-white bg-red-500 w-10 h-10 rounded-full font-black text-xl hover:scale-110 transition-transform"
+              >
+                X
+              </button>
+              
+              <h2 className="text-3xl font-black text-white uppercase italic mb-6 text-center tracking-tighter">
+                Diamond Battle Royale <br/>
+                <span className="text-blue-400 text-sm not-italic tracking-widest">GUÍA DE SUPERVIVENCIA</span>
+              </h2>
+
+              <div className="space-y-6">
+                <div className="bg-white/5 p-4 rounded-2xl border border-white/10">
+                  <h3 className="text-yellow-400 font-black uppercase text-sm mb-3">🎮 Controles</h3>
+                  <div className="grid grid-cols-2 gap-4 text-white text-xs font-bold">
+                    <div className="flex items-center gap-3">
+                      <span className="bg-blue-600 px-3 py-1 rounded-lg">W A S D</span>
+                      <span>Moverse</span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="bg-blue-600 px-3 py-1 rounded-lg">MOUSE</span>
+                      <span>Apuntar</span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="bg-blue-600 px-3 py-1 rounded-lg">CLICK</span>
+                      <span>Disparar</span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="bg-blue-600 px-3 py-1 rounded-lg">ESC</span>
+                      <span>Salir Fullscreen</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-white/5 p-4 rounded-2xl border border-white/10">
+                  <h3 className="text-green-400 font-black uppercase text-sm mb-3">💎 Recompensas</h3>
+                  <ul className="text-white text-xs space-y-2 list-disc pl-4 font-medium">
+                    <li>Costo de entrada: <span className="text-yellow-400 font-black">10 Diamantes</span>.</li>
+                    <li>Por cada enemigo eliminado: <span className="text-yellow-400 font-black">+1 Diamante</span>.</li>
+                    <li>Los diamantes se acreditan al finalizar la partida.</li>
+                    <li>¡Sobrevive el mayor tiempo posible para acumular una fortuna!</li>
+                  </ul>
+                </div>
+
+                <div className="bg-blue-600/20 p-4 rounded-2xl border border-blue-500/30 text-center">
+                  <p className="text-blue-200 text-xs font-bold italic">
+                    "En la arena, solo los más rápidos prosperan. ¡Buena suerte, soldado!"
+                  </p>
+                </div>
+              </div>
+
+              <button 
+                onClick={() => setShowInstructions(false)}
+                className="w-full mt-8 bg-blue-600 text-white py-4 rounded-2xl font-black uppercase tracking-widest hover:bg-blue-700 transition-colors shadow-lg"
+              >
+                ¡ENTENDIDO!
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

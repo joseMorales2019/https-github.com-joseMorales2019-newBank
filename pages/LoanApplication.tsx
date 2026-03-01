@@ -24,6 +24,11 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
+  const sanitizeInput = (val: string) => {
+    if (typeof val !== 'string') return '';
+    return val.replace(/[<>"';%()]/g, '').trim();
+  };
+
   // Calcular capacidad máxima de préstamo según diamantes
   const maxPossibleAmount = Math.max(25, Math.min(75, Math.floor(userDiamonds / 100) * 25));
 
@@ -240,7 +245,7 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
         due_date: new Date(paymentDate + 'T12:00:00').toISOString(),
         approved_at: isAutoApproved ? new Date().toISOString() : null,
         analysis_score: analysis?.confidence_score,
-        analysis_summary: analysis?.summary
+        analysis_summary: sanitizeInput(analysis?.summary || '')
       }).select().single();
 
       if (loanError) throw loanError;
@@ -488,7 +493,7 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
                   onClick={() => setUseExistingDui(!useExistingDui)}
                   className={`cursor-pointer group relative overflow-hidden rounded-xl border-2 transition-all ${useExistingDui ? 'border-blue-500 ring-4 ring-blue-50 shadow-lg' : 'border-slate-200 hover:border-blue-300'}`}
                 >
-                  <img src={user.dui_url} alt="DUI Registrado" className="w-full h-32 object-cover transition group-hover:scale-105" />
+                  <img src={user.dui_url || undefined} alt="DUI Registrado" className="w-full h-32 object-cover transition group-hover:scale-105" />
                   <div className="absolute inset-0 bg-black/20 flex flex-col justify-end p-2">
                      <span className="text-[8px] font-black text-white uppercase bg-blue-600 px-2 py-0.5 rounded w-fit">DUI Registrado</span>
                   </div>

@@ -29,8 +29,26 @@ export interface UserProfile {
   pref_location_count: number;
   feedback_count: number;
   // Campos de perfil y especialidad
-  profile_type: 'invitado' | 'estudiante' | 'especialista' | 'inversionista' | 'MYPE' | 'jugador';
+  profile_type: 'invitado' | 'estudiante' | 'especialista' | 'inversionista' | 'MYPE' | 'jugador' | 'ayudame';
   specialist_metadata?: any;
+}
+
+export type HelpRequestStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'COMPLETED';
+
+export interface HelpRequest {
+  id: string;
+  requester_id: string;
+  specialist_id: string;
+  document_url: string;
+  modification_notes: string;
+  offered_diamonds: number;
+  status: HelpRequestStatus;
+  modified_document_url?: string;
+  specialist_observations?: string;
+  created_at: string;
+  updated_at: string;
+  requester?: UserProfile;
+  specialist?: UserProfile;
 }
 
 export interface Loan {
