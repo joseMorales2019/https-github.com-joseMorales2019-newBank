@@ -1087,11 +1087,11 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
             </div>
           </div>
 
-          <div className="flex flex-col items-center absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 z-20">
-            <div className="bg-yellow-500 px-4 sm:px-8 py-1 rounded-t-xl border-x border-t border-yellow-200 shadow-md">
-              <h1 className="text-[10px] sm:text-lg font-black text-red-600 uppercase tracking-wider">GANANCIA</h1>
+          <div className="flex flex-col items-center z-20 mx-1">
+            <div className="bg-yellow-500 px-2 sm:px-8 py-1 rounded-t-xl border-x border-t border-yellow-200 shadow-md">
+              <h1 className="text-[8px] sm:text-lg font-black text-red-600 uppercase tracking-wider">GANANCIA</h1>
             </div>
-            <div className="bg-yellow-600 px-4 sm:px-8 py-0.5 rounded-b-xl border-x border-b border-yellow-200 shadow-sm -mt-0.5 min-w-[60px] sm:min-w-[100px] text-center">
+            <div className="bg-yellow-600 px-2 sm:px-8 py-0.5 rounded-b-xl border-x border-b border-yellow-200 shadow-sm -mt-0.5 min-w-[50px] sm:min-w-[100px] text-center">
               <span className="text-white font-black text-xs sm:text-xl">{winAmount > 0 ? winAmount : '---'}</span>
             </div>
           </div>
