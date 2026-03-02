@@ -570,9 +570,19 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
       setAutoSpins(prev => prev - 1);
     }
 
-    const newReels = Array(5).fill(null).map(() => 
+    let newReels = Array(5).fill(null).map(() => 
       Array(3).fill(null).map(() => SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)])
     );
+
+    // Si es admin, 90% de probabilidad de forzar una línea ganadora
+    if (user.is_admin && Math.random() < 0.90) {
+      const winningSymbol = SYMBOLS[Math.floor(Math.random() * (SYMBOLS.length - 2))]; // Evitar bomba o scatter como símbolo principal
+      const lineToWin = PAYLINES[Math.floor(Math.random() * PAYLINES.length)];
+      
+      for (let i = 0; i < 5; i++) {
+        newReels[i][lineToWin[i]] = winningSymbol;
+      }
+    }
 
     const spinDuration = 2000;
     
@@ -673,16 +683,18 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
       }
     });
 
-    // CAP WINNINGS TO 25% OF MACHINE BALANCE
-    const maxAllowedWin = machineBalance * 0.25;
+    // CAP WINNINGS TO 25% OF MACHINE BALANCE (50% for admins)
+    const maxAllowedWin = user.is_admin ? machineBalance * 0.50 : machineBalance * 0.25;
     if (totalWin > maxAllowedWin) {
       totalWin = Math.floor(maxAllowedWin);
     }
 
-    // NEW CAP: Win <= 25% of User's starting balance for this spin
-    const userBalanceCap = initialBalance * 0.25;
-    if (totalWin > userBalanceCap) {
-      totalWin = Math.floor(userBalanceCap);
+    // NEW CAP: Win <= 25% of User's starting balance for this spin (Admins bypass this cap)
+    if (!user.is_admin) {
+      const userBalanceCap = initialBalance * 0.25;
+      if (totalWin > userBalanceCap) {
+        totalWin = Math.floor(userBalanceCap);
+      }
     }
 
     if (totalWin > 0 || scatterCount >= 3 || hasBomb) {
@@ -1078,7 +1090,7 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
             <div className="bg-red-600/80 px-3 py-1 rounded-full border border-red-400/30 flex items-center gap-2">
               <div className="flex flex-col items-center">
                 <span className="text-white font-bold text-[7px] sm:text-[9px] uppercase leading-none">APUESTA</span>
-                <span className="text-yellow-300 font-black text-[10px] sm:text-sm leading-none">{totalBet}</span>
+                <span className="text-yellow-300 font-black text-[10px] sm:text-sm leading-none flex items-center gap-1">{totalBet} <span className="text-[8px] sm:text-xs">💎</span></span>
               </div>
               <div className="flex items-center gap-1">
                 <button onClick={() => changeBet(-1)} disabled={spinning || totalBet <= 5} className="w-4 h-4 sm:w-6 sm:h-6 bg-black/20 rounded-full text-white font-black flex items-center justify-center hover:bg-black/40 disabled:opacity-50 text-[10px] sm:text-xs">-</button>
@@ -1099,7 +1111,7 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
           <div className="flex items-center gap-2">
             <div className="bg-green-600/80 px-3 py-1 rounded-full border border-green-400/30 flex flex-col items-center">
               <span className="text-white font-bold text-[7px] sm:text-[9px] uppercase leading-none">SALDO</span>
-              <span className="text-yellow-300 font-black text-[10px] sm:text-sm leading-none">{displayDiamonds}</span>
+              <span className="text-yellow-300 font-black text-[10px] sm:text-sm leading-none flex items-center gap-1">{displayDiamonds} <span className="text-[8px] sm:text-xs">💎</span></span>
             </div>
             <button 
               onClick={toggleFullScreenSlots}
@@ -1118,6 +1130,7 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
             <div className="flex items-center gap-2">
               <span className="text-lg sm:text-2xl">💎</span>
               <span className="text-cyan-400 font-black text-base sm:text-3xl">{machineBalance.toLocaleString()}</span>
+              <span className="text-green-400 font-bold text-[10px] sm:text-sm ml-1">(${(machineBalance * 0.25).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})</span>
             </div>
           </div>
         </div>
@@ -1143,7 +1156,7 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
                             ? 'bg-red-500/30 scale-105 z-10 border border-red-400/50'
                             : isCasi
                               ? 'bg-orange-500/30 scale-105 z-10 border border-orange-300/50'
-                              : 'bg-yellow-400/30 scale-105 z-10 border border-yellow-300/50' 
+                              : 'bg-yellow-400/40 scale-110 z-10 border-2 border-yellow-400 shadow-[0_0_25px_rgba(250,204,21,0.9)] animate-pulse' 
                           : isDimmed 
                             ? 'opacity-20' 
                             : 'bg-white/5'
@@ -1156,7 +1169,7 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
                           animate={{ scale: 1, opacity: 1 }}
                           className="absolute inset-0 flex items-center justify-center z-20 pointer-events-none"
                         >
-                          <span className={`font-black text-[9px] sm:text-lg px-2 py-0.5 rounded-full shadow-sm ${winningPos.isBomb ? 'bg-red-600 text-white' : isCasi ? 'bg-orange-500 text-white' : 'bg-green-500 text-white'}`}>
+                          <span className={`font-black text-[10px] sm:text-xl px-3 py-1 rounded-full shadow-lg border-2 ${winningPos.isBomb ? 'bg-red-600 text-white border-red-400' : isCasi ? 'bg-orange-500 text-white border-orange-300' : 'bg-green-500 text-white border-green-300'}`}>
                             {winningPos.text || `+${winningPos.amount}`}
                           </span>
                         </motion.div>
