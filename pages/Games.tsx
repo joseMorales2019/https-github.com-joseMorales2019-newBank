@@ -1233,6 +1233,12 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
             </button>
           </div>
         </div>
+
+        <div className="mt-4 text-center bg-blue-900/40 backdrop-blur-md p-3 rounded-xl border border-blue-400/30">
+          <p className="text-white text-[10px] sm:text-xs font-bold opacity-90 uppercase tracking-wider">
+            puedes retirar tus ganancias desde la sección cobros y se te transferirán en menos de 24 horas
+          </p>
+        </div>
         </div>
       ) : currentGame === 'battle' ? (
         <DiamondBattleRoyale user={user} profile={profile} setProfile={setProfile} roomId={battleRoomId} />
