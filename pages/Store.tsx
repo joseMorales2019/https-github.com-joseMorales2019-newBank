@@ -306,7 +306,7 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
               className="w-16 h-16 object-contain relative z-10 drop-shadow-[0_0_15px_rgba(59,130,246,1)]"
             />
           </div>
-          <h3 className="text-sm font-black uppercase text-slate-900 mb-1">Diamante de Crédito</h3>
+          <h3 className="text-sm font-black uppercase text-slate-900 mb-1">Diamante</h3>
           <p className="text-[9px] font-bold text-slate-500 mb-3 leading-tight flex-grow">
             Obtén <span className="text-blue-600 font-black">20 diamantes</span> para usar en la plataforma.
           </p>
@@ -325,7 +325,7 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
               className="w-16 h-16 object-contain relative z-10 drop-shadow-[0_0_15px_rgba(59,130,246,1)]"
             />
           </div>
-          <h3 className="text-sm font-black uppercase text-slate-900 mb-1">Diamante de Crédito</h3>
+          <h3 className="text-sm font-black uppercase text-slate-900 mb-1">Diamante</h3>
           <p className="text-[9px] font-bold text-slate-500 mb-3 leading-tight flex-grow">
             Obtén <span className="text-blue-600 font-black">100 diamantes</span> de microcrédito por 25 dólares. 
             Habilita la opción de realizar un <span className="text-slate-900 font-black">préstamo de 25 dólares</span> con una tasa de interés del 20%.

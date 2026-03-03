@@ -944,7 +944,7 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
                       className="w-12 h-12 object-contain relative z-10"
                     />
                   </div>
-                  <h3 className="text-xs font-black uppercase text-slate-900 mb-1">Diamante de Crédito</h3>
+                  <h3 className="text-xs font-black uppercase text-slate-900 mb-1">Diamante</h3>
                   <p className="text-[8px] font-bold text-slate-500 mb-2 leading-tight">Obtén 20 diamantes para seguir jugando.</p>
                   <div className="text-lg font-black text-blue-600 mb-2">$5.00</div>
                   <WompiWidget urlPago="https://pagos.wompi.sv/IntentoPago/Redirect?id=bcc4870c-7acc-40f6-ac40-b27b782e64a5&esWidget=1" />
@@ -960,7 +960,7 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
                       className="w-12 h-12 object-contain relative z-10"
                     />
                   </div>
-                  <h3 className="text-xs font-black uppercase text-slate-900 mb-1">Diamante de Crédito</h3>
+                  <h3 className="text-xs font-black uppercase text-slate-900 mb-1">Diamante</h3>
                   <p className="text-[8px] font-bold text-slate-500 mb-2 leading-tight">Obtén 100 diamantes de microcrédito.</p>
                   <div className="text-lg font-black text-blue-600 mb-2">$25.00</div>
                   <WompiWidget urlPago="https://pagos.wompi.sv/IntentoPago/Redirect?id=0c791599-d163-4cde-b410-1865c1d7e04b&esWidget=1" />

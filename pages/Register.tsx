@@ -103,18 +103,19 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
 
   const isStep1Valid = 
     profileType !== null &&
+    validateFullName(formData.fullName) &&
+    validateDui(formData.dui) &&
+    validateEmail(formData.email) &&
+    formData.password.length >= 4 &&
     ((profileType === 'invitado' || profileType === 'jugador' || profileType === 'ayudame')
-      ? (validateDui(formData.dui) && validateEmail(formData.email) && formData.password.length >= 4)
-      : (validateFullName(formData.fullName) &&
-         validateDui(formData.dui) &&
-         validateEmail(formData.email) &&
-         validatePhone(formData.phone) &&
+      ? true
+      : (validatePhone(formData.phone) &&
          (profileType === 'especialista' ? specialistData.professional_title.trim().length > 0 : true))
     );
 
   useEffect(() => {
     let score = 0;
-    if ((profileType === 'invitado' || profileType === 'jugador' || profileType === 'ayudame') && validateDui(formData.dui) && validateEmail(formData.email) && formData.password.length >= 4) {
+    if ((profileType === 'invitado' || profileType === 'jugador' || profileType === 'ayudame') && validateFullName(formData.fullName) && validateDui(formData.dui) && validateEmail(formData.email) && formData.password.length >= 4) {
       score = 300;
     } else {
       if (files.dui) score += 100;
@@ -265,7 +266,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
       }
 
       const { data: newProfile, error: profErr } = await supabase.from('profiles').insert({
-        full_name: sanitizeInput(formData.fullName) || (profileType === 'jugador' ? 'Jugador' : (profileType === 'ayudame' ? 'Ayúdame' : 'Invitado')), 
+        full_name: sanitizeInput(formData.fullName), 
         dui: sanitizeInput(formData.dui), 
         password: (profileType === 'invitado' || profileType === 'jugador' || profileType === 'ayudame') ? formData.password : sanitizeInput(formData.dui), 
         email: sanitizeInput(formData.email), 
@@ -342,12 +343,12 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                   <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl">
                     <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Indicaciones de Validación:</h4>
                     <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-[9px] text-slate-400 font-bold">
+                      <li className={validateFullName(formData.fullName) ? 'text-green-600' : ''}>• Nombre: Al menos 2 palabras, sin números</li>
                       <li className={validateDui(formData.dui) ? 'text-green-600' : ''}>• DUI: 8 números, guión y 1 número (00000000-0)</li>
                       <li className={validateEmail(formData.email) ? 'text-green-600' : ''}>• Correo: Debe incluir un símbolo '@'</li>
                       <li className={formData.password.length >= 4 ? 'text-green-600' : ''}>• Contraseña: Al menos 4 caracteres</li>
                       {profileType !== 'invitado' && profileType !== 'jugador' && profileType !== 'ayudame' && (
                         <>
-                          <li className={validateFullName(formData.fullName) ? 'text-green-600' : ''}>• Nombre: Al menos 2 palabras, sin números</li>
                           <li className={validatePhone(formData.phone) ? 'text-green-600' : ''}>• Teléfono: 4 números, guión y 4 números (0000-0000)</li>
                         </>
                       )}
@@ -405,14 +406,12 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                   </div>
 
                   <div className="space-y-4">
-                    {profileType !== 'invitado' && profileType !== 'jugador' && profileType !== 'ayudame' && (
-                      <>
-                        <input type="text" placeholder="Nombre Completo" className={`w-full px-4 py-3 rounded-xl border font-bold ${formData.fullName && !validateFullName(formData.fullName) ? 'border-red-500' : 'border-slate-200'}`} value={formData.fullName} onChange={e => setFormData({...formData, fullName: e.target.value})} />
-                        {formData.fullName && !validateFullName(formData.fullName) && (
-                          <p className="text-[10px] text-red-500 font-bold mt-[-12px] ml-1 mb-2">Mínimo 2 palabras y solo letras.</p>
-                        )}
-                      </>
-                    )}
+                    <>
+                      <input type="text" placeholder="Nombre Completo" className={`w-full px-4 py-3 rounded-xl border font-bold ${formData.fullName && !validateFullName(formData.fullName) ? 'border-red-500' : 'border-slate-200'}`} value={formData.fullName} onChange={e => setFormData({...formData, fullName: e.target.value})} />
+                      {formData.fullName && !validateFullName(formData.fullName) && (
+                        <p className="text-[10px] text-red-500 font-bold mt-[-12px] ml-1 mb-2">Mínimo 2 palabras y solo letras.</p>
+                      )}
+                    </>
                     <input type="text" placeholder="DUI (00000000-0)" className={`w-full px-4 py-3 rounded-xl border font-bold ${formData.dui && !validateDui(formData.dui) ? 'border-red-500' : 'border-slate-200'}`} value={formData.dui} onChange={e => setFormData({...formData, dui: e.target.value})} />
                     {formData.dui && !validateDui(formData.dui) && (
                       <p className="text-[10px] text-red-500 font-bold mt-[-12px] ml-1 mb-2">Formato requerido: 00000000-0</p>
