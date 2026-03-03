@@ -419,65 +419,98 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
           </div>
         </div>
 
-        <div className="bg-white rounded-[2rem] sm:rounded-[3rem] shadow-2xl border overflow-hidden relative min-h-[400px] sm:min-h-[600px] flex items-center justify-center">
-          {loadingMap ? <div className="animate-pulse font-black uppercase opacity-30">Cargando Red...</div> : (
-            <div className="w-full h-full p-4 flex items-center justify-center">
-              <svg viewBox="0 0 800 600" className="w-full h-auto max-w-full" xmlns="http://www.w3.org/2000/svg">
+        <div className="bg-slate-900 rounded-[2rem] sm:rounded-[3rem] shadow-2xl border border-slate-800 overflow-hidden relative min-h-[400px] sm:min-h-[600px] flex items-center justify-center">
+          <div className="absolute inset-0 bg-[linear-gradient(to_right,#1e293b_1px,transparent_1px),linear-gradient(to_bottom,#1e293b_1px,transparent_1px)] bg-[size:40px_40px] opacity-30"></div>
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-transparent to-slate-900 pointer-events-none"></div>
+          {loadingMap ? <div className="animate-pulse font-black uppercase text-blue-500 tracking-widest z-10">Inicializando Red Global...</div> : (
+            <div className="w-full h-full p-4 flex items-center justify-center relative z-10">
+              <svg viewBox="0 0 800 600" className="w-full h-auto max-w-full drop-shadow-2xl" xmlns="http://www.w3.org/2000/svg">
                 <defs>
+                  <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+                    <feGaussianBlur stdDeviation="6" result="blur" />
+                    <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                  </filter>
+                  <filter id="nodeGlow" x="-20%" y="-20%" width="140%" height="140%">
+                    <feGaussianBlur stdDeviation="4" result="blur" />
+                    <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                  </filter>
                   {nodes.map(node => (
                     <pattern key={`p-${node.id}`} id={`img-${node.id}`} patternUnits="objectBoundingBox" width="1" height="1">
-                      <image href={node.image || `https://ui-avatars.com/api/?name=${node.name}`} x="0" y="0" width="60" height="60" preserveAspectRatio="xMidYMid slice" style={{ filter: 'blur(4px)' }} />
+                      <image href={node.image || `https://ui-avatars.com/api/?name=${node.name}&background=random`} x="0" y="0" width="60" height="60" preserveAspectRatio="xMidYMid slice" style={{ filter: 'blur(4px)' }} />
                     </pattern>
                   ))}
                 </defs>
                 {edges.map((edge, i) => {
                   const s = nodes.find(n => n.id === edge.source); const t = nodes.find(n => n.id === edge.target);
                   if (!s || !t) return null;
-                  return <line key={i} x1={s.x} y1={s.y} x2={t.x} y2={t.y} stroke={isEdgeVisible(edge) ? "#3b82f6" : "#e2e8f0"} strokeWidth={isEdgeVisible(edge) ? "2" : "0.5"} style={{ opacity: isEdgeVisible(edge) ? 0.8 : 0.1 }} />;
+                  const isVisible = isEdgeVisible(edge);
+                  return (
+                    <g key={i}>
+                      <line x1={s.x} y1={s.y} x2={t.x} y2={t.y} stroke={isVisible ? "#3b82f6" : "#334155"} strokeWidth={isVisible ? "2" : "1"} style={{ opacity: isVisible ? 0.6 : 0.2 }} filter={isVisible ? "url(#glow)" : ""} />
+                      {isVisible && (
+                        <circle r="3" fill="#60a5fa" filter="url(#glow)">
+                          <animateMotion dur={`${2 + (i % 3)}s`} repeatCount="indefinite" path={`M ${s.x} ${s.y} L ${t.x} ${t.y}`} />
+                        </circle>
+                      )}
+                    </g>
+                  );
                 })}
-                {nodes.map(node => (
-                  <g key={node.id} transform={`translate(${node.x}, ${node.y})`} className="cursor-pointer" onMouseDown={() => setFocusedNodeId(node.id)} onMouseUp={() => setFocusedNodeId(null)} style={{ opacity: isNodeVisible(node.id) ? 1 : 0.05 }}>
-                    <circle r="30" fill={`url(#img-${node.id})`} stroke={node.isDefaulter ? '#ef4444' : '#0ea5e9'} strokeWidth="4" />
+                {nodes.map(node => {
+                  const isVisible = isNodeVisible(node.id);
+                  const isFocused = focusedNodeId === node.id;
+                  return (
+                  <g key={node.id} transform={`translate(${node.x}, ${node.y})`} className="cursor-pointer transition-transform duration-300 hover:scale-110" onMouseEnter={() => setFocusedNodeId(node.id)} onMouseLeave={() => setFocusedNodeId(null)} style={{ opacity: isVisible ? 1 : 0.1 }}>
+                    {/* Outer glow ring */}
+                    <circle r="34" fill="none" stroke={node.isDefaulter ? '#ef4444' : '#3b82f6'} strokeWidth="2" opacity="0.5" filter="url(#nodeGlow)">
+                      <animate attributeName="r" values="32;36;32" dur="2s" repeatCount="indefinite" />
+                      <animate attributeName="opacity" values="0.3;0.7;0.3" dur="2s" repeatCount="indefinite" />
+                    </circle>
+                    <circle r="30" fill={`url(#img-${node.id})`} stroke={node.isDefaulter ? '#ef4444' : '#0ea5e9'} strokeWidth="3" />
                     
                     {/* Insignia de Verificación */}
                     {node.isVerified && (
                       <g transform="translate(20, -20)">
-                        <circle r="10" fill="#3b82f6" stroke="white" strokeWidth="2" />
+                        <circle r="12" fill="#10b981" stroke="#0f172a" strokeWidth="2" />
                         <path d="M-4 0 L-1 3 L4 -2" fill="none" stroke="white" strokeWidth="2" transform="translate(0, 0)" />
                       </g>
                     )}
 
-                    <rect x="-35" y="35" width="70" height="20" rx="5" fill="white" className="shadow" />
-                    <text y="48" textAnchor="middle" className="text-[10px] font-black uppercase">{node.name}</text>
-                    <text y="62" textAnchor="middle" className="text-[8px] font-black fill-blue-600">{node.score} pts</text>
+                    <g transform="translate(0, 45)" className="transition-all duration-300">
+                      <rect x="-45" y="-12" width="90" height="32" rx="8" fill="#1e293b" stroke="#334155" strokeWidth="1" className="shadow-xl" />
+                      <text y="0" textAnchor="middle" className="text-[10px] font-black uppercase fill-white tracking-wider">{node.name.substring(0, 12)}{node.name.length > 12 ? '.' : ''}</text>
+                      <text y="12" textAnchor="middle" className="text-[10px] font-black fill-blue-400">{node.score} pts</text>
+                    </g>
 
                     {/* Botones estilo Reddit para regalar puntos (Up/Down) */}
                     <g 
                       transform="translate(-50, -10) scale(1.2)" 
-                      className="cursor-pointer group"
+                      className={`cursor-pointer transition-all duration-300 ${isFocused ? 'opacity-100 scale-125' : 'opacity-0 scale-50'}`}
                       onMouseDown={(e) => e.stopPropagation()}
                       onClick={(e) => { e.stopPropagation(); handleGiftPoints(node.id, 'up'); }}
                     >
+                      <circle r="12" fill="#1e293b" stroke="#334155" strokeWidth="1" />
                       <path 
-                        d="M7 14 L12 9 L17 14 H14 V20 H10 V14 H7 Z" 
-                        fill="#ff4500" 
-                        className="transition-transform group-hover:scale-110" 
+                        d="M-4 2 L0 -3 L4 2 H2 V6 H-2 V2 Z" 
+                        fill="#10b981" 
+                        className="transition-transform hover:scale-110 drop-shadow-md" 
                       />
                     </g>
                     <g 
-                      transform="translate(25, -10) scale(1.2)" 
-                      className="cursor-pointer group"
+                      transform="translate(50, -10) scale(1.2)" 
+                      className={`cursor-pointer transition-all duration-300 ${isFocused ? 'opacity-100 scale-125' : 'opacity-0 scale-50'}`}
                       onMouseDown={(e) => e.stopPropagation()}
                       onClick={(e) => { e.stopPropagation(); handleGiftPoints(node.id, 'down'); }}
                     >
+                      <circle r="12" fill="#1e293b" stroke="#334155" strokeWidth="1" />
                       <path 
-                        d="M7 10 L12 15 L17 10 H14 V4 H10 V10 H7 Z" 
-                        fill="#7193ff" 
-                        className="transition-transform group-hover:scale-110" 
+                        d="M-4 -2 L0 3 L4 -2 H2 V-6 H-2 V-2 Z" 
+                        fill="#ef4444" 
+                        className="transition-transform hover:scale-110 drop-shadow-md" 
                       />
                     </g>
                   </g>
-                ))}
+                  );
+                })}
               </svg>
             </div>
           )}
