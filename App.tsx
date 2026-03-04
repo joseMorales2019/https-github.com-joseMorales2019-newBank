@@ -94,10 +94,10 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
     { to: "/morosos", label: "Lista pública", icon: "📋", roles: ['admin'] },
     { to: "/comunidad", label: "Validaciones", icon: "🤝", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE'] },
     { to: "/projects", label: "mis proyectos", icon: "🚀", roles: ['admin', 'estudiante', 'invitado'] },
-    { to: "/apply", label: "Pedido", icon: "💸", roles: ['admin', 'invitado'] },
-    { to: "/ahorros", label: "Mis Ahorros", icon: "💰", roles: ['admin', 'MYPE'] },
-    { to: "/payments", label: "Mis Pagos", icon: "💳", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE'] },
-    { to: "/profile", label: "Mi Perfil", icon: "👤", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador'] },
+    { to: "/apply", label: "Pedido", icon: "💸", roles: ['admin', 'invitado', 'creditos'] },
+    { to: "/ahorros", label: "Mis Ahorros", icon: "💰", roles: ['admin', 'MYPE', 'creditos'] },
+    { to: "/payments", label: "Mis Pagos", icon: "💳", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'creditos'] },
+    { to: "/profile", label: "Mi Perfil", icon: "👤", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'creditos'] },
     { to: "/payment-requests", label: "Cobros", icon: "💸", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador'] },
     { to: "/admin", label: "Admin", icon: "⚙️", roles: ['admin'] }
   ].filter(link => {
@@ -447,7 +447,7 @@ const App: React.FC = () => {
             <Route path="/register" element={<Register onRegistered={(p) => setUserProfile(p)} />} />
             <Route path="/comunidad" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' || userProfile.is_admin) ? <CommunityActivity user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/apply" element={userProfile && (userProfile.profile_type !== 'jugador') ? <LoanApplication user={userProfile} /> : <Navigate to="/" />} />
-            <Route path="/ahorros" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' || userProfile.is_admin) ? <Savings user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/ahorros" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' || userProfile.is_admin || userProfile.profile_type === 'creditos') ? <Savings user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/payments" element={userProfile && (userProfile.profile_type !== 'jugador') ? <Payments user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/profile" element={userProfile ? <Profile user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/payment-requests" element={userProfile ? <PaymentRequests user={userProfile} /> : <Navigate to="/register" />} />

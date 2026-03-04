@@ -1513,6 +1513,9 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                               <option value="especialista">Especialista</option>
                               <option value="inversionista">Inversionista</option>
                               <option value="MYPE">MYPE</option>
+                              <option value="jugador">Jugador</option>
+                              <option value="ayudame">Ayúdame</option>
+                              <option value="creditos">Créditos</option>
                             </select>
                           </div>
                         </div>

@@ -52,30 +52,24 @@ serve(async (req) => {
         });
       }
 
-      const { data: profile, error: findError } = await supabase
+      const { data: profiles, error: findError } = await supabase
         .from('profiles')
         .select('id, store_diamonds')
-        .eq('email', userEmail)
-        .single();
+        .eq('email', userEmail);
 
-      if (findError || !profile) {
+      if (findError || !profiles || profiles.length === 0) {
         return new Response(JSON.stringify({ error: "Usuario no existe" }), { 
           status: 404, 
           headers: { ...corsHeaders, "Content-Type": "application/json" } 
         });
       }
 
-      // Sumar 100 diamantes
-      const { error: updateError } = await supabase
-        .from('profiles')
-        .update({ store_diamonds: (profile.store_diamonds || 0) + 100 })
-        .eq('id', profile.id);
-
-      if (updateError) {
-        return new Response(JSON.stringify({ error: "Error en actualización" }), { 
-          status: 500, 
-          headers: { ...corsHeaders, "Content-Type": "application/json" } 
-        });
+      // Sumar 100 diamantes a todos los perfiles asociados a ese correo
+      for (const profile of profiles) {
+        await supabase
+          .from('profiles')
+          .update({ store_diamonds: (profile.store_diamonds || 0) + 100 })
+          .eq('id', profile.id);
       }
 
       return new Response(JSON.stringify({ success: true, message: "Acreditación y registro exitoso" }), { 
