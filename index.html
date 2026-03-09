@@ -4,6 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NewBank AI</title>
+    <!-- PWA Support -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="NewBank AI">
+    <link rel="apple-touch-icon" href="https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newBankIconos/NewBankProyectos.ico">
+    
     <!-- Icono del sistema -->
     <link rel="icon" href="https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newBankIconos/NewBankProyectos.ico" type="image/x-icon">
     <!-- Tailwind Play CDN para renderizado inmediato de estilos -->
@@ -14,6 +22,17 @@
     <style>
         body { font-family: 'Inter', sans-serif; }
     </style>
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').then(reg => {
+            console.log('SW registered:', reg);
+          }).catch(err => {
+            console.log('SW registration failed:', err);
+          });
+        });
+      }
+    </script>
 <script type="importmap">
 {
   "imports": {

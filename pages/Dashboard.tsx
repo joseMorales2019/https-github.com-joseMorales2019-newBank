@@ -13,11 +13,6 @@ interface Node {
   y: number;
 }
 
-interface Edge {
-  source: string;
-  target: string;
-}
-
 interface Comment {
   id: string;
   author_name: string;
@@ -160,7 +155,6 @@ const startupPhases = [
 
 const Dashboard: React.FC<{ user: any }> = ({ user }) => {
   const [nodes, setNodes] = useState<Node[]>([]);
-  const [edges, setEdges] = useState<Edge[]>([]);
   const [loadingMap, setLoadingMap] = useState(true);
   const [focusedNodeId, setFocusedNodeId] = useState<string | null>(null);
 
@@ -177,7 +171,6 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
       try {
         const { data: profiles } = await supabase.from('profiles').select('id, full_name, profile_image_url, is_hidden, reliability_score, is_verified');
         const { data: loans } = await supabase.from('loans').select('user_id, status');
-        const { data: references } = await supabase.from('community_references').select('applicant_id, referrer_id');
 
         if (profiles) {
           const visibleProfiles = profiles.filter(p => !p.is_hidden);
@@ -185,7 +178,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
 
           const newNodes: Node[] = visibleProfiles.map((p, i) => {
             const angle = (i / visibleProfiles.length) * 2 * Math.PI;
-            const radius = 180 + Math.random() * 40;
+            const radius = 200; // Fixed radius for stability
             return {
               id: p.id,
               name: p.full_name.split(' ')[0],
@@ -198,12 +191,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
             };
           });
 
-          const newEdges: Edge[] = (references || [])
-            .filter(r => newNodes.find(n => n.id === r.applicant_id) && newNodes.find(n => n.id === r.referrer_id))
-            .map(r => ({ source: r.applicant_id, target: r.referrer_id }));
-
           setNodes(newNodes);
-          setEdges(newEdges);
         }
       } catch (err) { console.error(err); }
       finally { setLoadingMap(false); }
@@ -287,14 +275,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
   };
 
   const isNodeVisible = (nodeId: string) => {
-    if (!focusedNodeId) return true;
-    if (focusedNodeId === nodeId) return true;
-    return edges.some(e => (e.source === focusedNodeId && e.target === nodeId) || (e.target === focusedNodeId && e.source === nodeId));
-  };
-
-  const isEdgeVisible = (edge: Edge) => {
-    if (!focusedNodeId) return true;
-    return edge.source === focusedNodeId || edge.target === focusedNodeId;
+    return true;
   };
 
   return (
@@ -440,26 +421,14 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
                     </pattern>
                   ))}
                 </defs>
-                {edges.map((edge, i) => {
-                  const s = nodes.find(n => n.id === edge.source); const t = nodes.find(n => n.id === edge.target);
-                  if (!s || !t) return null;
-                  const isVisible = isEdgeVisible(edge);
-                  return (
-                    <g key={i}>
-                      <line x1={s.x} y1={s.y} x2={t.x} y2={t.y} stroke={isVisible ? "#3b82f6" : "#334155"} strokeWidth={isVisible ? "2" : "1"} style={{ opacity: isVisible ? 0.6 : 0.2 }} filter={isVisible ? "url(#glow)" : ""} />
-                      {isVisible && (
-                        <circle r="3" fill="#60a5fa" filter="url(#glow)">
-                          <animateMotion dur={`${2 + (i % 3)}s`} repeatCount="indefinite" path={`M ${s.x} ${s.y} L ${t.x} ${t.y}`} />
-                        </circle>
-                      )}
-                    </g>
-                  );
-                })}
                 {nodes.map(node => {
                   const isVisible = isNodeVisible(node.id);
                   const isFocused = focusedNodeId === node.id;
                   return (
                   <g key={node.id} transform={`translate(${node.x}, ${node.y})`} className="cursor-pointer transition-transform duration-300 hover:scale-110" onMouseEnter={() => setFocusedNodeId(node.id)} onMouseLeave={() => setFocusedNodeId(null)} style={{ opacity: isVisible ? 1 : 0.1 }}>
+                    {/* Hit area for better interaction stability */}
+                    <circle r="70" fill="transparent" />
+                    
                     {/* Outer glow ring */}
                     <circle r="34" fill="none" stroke={node.isDefaulter ? '#ef4444' : '#3b82f6'} strokeWidth="2" opacity="0.5" filter="url(#nodeGlow)">
                       <animate attributeName="r" values="32;36;32" dur="2s" repeatCount="indefinite" />

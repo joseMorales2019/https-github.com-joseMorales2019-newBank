@@ -69,7 +69,30 @@ const CommunityScoreIndicator: React.FC = () => {
 
 const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, onSignOut }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const location = useLocation();
+
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (e: any) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+    };
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    };
+  }, []);
+
+  const handleInstallClick = async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    if (outcome === 'accepted') {
+      setDeferredPrompt(null);
+    }
+  };
 
   useEffect(() => {
     setIsOpen(false);
@@ -140,6 +163,15 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
                 {link.label}
               </Link>
             ))}
+            
+            {deferredPrompt && (
+              <button 
+                onClick={handleInstallClick}
+                className="bg-blue-50 text-blue-600 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-blue-100 transition shadow-sm border border-blue-100"
+              >
+                Instalar App
+              </button>
+            )}
             
             <div className="h-6 w-px bg-slate-200 mx-2 lg:mx-4"></div>
             
@@ -240,7 +272,16 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
           ))}
         </div>
 
-        <div className="p-6 border-t border-slate-100 bg-slate-50/50">
+        <div className="p-6 border-t border-slate-100 bg-slate-50/50 space-y-3">
+          {deferredPrompt && (
+            <button 
+              onClick={handleInstallClick}
+              className="w-full bg-blue-50 text-blue-600 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-blue-100 transition shadow-sm border border-blue-100 flex items-center justify-center gap-2"
+            >
+              <span>📲</span> Instalar Aplicación
+            </button>
+          )}
+
           {user ? (
             <div className="space-y-4">
               <div className="flex items-center space-x-3">
