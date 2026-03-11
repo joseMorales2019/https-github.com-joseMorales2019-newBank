@@ -1,6 +1,50 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../supabase';
+
+const extractWompiUrl = (input: string) => {
+  if (!input) return '';
+  // Si es el código del widget de Wompi, extraemos la URL
+  if (input.includes('data-url-pago="')) {
+    const match = input.match(/data-url-pago="([^"]+)"/);
+    return match ? match[1] : input;
+  }
+  return input;
+};
+
+const ProductCarousel = ({ images, name }: { images: string[], name: string }) => {
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const validImages = images?.filter(Boolean) || [];
+
+  useEffect(() => {
+    if (validImages.length <= 1) return;
+    const interval = setInterval(() => {
+      setCurrentIndex(prev => (prev + 1) % validImages.length);
+    }, 3000);
+    return () => clearInterval(interval);
+  }, [validImages.length]);
+
+  return (
+    <div className="relative w-full h-full">
+      <img 
+        src={validImages[currentIndex] || 'https://picsum.photos/seed/product/800/800'} 
+        alt={name}
+        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
+        referrerPolicy="no-referrer"
+      />
+      {validImages.length > 1 && (
+        <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1 z-10">
+          {validImages.map((_, i) => (
+            <div 
+              key={i} 
+              className={`w-1.5 h-1.5 rounded-full transition-all ${i === currentIndex ? 'bg-white w-3' : 'bg-white/50'}`}
+            ></div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
 
 interface Node {
   id: string;
@@ -21,139 +65,8 @@ interface Comment {
   created_at: string;
 }
 
-const startupPhases = [
-  {
-    title: "Fase 0: Ideación y Preparación",
-    time: "Meses 0–3",
-    icon: "💡",
-    color: "from-amber-400 to-orange-500",
-    shadow: "shadow-orange-200",
-    items: [
-      {
-        subtitle: "Identifica un problema real y doloroso (no una solución primero).",
-        desc: "Observa dolores en tu vida, trabajo o mercado. Pregúntate: ¿Hay gente dispuesta a pagar por resolverlo?"
-      },
-      {
-        subtitle: "Define tu idea de negocio escalable (idealmente 0→1 o 10× mejor).",
-        desc: "Describe: problema → solución → propuesta de valor única → tamaño de mercado (TAM/SAM/SOM)."
-      },
-      {
-        subtitle: "Investigación de mercado inicial y validación rápida (lo más importante).",
-        desc: "Entrevistas con 30–100 clientes potenciales (no amigos/familia). Encuestas, landing page con pre-venta o waitlist. Herramientas: Google Forms, Typeform, Carrd + Meta Ads baratos. Meta: ¿Al menos 40 % dicen “lo compraría ahora”?"
-      },
-      {
-        subtitle: "Crea tu Canvas o One-Page Business Model (Lean Canvas o Business Model Canvas).",
-        desc: "Incluye: segmentos de clientes, canales, ingresos, costos, métricas clave."
-      }
-    ]
-  },
-  {
-    title: "Fase 1: Pre-Seed / Validación Profunda",
-    time: "Meses 3–9",
-    icon: "🌱",
-    color: "from-emerald-400 to-green-500",
-    shadow: "shadow-green-200",
-    items: [
-      {
-        subtitle: "Forma el equipo fundador (co-founders).",
-        desc: "Busca complementariedad: técnico + negocio + producto/ventas. Firma acuerdos de co-fundadores (vesting 4 años + cliff 1 año)."
-      },
-      {
-        subtitle: "Desarrolla el Producto Mínimo Viable (MVP).",
-        desc: "La versión más simple que valida la hipótesis principal. Puede ser: no-code (Bubble, Glide, Webflow), prototipo clickable (Figma), servicio manual primero."
-      },
-      {
-        subtitle: "Lanza el MVP y mide feedback real (Build → Measure → Learn).",
-        desc: "Primeros 10–50 usuarios reales (no beta amigos). Métricas clave: retención día 1/7/30, uso activo, NPS, churn."
-      },
-      {
-        subtitle: "Itera basado en datos (pivot, persevere o kill).",
-        desc: "Si no hay tracción real → ajusta o cambia idea."
-      },
-      {
-        subtitle: "Aspectos legales básicos (no lo dejes para después).",
-        desc: "Elige estructura: SRL/SA en Latam, C-Corp si buscas VC global (Delaware ideal). Registra la empresa (en El Salvador: CNR, Ministerio de Economía). Acuerdos de accionistas, IP assignment, NDA. Abre cuenta bancaria empresarial."
-      }
-    ]
-  },
-  {
-    title: "Fase 2: Seed / Primeras Ventas y Tracción",
-    time: "Meses 9–18",
-    icon: "🚀",
-    color: "from-blue-400 to-indigo-500",
-    shadow: "shadow-blue-200",
-    items: [
-      {
-        subtitle: "Consigue primeras ventas pagadas (tracción es rey).",
-        desc: "Bootstrapping o pre-ventas. Precios: empieza alto para validar disposición a pagar."
-      },
-      {
-        subtitle: "Construye métricas de Product-Market Fit (PMF).",
-        desc: "Regla Sean Ellis: ≥40 % “muy decepcionado” si desaparece. Otras: 10–20 % MoM crecimiento sostenido, LTV > 3× CAC."
-      },
-      {
-        subtitle: "Prepara pitch deck y busca financiación seed (si necesitas).",
-        desc: "Deck de 10–15 slides: problema, solución, mercado, tracción, equipo, ask. Fuentes: ángeles, aceleradoras (Y Combinator, 500 Startups, locales), FFF (friends/family/fools), crowdfunding."
-      },
-      {
-        subtitle: "Contrata primeros empleados clave (no más de 5–8 al inicio).",
-        desc: "Ventas, customer success, desarrollo."
-      },
-      {
-        subtitle: "Implementa finanzas básicas (no lo ignores).",
-        desc: "Contabilidad simple (QuickBooks, Xero). Runway: calcula cuánto tiempo sobrevives con cash actual."
-      }
-    ]
-  },
-  {
-    title: "Fase 3: Growth / Escalabilidad",
-    time: "Meses 18–48+",
-    icon: "📈",
-    color: "from-purple-400 to-fuchsia-500",
-    shadow: "shadow-purple-200",
-    items: [
-      {
-        subtitle: "Consigue Product-Market Fit confirmado + Go-to-Market sólido.",
-        desc: "Canal de adquisición repeatable y escalable (SEO, paid ads, partnerships, content, viral). Unit economics positivos: LTV:CAC > 3, payback < 12 meses."
-      },
-      {
-        subtitle: "Levanta rondas Serie A/B (si buscas hipercrecimiento).",
-        desc: "VC: métricas fuertes + equipo + mercado grande. Dilución: cuida no perder control temprano."
-      },
-      {
-        subtitle: "Escala operaciones (proceso y cultura).",
-        desc: "Contrata VP de áreas (marketing, producto, operaciones). Implementa OKRs, procesos, herramientas (Notion/Slack/Linear/HubSpot). Expansión geográfica o nuevos productos."
-      },
-      {
-        subtitle: "Construye marca y comunidad (moat a largo plazo).",
-        desc: "Contenido, redes, partnerships, PR."
-      },
-      {
-        subtitle: "Cumplimiento y madurez (legal, fiscal, compliance).",
-        desc: "GDPR/CCPA si aplicas, auditorías, seguros, patentes si tech."
-      }
-    ]
-  },
-  {
-    title: "Fase 4: Maturity / Exit",
-    time: "Años 4–10+",
-    icon: "🏁",
-    color: "from-slate-700 to-slate-900",
-    shadow: "shadow-slate-300",
-    items: [
-      {
-        subtitle: "Alcanza madurez operativa (revenue estable, eficiencia).",
-        desc: "Margen bruto > 70–80 %, EBITDA positivo."
-      },
-      {
-        subtitle: "Planea y ejecuta exit (opcional pero común en startups VC-backed).",
-        desc: "Opciones: Adquisición (M&A), IPO (salida a bolsa), Secondary sale (venta parcial de acciones), Permanecer independiente (bootstrapped o lifestyle)."
-      }
-    ]
-  }
-];
-
 const Dashboard: React.FC<{ user: any }> = ({ user }) => {
+  const navigate = useNavigate();
   const [nodes, setNodes] = useState<Node[]>([]);
   const [loadingMap, setLoadingMap] = useState(true);
   const [focusedNodeId, setFocusedNodeId] = useState<string | null>(null);
@@ -163,7 +76,8 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
   const [visitorName, setVisitorName] = useState('');
   const [replyText, setReplyText] = useState<Record<string, string>>({});
   const [isPosting, setIsPosting] = useState(false);
-  const [activePhase, setActivePhase] = useState<number | null>(null);
+  const [products, setProducts] = useState<any[]>([]);
+  const [loadingProducts, setLoadingProducts] = useState(true);
 
   useEffect(() => {
     const fetchTrustNetwork = async () => {
@@ -196,7 +110,23 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
       } catch (err) { console.error(err); }
       finally { setLoadingMap(false); }
     };
-    fetchTrustNetwork(); fetchComments();
+
+    const fetchProducts = async () => {
+      setLoadingProducts(true);
+      try {
+        const { data } = await supabase
+          .from('products')
+          .select('*')
+          .eq('is_visible', true)
+          .order('created_at', { ascending: false });
+        if (data) setProducts(data);
+      } catch (err) { console.error(err); }
+      finally { setLoadingProducts(false); }
+    };
+
+    fetchTrustNetwork(); 
+    fetchComments();
+    fetchProducts();
   }, []);
 
   const fetchComments = async () => {
@@ -280,6 +210,88 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 pb-32">
+      {/* SECCIÓN DE PRODUCTOS PROPIOS - AHORA AL PRINCIPIO */}
+      <div className="mb-24">
+        <h2 className="text-2xl sm:text-3xl font-black text-slate-900 uppercase italic tracking-tighter mb-6 flex items-center gap-2">
+          🛒 Productos Disponibles
+        </h2>
+        {loadingProducts ? (
+          <div className="flex justify-center py-12">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-3 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-6">
+            {products.map(product => (
+              <div key={product.id} className="bg-white rounded-xl sm:rounded-[2rem] shadow-xl overflow-hidden border border-slate-100 flex flex-col group hover:shadow-2xl transition-all duration-500">
+                {/* Carrusel de Imágenes Simple */}
+                <div className="relative aspect-square bg-slate-50 overflow-hidden">
+                  <ProductCarousel images={product.image_urls} name={product.name} />
+                  {product.stock === 0 && (
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <span className="bg-red-600 text-white px-2 py-1 sm:px-4 sm:py-2 rounded-full font-black uppercase text-[8px] sm:text-xs tracking-widest animate-pulse shadow-2xl">Agotado</span>
+                    </div>
+                  )}
+                  <div className="absolute top-1 right-1 sm:top-4 sm:right-4 bg-white/90 backdrop-blur-md px-2 py-0.5 sm:px-3 sm:py-1 rounded-full shadow-lg">
+                    <span className="text-blue-600 font-black text-[10px] sm:text-sm">${product.price?.toFixed(2)}</span>
+                  </div>
+                </div>
+
+                <div className="p-2 sm:p-6 flex flex-col flex-grow">
+                  <h3 className="text-[10px] sm:text-lg font-black text-slate-900 uppercase mb-1 sm:mb-2 line-clamp-1">{product.name}</h3>
+                  <p className="text-[8px] sm:text-xs text-slate-500 font-medium mb-2 sm:mb-4 line-clamp-2 flex-grow">{product.description}</p>
+                  
+                  <div className="flex items-center justify-between mb-2 sm:mb-4">
+                    <span className="text-[8px] sm:text-[10px] font-black uppercase text-slate-400">Stock: {product.stock}</span>
+                  </div>
+
+                  {product.stock > 0 ? (
+                    <button 
+                      onClick={() => {
+                        if (!user) {
+                          navigate('/register?type=invitado');
+                          return;
+                        }
+                        const cleanUrl = extractWompiUrl(product.wompi_link);
+                        const width = 600;
+                        const height = 800;
+                        const left = (window.screen.width / 2) - (width / 2);
+                        const top = (window.screen.height / 2) - (height / 2);
+                        window.open(
+                          cleanUrl,
+                          'WompiPayment',
+                          `width=${width},height=${height},top=${top},left=${left},scrollbars=yes,resizable=yes`
+                        );
+                      }}
+                      className="w-full py-1.5 sm:py-3 bg-blue-600 text-white rounded-lg sm:rounded-xl font-black uppercase text-[8px] sm:text-xs tracking-widest text-center shadow-lg hover:bg-blue-700 transition transform active:scale-95"
+                    >
+                      Comprar
+                    </button>
+                  ) : (
+                    <button 
+                      onClick={() => {
+                        if (!user) {
+                          navigate('/register?type=invitado');
+                          return;
+                        }
+                        navigate('/register?type=invitado');
+                      }}
+                      className="w-full py-1.5 sm:py-3 bg-slate-900 text-white rounded-lg sm:rounded-xl font-black uppercase text-[8px] sm:text-xs tracking-widest shadow-lg hover:bg-black transition transform active:scale-95"
+                    >
+                      Deseos
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        {!loadingProducts && products.length === 0 && (
+          <div className="text-center py-12 bg-slate-50 rounded-[2rem] border-2 border-dashed border-slate-200">
+            <p className="text-slate-400 font-black uppercase text-xs tracking-widest italic">No hay productos disponibles en este momento</p>
+          </div>
+        )}
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center mb-16 sm:mb-24">
         <div className="text-center lg:text-left">
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 leading-tight mb-4 sm:mb-6">
@@ -305,11 +317,31 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
             <p className="font-medium italic mt-4">Tu futuro financiero no espera. Tu proyecto merece aliados que crean en él tanto como tú.<br/>Únete ahora y construyamos juntos lo que viene.</p>
           </div>
           <div className="flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-4">
-            {user ? <Link to="/apply" className="bg-blue-600 text-white px-8 py-4 rounded-xl font-black uppercase text-xs shadow-xl shadow-blue-100 transition">Solicitar $25</Link> : <Link to="/register" className="bg-blue-600 text-white px-8 py-4 rounded-xl font-black uppercase text-xs shadow-xl transition">Registrarme</Link>}
+            {user ? <Link to="/apply" className="bg-blue-600 text-white px-8 py-4 rounded-xl font-black uppercase text-xs shadow-xl shadow-blue-100 transition">Solicitar $25</Link> : <Link to="/register?type=invitado" className="bg-blue-600 text-white px-8 py-4 rounded-xl font-black uppercase text-xs shadow-xl transition">Registrarme</Link>}
           </div>
         </div>
         <div className="relative mt-8 lg:mt-0">
           <img src="https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?q=80&w=1974&auto=format&fit=crop" className="rounded-3xl shadow-2xl border-4 border-white object-cover h-[250px] sm:h-[450px] w-full" alt="Hero" />
+        </div>
+      </div>
+
+      <div className="mt-24 max-w-4xl mx-auto">
+        <h2 className="text-3xl font-black text-center mb-12 uppercase tracking-tighter">Muro de Testimonios</h2>
+        <form onSubmit={handlePostComment} className="bg-white p-8 rounded-[2rem] shadow-xl border mb-12 flex flex-col gap-4">
+          {!user && <input type="text" placeholder="Tu Nombre" className="px-5 py-4 rounded-xl border outline-none font-bold" value={visitorName} onChange={e => setVisitorName(e.target.value)} />}
+          <textarea className="px-5 py-4 rounded-2xl border outline-none min-h-[120px]" placeholder="¿Cómo ha sido tu experiencia con NewBank AI?" value={newComment} onChange={e => setNewComment(e.target.value)} />
+          <button type="submit" disabled={isPosting} className="bg-slate-900 text-white py-4 rounded-xl font-black uppercase text-xs">{isPosting ? 'Enviando...' : 'Publicar Testimonio'}</button>
+        </form>
+        <div className="space-y-8">
+          {comments.map(c => (
+            <div key={c.id} className="bg-white p-8 rounded-[2.5rem] border shadow-sm">
+              <div className="flex justify-between items-start mb-4">
+                <div className="font-black uppercase text-sm">{c.author_name}</div>
+                <div className="text-[9px] font-black opacity-30 uppercase">{new Date(c.created_at).toLocaleDateString()}</div>
+              </div>
+              <p className="text-slate-600 text-sm font-medium leading-relaxed">{c.content}</p>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -378,180 +410,47 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
         </div>
       </div>
 
-      <div className="mt-12">
-        <div className="text-center mb-10">
-          <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mb-2 uppercase tracking-tighter">Red Global de Confianza</h2>
-          <p className="text-sm text-slate-500 max-w-2xl mx-auto">Explora los scores dinámicos de nuestra comunidad (escala de 0 a 300 puntos).</p>
-          <p className="text-[10px] font-black text-blue-600 uppercase mt-4 max-w-2xl mx-auto tracking-widest leading-relaxed">Por cada dólar que ahorres, podrás otorgar un punto de confianza a tus amigos y conocidos. Solo tienes que seleccionar las flechas en su indicador de score.</p>
-          
-          <div className="mt-8 flex flex-col sm:flex-row justify-center gap-3 text-[9px] sm:text-[10px] font-black uppercase tracking-wider max-w-4xl mx-auto">
-            <div className="flex items-center gap-2 px-4 py-3 bg-blue-50 text-blue-700 rounded-2xl border border-blue-100 shadow-sm flex-1">
-              <span className="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0"></span>
-              <span className="text-left">Mínimo para solicitar financiamiento: ≥ 100 puntos (sin penalizaciones activas)</span>
-            </div>
-            <div className="flex items-center gap-2 px-4 py-3 bg-green-50 text-green-700 rounded-2xl border border-green-100 shadow-sm flex-1">
-              <span className="w-2.5 h-2.5 rounded-full bg-green-500 shrink-0"></span>
-              <span className="text-left">Recomendado para aprobación rápida: ≥ 150 puntos (acceso a mejores términos)</span>
-            </div>
-            <div className="flex items-center gap-2 px-4 py-3 bg-red-50 text-red-700 rounded-2xl border border-red-100 shadow-sm flex-1">
-              <span className="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0"></span>
-              <span className="text-left">Bloqueado: &lt; 100 puntos (o con penalizaciones por devoluciones o reportes negativos)</span>
-            </div>
+      {/* PIE DE PÁGINA: PERSONAS QUE HAN CONFIADO (MARQUEE) */}
+      <div className="mt-24 border-t border-slate-100 pt-12 overflow-hidden">
+        <h2 className="text-center text-xl font-black text-slate-900 uppercase tracking-tighter mb-12">
+          personas que han confiado en nuestro servicio
+        </h2>
+        <div className="relative flex overflow-x-hidden">
+          <div className="animate-marquee whitespace-nowrap flex gap-12 py-8 px-4">
+            {nodes.map(node => (
+              <div key={node.id} className="flex flex-col items-center gap-3 min-w-[140px]">
+                <div className="w-20 h-20 rounded-full border-4 border-blue-500/20 overflow-hidden relative shadow-lg">
+                  <img 
+                    src={node.image || `https://ui-avatars.com/api/?name=${node.name}&background=random`} 
+                    alt={node.name} 
+                    className="w-full h-full object-cover blur-md scale-110" 
+                    referrerPolicy="no-referrer"
+                  />
+                </div>
+                <div className="text-center">
+                  <p className="text-[10px] font-black uppercase text-slate-800 tracking-widest">{node.name}</p>
+                  <p className="text-[10px] font-black text-blue-600">{node.score} PTS</p>
+                </div>
+              </div>
+            ))}
+            {/* Duplicado para loop infinito */}
+            {nodes.map(node => (
+              <div key={`${node.id}-dup`} className="flex flex-col items-center gap-3 min-w-[140px]">
+                <div className="w-20 h-20 rounded-full border-4 border-blue-500/20 overflow-hidden relative shadow-lg">
+                  <img 
+                    src={node.image || `https://ui-avatars.com/api/?name=${node.name}&background=random`} 
+                    alt={node.name} 
+                    className="w-full h-full object-cover blur-md scale-110" 
+                    referrerPolicy="no-referrer"
+                  />
+                </div>
+                <div className="text-center">
+                  <p className="text-[10px] font-black uppercase text-slate-800 tracking-widest">{node.name}</p>
+                  <p className="text-[10px] font-black text-blue-600">{node.score} PTS</p>
+                </div>
+              </div>
+            ))}
           </div>
-        </div>
-
-        <div className="bg-slate-900 rounded-[2rem] sm:rounded-[3rem] shadow-2xl border border-slate-800 overflow-hidden relative min-h-[400px] sm:min-h-[600px] flex items-center justify-center">
-          <div className="absolute inset-0 bg-[linear-gradient(to_right,#1e293b_1px,transparent_1px),linear-gradient(to_bottom,#1e293b_1px,transparent_1px)] bg-[size:40px_40px] opacity-30"></div>
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-transparent to-slate-900 pointer-events-none"></div>
-          {loadingMap ? <div className="animate-pulse font-black uppercase text-blue-500 tracking-widest z-10">Inicializando Red Global...</div> : (
-            <div className="w-full h-full p-4 flex items-center justify-center relative z-10">
-              <svg viewBox="0 0 800 600" className="w-full h-auto max-w-full drop-shadow-2xl" xmlns="http://www.w3.org/2000/svg">
-                <defs>
-                  <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-                    <feGaussianBlur stdDeviation="6" result="blur" />
-                    <feComposite in="SourceGraphic" in2="blur" operator="over" />
-                  </filter>
-                  <filter id="nodeGlow" x="-20%" y="-20%" width="140%" height="140%">
-                    <feGaussianBlur stdDeviation="4" result="blur" />
-                    <feComposite in="SourceGraphic" in2="blur" operator="over" />
-                  </filter>
-                  {nodes.map(node => (
-                    <pattern key={`p-${node.id}`} id={`img-${node.id}`} patternUnits="objectBoundingBox" width="1" height="1">
-                      <image href={node.image || `https://ui-avatars.com/api/?name=${node.name}&background=random`} x="0" y="0" width="60" height="60" preserveAspectRatio="xMidYMid slice" style={{ filter: 'blur(4px)' }} />
-                    </pattern>
-                  ))}
-                </defs>
-                {nodes.map(node => {
-                  const isVisible = isNodeVisible(node.id);
-                  const isFocused = focusedNodeId === node.id;
-                  return (
-                  <g key={node.id} transform={`translate(${node.x}, ${node.y})`} className="cursor-pointer transition-transform duration-300 hover:scale-110" onMouseEnter={() => setFocusedNodeId(node.id)} onMouseLeave={() => setFocusedNodeId(null)} style={{ opacity: isVisible ? 1 : 0.1 }}>
-                    {/* Hit area for better interaction stability */}
-                    <circle r="70" fill="transparent" />
-                    
-                    {/* Outer glow ring */}
-                    <circle r="34" fill="none" stroke={node.isDefaulter ? '#ef4444' : '#3b82f6'} strokeWidth="2" opacity="0.5" filter="url(#nodeGlow)">
-                      <animate attributeName="r" values="32;36;32" dur="2s" repeatCount="indefinite" />
-                      <animate attributeName="opacity" values="0.3;0.7;0.3" dur="2s" repeatCount="indefinite" />
-                    </circle>
-                    <circle r="30" fill={`url(#img-${node.id})`} stroke={node.isDefaulter ? '#ef4444' : '#0ea5e9'} strokeWidth="3" />
-                    
-                    {/* Insignia de Verificación */}
-                    {node.isVerified && (
-                      <g transform="translate(20, -20)">
-                        <circle r="12" fill="#10b981" stroke="#0f172a" strokeWidth="2" />
-                        <path d="M-4 0 L-1 3 L4 -2" fill="none" stroke="white" strokeWidth="2" transform="translate(0, 0)" />
-                      </g>
-                    )}
-
-                    <g transform="translate(0, 45)" className="transition-all duration-300">
-                      <rect x="-45" y="-12" width="90" height="32" rx="8" fill="#1e293b" stroke="#334155" strokeWidth="1" className="shadow-xl" />
-                      <text y="0" textAnchor="middle" className="text-[10px] font-black uppercase fill-white tracking-wider">{node.name.substring(0, 12)}{node.name.length > 12 ? '.' : ''}</text>
-                      <text y="12" textAnchor="middle" className="text-[10px] font-black fill-blue-400">{node.score} pts</text>
-                    </g>
-
-                    {/* Botones estilo Reddit para regalar puntos (Up/Down) */}
-                    <g 
-                      transform="translate(-50, -10) scale(1.2)" 
-                      className={`cursor-pointer transition-all duration-300 ${isFocused ? 'opacity-100 scale-125' : 'opacity-0 scale-50'}`}
-                      onMouseDown={(e) => e.stopPropagation()}
-                      onClick={(e) => { e.stopPropagation(); handleGiftPoints(node.id, 'up'); }}
-                    >
-                      <circle r="12" fill="#1e293b" stroke="#334155" strokeWidth="1" />
-                      <path 
-                        d="M-4 2 L0 -3 L4 2 H2 V6 H-2 V2 Z" 
-                        fill="#10b981" 
-                        className="transition-transform hover:scale-110 drop-shadow-md" 
-                      />
-                    </g>
-                    <g 
-                      transform="translate(50, -10) scale(1.2)" 
-                      className={`cursor-pointer transition-all duration-300 ${isFocused ? 'opacity-100 scale-125' : 'opacity-0 scale-50'}`}
-                      onMouseDown={(e) => e.stopPropagation()}
-                      onClick={(e) => { e.stopPropagation(); handleGiftPoints(node.id, 'down'); }}
-                    >
-                      <circle r="12" fill="#1e293b" stroke="#334155" strokeWidth="1" />
-                      <path 
-                        d="M-4 -2 L0 3 L4 -2 H2 V-6 H-2 V-2 Z" 
-                        fill="#ef4444" 
-                        className="transition-transform hover:scale-110 drop-shadow-md" 
-                      />
-                    </g>
-                  </g>
-                  );
-                })}
-              </svg>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="mt-24 max-w-6xl mx-auto">
-        <div className="text-center mb-12">
-          <h2 className="text-3xl sm:text-4xl font-black text-slate-900 mb-4 uppercase tracking-tighter">El Camino del Emprendedor</h2>
-          <p className="text-sm sm:text-base text-slate-500 max-w-2xl mx-auto font-medium">Conoce las fases clave para llevar tu idea desde cero hasta el éxito. Haz clic en cada fase para explorar los detalles.</p>
-        </div>
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-start">
-          {startupPhases.map((phase, idx) => {
-            const isActive = activePhase === idx;
-            return (
-              <div 
-                key={idx}
-                onClick={() => setActivePhase(isActive ? null : idx)}
-                className={`relative bg-white rounded-3xl border border-slate-100 p-6 cursor-pointer transition-all duration-500 overflow-hidden group ${isActive ? `shadow-2xl ring-4 ring-offset-2 ring-slate-100 scale-[1.02] ${phase.shadow}` : 'shadow-md hover:shadow-xl hover:-translate-y-1'}`}
-              >
-                <div className={`absolute top-0 left-0 w-full h-2 bg-gradient-to-r ${phase.color}`}></div>
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-3">
-                    <span className="text-4xl drop-shadow-sm group-hover:scale-110 transition-transform">{phase.icon}</span>
-                    <div>
-                      <h3 className="font-black text-slate-900 text-lg leading-tight">{phase.title.split(':')[0]}</h3>
-                      <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">{phase.time}</p>
-                    </div>
-                  </div>
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center bg-slate-50 text-slate-400 transition-transform duration-300 ${isActive ? 'rotate-180 bg-slate-100 text-slate-900' : ''}`}>
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M19 9l-7 7-7-7"></path></svg>
-                  </div>
-                </div>
-                <h4 className="font-black text-sm text-slate-700 mb-2">{phase.title.split(':')[1]?.trim()}</h4>
-                
-                <div className={`grid transition-all duration-500 ease-in-out ${isActive ? 'grid-rows-[1fr] opacity-100 mt-6' : 'grid-rows-[0fr] opacity-0'}`}>
-                  <div className="overflow-hidden">
-                    <ul className="space-y-5">
-                      {phase.items.map((item, i) => (
-                        <li key={i} className="relative pl-4">
-                          <div className={`absolute left-0 top-1.5 w-1.5 h-1.5 rounded-full bg-gradient-to-r ${phase.color}`}></div>
-                          <p className="text-xs font-black text-slate-800 mb-1 leading-snug">{item.subtitle}</p>
-                          <p className="text-[10px] font-medium text-slate-500 leading-relaxed">{item.desc}</p>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="mt-24 max-w-4xl mx-auto">
-        <h2 className="text-3xl font-black text-center mb-12 uppercase tracking-tighter">Muro de Testimonios</h2>
-        <form onSubmit={handlePostComment} className="bg-white p-8 rounded-[2rem] shadow-xl border mb-12 flex flex-col gap-4">
-          {!user && <input type="text" placeholder="Tu Nombre" className="px-5 py-4 rounded-xl border outline-none font-bold" value={visitorName} onChange={e => setVisitorName(e.target.value)} />}
-          <textarea className="px-5 py-4 rounded-2xl border outline-none min-h-[120px]" placeholder="¿Cómo ha sido tu experiencia con NewBank AI?" value={newComment} onChange={e => setNewComment(e.target.value)} />
-          <button type="submit" disabled={isPosting} className="bg-slate-900 text-white py-4 rounded-xl font-black uppercase text-xs">{isPosting ? 'Enviando...' : 'Publicar Testimonio'}</button>
-        </form>
-        <div className="space-y-8">
-          {comments.map(c => (
-            <div key={c.id} className="bg-white p-8 rounded-[2.5rem] border shadow-sm">
-              <div className="flex justify-between items-start mb-4">
-                <div className="font-black uppercase text-sm">{c.author_name}</div>
-                <div className="text-[9px] font-black opacity-30 uppercase">{new Date(c.created_at).toLocaleDateString()}</div>
-              </div>
-              <p className="text-slate-600 text-sm font-medium leading-relaxed">{c.content}</p>
-            </div>
-          ))}
         </div>
       </div>
       <WelcomeOverlay />
@@ -666,7 +565,12 @@ const WelcomeOverlay: React.FC = () => {
         @keyframes pulse-glow { 0%, 100% { box-shadow: 0 0 20px rgba(0,255,255,0.5); } 50% { box-shadow: 0 0 50px rgba(0,255,255,0.8); } }
         @keyframes slide-down { from { opacity: 0; transform: translateY(-50px) scale(0.8); } to { opacity: 1; transform: translateY(0) scale(1); } }
         @keyframes burst { 0% { transform: scale(0); opacity: 0; } 50% { opacity: 1; } 100% { transform: scale(2); opacity: 0; } }
+        @keyframes marquee {
+          0% { transform: translateX(-50%); }
+          100% { transform: translateX(0); }
+        }
         .animate-float { animation: float 3s ease-in-out infinite; }
+        .animate-marquee { animation: marquee 40s linear infinite; }
         .animate-slide-down { animation: slide-down 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
         .text-shine { background: linear-gradient(to right, #fff 20%, #ffd700 40%, #ffd700 60%, #fff 80%); background-size: 200% auto; -webkit-background-clip: text; -webkit-text-fill-color: transparent; animation: shine 3s linear infinite; }
         .card-glow { box-shadow: 0 0 60px rgba(0,255,255,0.2); border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.05); backdrop-filter: blur(20px); }

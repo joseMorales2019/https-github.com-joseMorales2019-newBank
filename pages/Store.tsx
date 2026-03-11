@@ -1,8 +1,53 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabase';
 
+const extractWompiUrl = (input: string) => {
+  if (!input) return '';
+  // Si es el código del widget de Wompi, extraemos la URL
+  if (input.includes('data-url-pago="')) {
+    const match = input.match(/data-url-pago="([^"]+)"/);
+    return match ? match[1] : input;
+  }
+  return input;
+};
+
+const ProductCarousel = ({ images, name }: { images: string[], name: string }) => {
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const validImages = images?.filter(Boolean) || [];
+
+  useEffect(() => {
+    if (validImages.length <= 1) return;
+    const interval = setInterval(() => {
+      setCurrentIndex(prev => (prev + 1) % validImages.length);
+    }, 3000);
+    return () => clearInterval(interval);
+  }, [validImages.length]);
+
+  return (
+    <div className="relative w-full h-full">
+      <img 
+        src={validImages[currentIndex] || 'https://picsum.photos/seed/product/800/800'} 
+        alt={name}
+        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
+        referrerPolicy="no-referrer"
+      />
+      {validImages.length > 1 && (
+        <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1 z-10">
+          {validImages.map((_, i) => (
+            <div 
+              key={i} 
+              className={`w-1.5 h-1.5 rounded-full transition-all ${i === currentIndex ? 'bg-white w-3' : 'bg-white/50'}`}
+            ></div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
 const WompiWidget = React.memo(({ urlPago }: { urlPago: string }) => {
   const handlePay = () => {
+    const cleanUrl = extractWompiUrl(urlPago);
     // Centering logic for popup window
     const width = 600;
     const height = 800;
@@ -12,7 +57,7 @@ const WompiWidget = React.memo(({ urlPago }: { urlPago: string }) => {
     const top = (window.screen.height / 2) - (height / 2);
     
     const paymentWindow = window.open(
-      urlPago,
+      cleanUrl,
       'WompiPayment',
       `width=${width},height=${height},top=${top},left=${left},scrollbars=yes,resizable=yes`
     );
@@ -46,6 +91,88 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
   const [burstFrame, setBurstFrame] = useState(0);
   const [displayDiamonds, setDisplayDiamonds] = useState(0);
   const displayDiamondsRef = React.useRef(0);
+  const [products, setProducts] = useState<any[]>([]);
+  const [wishlist, setWishlist] = useState<any[]>([]);
+
+  useEffect(() => {
+    const fetchProducts = async () => {
+      const { data } = await supabase
+        .from('products')
+        .select('*')
+        .eq('is_visible', true)
+        .order('created_at', { ascending: false });
+      if (data) setProducts(data);
+    };
+    fetchProducts();
+  }, []);
+
+  useEffect(() => {
+    const fetchWishlist = async () => {
+      if (!user) return;
+      const { data } = await supabase
+        .from('product_wishlist')
+        .select('*, product:products(*)')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false });
+      if (data) setWishlist(data);
+    };
+    fetchWishlist();
+  }, [user]);
+
+  const handleRemoveFromWishlist = async (wishlistId: string) => {
+    try {
+      const { error } = await supabase
+        .from('product_wishlist')
+        .delete()
+        .eq('id', wishlistId);
+      
+      if (error) throw error;
+      setWishlist(prev => prev.filter(item => item.id !== wishlistId));
+      setNotification({ msg: "Eliminado de tu lista de deseos.", type: 'success' });
+    } catch (err) {
+      console.error(err);
+      setNotification({ msg: "Error al eliminar de la lista.", type: 'error' });
+    } finally {
+      setTimeout(() => setNotification(null), 3000);
+    }
+  };
+
+  const handleAddToWishlist = async (productId: string) => {
+    if (!user) return;
+    
+    const note = prompt("Especifica detalles adicionales (color, tamaño, etc.) para coordinar con el proveedor:");
+    if (note === null) return; // User cancelled
+
+    setLoading(true);
+    try {
+      const { error } = await supabase
+        .from('product_wishlist')
+        .insert([{
+          user_id: user.id,
+          product_id: productId,
+          status: 'PENDING',
+          notes: note
+        }]);
+      
+      if (error) throw error;
+      
+      // Refresh wishlist
+      const { data: updatedWishlist } = await supabase
+        .from('product_wishlist')
+        .select('*, product:products(*)')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false });
+      if (updatedWishlist) setWishlist(updatedWishlist);
+
+      setNotification({ msg: "Agregado a tu lista de deseos. Te notificaremos cuando esté disponible.", type: 'success' });
+    } catch (err) {
+      console.error(err);
+      setNotification({ msg: "Error al agregar a la lista de deseos.", type: 'error' });
+    } finally {
+      setLoading(false);
+      setTimeout(() => setNotification(null), 3000);
+    }
+  };
 
   useEffect(() => {
     if (profile?.store_diamonds !== undefined) {
@@ -400,6 +527,133 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
           <button className="w-full py-2 bg-indigo-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-md hover:scale-105 transition">Desbloquear Visión</button>
         </div>
       </div>
+
+      {/* SECCIÓN DE PRODUCTOS PROPIOS */}
+      <div className="mt-12">
+        <h2 className="text-2xl font-black text-slate-900 uppercase italic tracking-tighter mb-6 flex items-center gap-2">
+          🛒 Productos Disponibles
+        </h2>
+        <div className="grid grid-cols-3 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-6">
+          {products.map(product => (
+            <div key={product.id} className="bg-white rounded-xl sm:rounded-[2rem] shadow-xl overflow-hidden border border-slate-100 flex flex-col group hover:shadow-2xl transition-all duration-500">
+              {/* Carrusel de Imágenes Simple */}
+              <div className="relative aspect-square bg-slate-50 overflow-hidden">
+                <ProductCarousel images={product.image_urls} name={product.name} />
+                {product.stock === 0 && (
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <span className="bg-red-600 text-white px-2 py-1 sm:px-4 sm:py-2 rounded-full font-black uppercase text-[8px] sm:text-xs tracking-widest animate-pulse shadow-2xl">Agotado</span>
+                  </div>
+                )}
+                <div className="absolute top-1 right-1 sm:top-4 sm:right-4 bg-white/90 backdrop-blur-md px-2 py-0.5 sm:px-3 sm:py-1 rounded-full shadow-lg">
+                  <span className="text-blue-600 font-black text-[10px] sm:text-sm">${product.price?.toFixed(2)}</span>
+                </div>
+              </div>
+
+              <div className="p-2 sm:p-6 flex flex-col flex-grow">
+                <h3 className="text-[10px] sm:text-lg font-black text-slate-900 uppercase mb-1 sm:mb-2 line-clamp-1">{product.name}</h3>
+                <p className="text-[8px] sm:text-xs text-slate-500 font-medium mb-2 sm:mb-4 line-clamp-2 flex-grow">{product.description}</p>
+                
+                <div className="flex items-center justify-between mb-2 sm:mb-4">
+                  <span className="text-[8px] sm:text-[10px] font-black uppercase text-slate-400">Stock: {product.stock}</span>
+                  <div className="hidden sm:flex gap-1">
+                    {product.image_urls?.filter(Boolean).map((_, i) => (
+                      <div key={i} className={`w-1.5 h-1.5 rounded-full ${i === 0 ? 'bg-blue-600' : 'bg-slate-200'}`}></div>
+                    ))}
+                  </div>
+                </div>
+
+                {product.stock > 0 ? (
+                  <button 
+                    onClick={() => {
+                      const cleanUrl = extractWompiUrl(product.wompi_link);
+                      const width = 600;
+                      const height = 800;
+                      const left = (window.screen.width / 2) - (width / 2);
+                      const top = (window.screen.height / 2) - (height / 2);
+                      window.open(
+                        cleanUrl,
+                        'WompiPayment',
+                        `width=${width},height=${height},top=${top},left=${left},scrollbars=yes,resizable=yes`
+                      );
+                    }}
+                    className="w-full py-1.5 sm:py-3 bg-blue-600 text-white rounded-lg sm:rounded-xl font-black uppercase text-[8px] sm:text-xs tracking-widest text-center shadow-lg hover:bg-blue-700 transition transform active:scale-95"
+                  >
+                    Comprar
+                  </button>
+                ) : (
+                  <button 
+                    onClick={() => handleAddToWishlist(product.id)}
+                    disabled={loading}
+                    className="w-full py-1.5 sm:py-3 bg-slate-900 text-white rounded-lg sm:rounded-xl font-black uppercase text-[8px] sm:text-xs tracking-widest shadow-lg hover:bg-black transition transform active:scale-95 disabled:opacity-50"
+                  >
+                    {loading ? '...' : 'Deseos'}
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+        {products.length === 0 && (
+          <div className="text-center py-12 bg-slate-50 rounded-[2rem] border-2 border-dashed border-slate-200">
+            <p className="text-slate-400 font-black uppercase text-xs tracking-widest italic">No hay productos disponibles en este momento</p>
+          </div>
+        )}
+      </div>
+
+      {/* SECCIÓN DE MI LISTA DE DESEOS */}
+      {wishlist.length > 0 && (
+        <div className="mt-12 animate-fade-in">
+          <h2 className="text-2xl font-black text-slate-900 uppercase italic tracking-tighter mb-6 flex items-center gap-2">
+            💖 Mi Lista de Deseos
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {wishlist.map(item => (
+              <div key={item.id} className="bg-white p-4 rounded-3xl shadow-lg border border-slate-100 flex flex-col relative group">
+                <button 
+                  onClick={() => handleRemoveFromWishlist(item.id)}
+                  className="absolute top-2 right-2 z-10 bg-red-50 text-red-500 p-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-500 hover:text-white"
+                  title="Eliminar de la lista"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                </button>
+                
+                <div className="aspect-square rounded-2xl overflow-hidden mb-3 bg-slate-50">
+                  <ProductCarousel images={item.product?.image_urls} name={item.product?.name} />
+                </div>
+                
+                <h3 className="text-xs font-black text-slate-900 uppercase mb-1 line-clamp-1">{item.product?.name}</h3>
+                {item.notes && (
+                  <p className="text-[9px] text-slate-500 italic mb-1 line-clamp-2">Nota: {item.notes}</p>
+                )}
+                <div className="flex items-center justify-between mt-auto pt-2">
+                  <span className="text-blue-600 font-black text-xs">${item.product?.price?.toFixed(2)}</span>
+                  <span className={`text-[8px] font-black uppercase px-2 py-0.5 rounded-full ${
+                    item.product?.stock > 0 ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
+                  }`}>
+                    {item.product?.stock > 0 ? 'Disponible' : 'Sin Stock'}
+                  </span>
+                </div>
+                
+                {item.product?.stock > 0 && (
+                  <button 
+                    onClick={() => {
+                      const cleanUrl = extractWompiUrl(item.product?.wompi_link);
+                      const width = 600;
+                      const height = 800;
+                      const left = (window.screen.width / 2) - (width / 2);
+                      const top = (window.screen.height / 2) - (height / 2);
+                      window.open(cleanUrl, 'WompiPayment', `width=${width},height=${height},top=${top},left=${left},scrollbars=yes,resizable=yes`);
+                    }}
+                    className="mt-3 w-full py-2 bg-blue-600 text-white rounded-xl font-black uppercase text-[10px] tracking-widest hover:bg-blue-700 transition"
+                  >
+                    Comprar Ahora
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* SECCION ESTILO TEMU - HIPER REALISTA */}
       <div className="mt-12 bg-[#f4f4f4] -mx-2 px-2 py-6 sm:-mx-4 sm:px-4 font-sans rounded-3xl">

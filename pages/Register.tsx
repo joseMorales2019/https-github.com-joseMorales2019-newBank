@@ -1,6 +1,6 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../supabase';
 
 interface RegisterProps {
@@ -16,9 +16,12 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   
   // Perfil y Selección
-  const [profileType, setProfileType] = useState<'invitado' | 'estudiante' | 'especialista' | 'inversionista' | 'jugador' | 'ayudame' | 'creditos' | null>('jugador');
+  const [profileType, setProfileType] = useState<'invitado' | 'estudiante' | 'especialista' | 'inversionista' | 'jugador' | 'ayudame' | 'creditos' | null>(
+    (searchParams.get('type') as any) || 'jugador'
+  );
   const [hoveredType, setHoveredType] = useState<string | null>(null);
 
   const profileMessages: Record<string, string> = {

@@ -3,7 +3,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { supabase } from '../supabase';
 
 const Admin: React.FC<{ user: any }> = ({ user }) => {
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'disputes' | 'approvals' | 'active_loans' | 'verify_payments' | 'saving_vouchers' | 'active_savings' | 'return_vouchers' | 'validacion_pagos' | 'all_loans' | 'control_total' | 'control_global_pagos' | 'projects' | 'payment_requests'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'disputes' | 'approvals' | 'active_loans' | 'verify_payments' | 'saving_vouchers' | 'active_savings' | 'return_vouchers' | 'validacion_pagos' | 'all_loans' | 'control_total' | 'control_global_pagos' | 'projects' | 'payment_requests' | 'store_admin'>('dashboard');
   const [stats, setStats] = useState({
     total_loans: 0,
     active_loans: 0,
@@ -90,6 +90,21 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
     risks_contingency: '',
     annexes: ''
   });
+
+  // Estados para Tienda/Productos
+  const [products, setProducts] = useState<any[]>([]);
+  const [wishlistItems, setWishlistItems] = useState<any[]>([]);
+  const [productOrders, setProductOrders] = useState<any[]>([]);
+  const [newProduct, setNewProduct] = useState<any>({
+    name: '',
+    description: '',
+    stock: 0,
+    price: 0,
+    wompi_link: '',
+    is_visible: true,
+    image_urls: ['', '', '', '']
+  });
+  const [editingProduct, setEditingProduct] = useState<any | null>(null);
 
   const calculateTotalDue = (loan: any) => {
     const baseAmount = 25;
@@ -327,6 +342,16 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
       const { data: projectsData } = await supabase.from('projects').select('*').order('created_at', { ascending: false });
       if (projectsData) setProjects(projectsData);
 
+      // Cargar productos y wishlist
+      const { data: productsData } = await supabase.from('products').select('*').order('created_at', { ascending: false });
+      if (productsData) setProducts(productsData);
+
+      const { data: wishlistData } = await supabase.from('product_wishlist').select('*, user:profiles(*), product:products(*)');
+      if (wishlistData) setWishlistItems(wishlistData);
+
+      const { data: ordersData } = await supabase.from('product_orders').select('*, user:profiles(*), product:products(*)').order('created_at', { ascending: false });
+      if (ordersData) setProductOrders(ordersData);
+
       if (backings) setBackingRelations(backings);
 
       const totalAmount = disbursed?.reduce((acc, curr) => acc + Number(curr.amount), 0) || 0;
@@ -520,6 +545,126 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
     }
   };
 
+  // Funciones para Tienda/Productos
+  const handleCreateProduct = async () => {
+    setActionLoading('creating-product');
+    try {
+      const { error } = await supabase.from('products').insert(newProduct);
+      if (error) throw error;
+      alert("Producto creado exitosamente.");
+      setNewProduct({
+        name: '', description: '', stock: 0, price: 0, wompi_link: '', is_visible: true, image_urls: ['', '', '', '']
+      });
+      fetchAdminData();
+    } catch (err) {
+      console.error(err);
+      alert("Error al crear el producto.");
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleUpdateProduct = async () => {
+    if (!editingProduct) return;
+    setActionLoading('updating-product');
+    try {
+      const { error } = await supabase
+        .from('products')
+        .update(editingProduct)
+        .eq('id', editingProduct.id);
+      if (error) throw error;
+      alert("Producto actualizado exitosamente.");
+      setEditingProduct(null);
+      fetchAdminData();
+    } catch (err) {
+      console.error(err);
+      alert("Error al actualizar el producto.");
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleToggleProductVisibility = async (product: any) => {
+    setActionLoading(product.id);
+    try {
+      const { error } = await supabase
+        .from('products')
+        .update({ is_visible: !product.is_visible })
+        .eq('id', product.id);
+      if (error) throw error;
+      fetchAdminData();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleNotifyWishlist = async (productId: string) => {
+    setActionLoading('notifying-' + productId);
+    try {
+      const product = products.find(p => p.id === productId);
+      const interestedUsers = wishlistItems.filter(w => w.product_id === productId);
+      
+      if (interestedUsers.length === 0) {
+        alert("No hay usuarios en la lista de deseos para este producto.");
+        return;
+      }
+
+      // Enviar correos (simulado vía mailto para este entorno, o podrías usar una Edge Function si existiera)
+      // Aquí simularemos la notificación actualizando un campo en la wishlist o enviando correos
+      for (const item of interestedUsers) {
+        const subject = encodeURIComponent(`¡Producto Disponible! - ${product.name}`);
+        const body = encodeURIComponent(
+          `Hola ${item.user?.full_name},\n\n` +
+          `Te informamos que el producto "${product.name}" que tenías en tu lista de deseos ya está disponible en nuestra tienda.\n\n` +
+          `Puedes adquirirlo aquí: ${product.wompi_link}\n\n` +
+          `¡Gracias por confiar en NewBank AI!`
+        );
+        // En un entorno real esto sería un servicio de email. Aquí abrimos el cliente de correo para el admin.
+        window.open(`mailto:${item.user?.email}?subject=${subject}&body=${body}`, '_blank');
+      }
+      
+      alert(`Se han preparado notificaciones para ${interestedUsers.length} usuarios.`);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleMarkAsPurchasedFromSupplier = async (wishlistItemId: string) => {
+    setActionLoading('purchasing-' + wishlistItemId);
+    try {
+      const { error } = await supabase
+        .from('product_wishlist')
+        .update({ status: 'PURCHASED_FROM_SUPPLIER' })
+        .eq('id', wishlistItemId);
+      if (error) throw error;
+      fetchAdminData();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleMarkAsDelivered = async (orderId: string) => {
+    setActionLoading('delivering-' + orderId);
+    try {
+      const { error } = await supabase
+        .from('product_orders')
+        .update({ status: 'DELIVERED' })
+        .eq('id', orderId);
+      if (error) throw error;
+      fetchAdminData();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   useEffect(() => {
     fetchAdminData();
   }, []);
@@ -557,6 +702,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
             { id: 'control_total', label: 'Control Total', icon: '🛡️' },
             { id: 'control_global_pagos', label: 'Control Global', icon: '🌍' },
             { id: 'projects', label: 'Proyectos', icon: '🚀' },
+            { id: 'store_admin', label: 'Tienda', icon: '🛒' },
             { id: 'users', label: 'Usuarios', icon: '👥' }
           ].map(tab => (
             <button
@@ -1204,6 +1350,296 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
               </div>
             </>
           )}
+        </div>
+      )}
+
+      {activeTab === 'store_admin' && (
+        <div className="space-y-8 animate-fade-in">
+          {/* Formulario de Creación/Edición */}
+          <div className="bg-white p-8 rounded-[2.5rem] shadow-xl border">
+            <h3 className="text-xl font-black uppercase mb-8 border-b pb-4">
+              {editingProduct ? 'Editar Producto' : 'Crear Nuevo Producto'}
+            </h3>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-4">
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 mb-1 block">Imágenes del Carrusel (4 URLs)</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[0, 1, 2, 3].map(i => (
+                      <input 
+                        key={i}
+                        type="text" 
+                        placeholder={`URL Imagen ${i + 1}`}
+                        className="p-3 rounded-xl border text-xs font-bold"
+                        value={editingProduct ? editingProduct.image_urls[i] : newProduct.image_urls[i]}
+                        onChange={e => {
+                          const val = e.target.value;
+                          if (editingProduct) {
+                            const newUrls = [...editingProduct.image_urls];
+                            newUrls[i] = val;
+                            setEditingProduct({...editingProduct, image_urls: newUrls});
+                          } else {
+                            const newUrls = [...newProduct.image_urls];
+                            newUrls[i] = val;
+                            setNewProduct({...newProduct, image_urls: newUrls});
+                          }
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
+                
+                <input 
+                  type="text" 
+                  placeholder="Nombre del Producto" 
+                  className="w-full p-3 rounded-xl border font-bold text-xs"
+                  value={editingProduct ? editingProduct.name : newProduct.name}
+                  onChange={e => editingProduct ? setEditingProduct({...editingProduct, name: e.target.value}) : setNewProduct({...newProduct, name: e.target.value})}
+                />
+                
+                <textarea 
+                  placeholder="Descripción del Producto" 
+                  className="w-full p-3 rounded-xl border text-xs h-24"
+                  value={editingProduct ? editingProduct.description : newProduct.description}
+                  onChange={e => editingProduct ? setEditingProduct({...editingProduct, description: e.target.value}) : setNewProduct({...newProduct, description: e.target.value})}
+                />
+              </div>
+              
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-[10px] font-black uppercase text-slate-400 mb-1 block">Unidades Disponibles</label>
+                    <input 
+                      type="number" 
+                      className="w-full p-3 rounded-xl border font-bold text-xs"
+                      value={editingProduct ? editingProduct.stock : newProduct.stock}
+                      onChange={e => editingProduct ? setEditingProduct({...editingProduct, stock: parseInt(e.target.value)}) : setNewProduct({...newProduct, stock: parseInt(e.target.value)})}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-black uppercase text-slate-400 mb-1 block">Precio (Normal/Promoción)</label>
+                    <input 
+                      type="number" 
+                      className="w-full p-3 rounded-xl border font-bold text-xs"
+                      value={editingProduct ? editingProduct.price : newProduct.price}
+                      onChange={e => editingProduct ? setEditingProduct({...editingProduct, price: parseFloat(e.target.value)}) : setNewProduct({...newProduct, price: parseFloat(e.target.value)})}
+                    />
+                  </div>
+                </div>
+                
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 mb-1 block">Link de Pago Wompi</label>
+                  <input 
+                    type="text" 
+                    placeholder="https://wompi.com/..."
+                    className="w-full p-3 rounded-xl border font-bold text-xs"
+                    value={editingProduct ? editingProduct.wompi_link : newProduct.wompi_link}
+                    onChange={e => editingProduct ? setEditingProduct({...editingProduct, wompi_link: e.target.value}) : setNewProduct({...newProduct, wompi_link: e.target.value})}
+                  />
+                </div>
+
+                <div className="flex items-center gap-4 pt-4">
+                  <button 
+                    onClick={() => editingProduct ? setEditingProduct({...editingProduct, is_visible: !editingProduct.is_visible}) : setNewProduct({...newProduct, is_visible: !newProduct.is_visible})}
+                    className={`flex-1 py-3 rounded-xl font-black uppercase text-[10px] tracking-widest transition ${
+                      (editingProduct ? editingProduct.is_visible : newProduct.is_visible) 
+                      ? 'bg-green-100 text-green-700 border border-green-200' 
+                      : 'bg-slate-100 text-slate-400 border border-slate-200'
+                    }`}
+                  >
+                    {(editingProduct ? editingProduct.is_visible : newProduct.is_visible) ? 'Visible en Tienda' : 'Oculto en Tienda'}
+                  </button>
+                  
+                  {editingProduct && (
+                    <button 
+                      onClick={() => setEditingProduct(null)}
+                      className="px-6 py-3 bg-slate-200 text-slate-600 rounded-xl font-black uppercase text-[10px] tracking-widest"
+                    >
+                      Cancelar
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <button 
+              onClick={editingProduct ? handleUpdateProduct : handleCreateProduct}
+              disabled={actionLoading === 'creating-product' || actionLoading === 'updating-product'}
+              className="mt-8 w-full py-4 bg-slate-900 text-white rounded-2xl font-black uppercase tracking-widest shadow-xl hover:bg-black transition disabled:opacity-30"
+            >
+              {actionLoading === 'creating-product' || actionLoading === 'updating-product' 
+                ? 'Procesando...' 
+                : (editingProduct ? 'Actualizar Información del Producto' : 'Crear Producto')}
+            </button>
+          </div>
+
+          {/* Listado de Productos */}
+          <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden">
+            <h3 className="p-8 font-black uppercase tracking-widest text-sm border-b">Inventario de Productos</h3>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead className="bg-slate-50 text-[10px] text-slate-400 uppercase font-black tracking-widest">
+                  <tr>
+                    <th className="px-8 py-4">Producto</th>
+                    <th className="px-8 py-4">Stock</th>
+                    <th className="px-8 py-4">Precio</th>
+                    <th className="px-8 py-4">Estado</th>
+                    <th className="px-8 py-4">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50">
+                  {products.map(p => (
+                    <tr key={p.id} className="text-sm hover:bg-slate-50">
+                      <td className="px-8 py-4">
+                        <div className="flex items-center gap-3">
+                          <img src={p.image_urls?.[0]} className="w-10 h-10 rounded-lg object-cover border" alt="P" />
+                          <div>
+                            <div className="font-black text-slate-900">{p.name}</div>
+                            <div className="text-[10px] text-slate-400 line-clamp-1">{p.description}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-8 py-4">
+                        <span className={`font-black ${p.stock <= 5 ? 'text-red-600' : 'text-slate-900'}`}>{p.stock} uds</span>
+                      </td>
+                      <td className="px-8 py-4 font-black text-blue-600">${p.price?.toFixed(2)}</td>
+                      <td className="px-8 py-4">
+                        <button 
+                          onClick={() => handleToggleProductVisibility(p)}
+                          className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest ${
+                            p.is_visible ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-400'
+                          }`}
+                        >
+                          {p.is_visible ? 'Visible' : 'Oculto'}
+                        </button>
+                      </td>
+                      <td className="px-8 py-4">
+                        <div className="flex gap-2">
+                          <button 
+                            onClick={() => setEditingProduct(p)}
+                            className="text-blue-600 font-black uppercase text-[10px] hover:underline"
+                          >
+                            Editar
+                          </button>
+                          <button 
+                            onClick={() => handleNotifyWishlist(p.id)}
+                            className="text-orange-600 font-black uppercase text-[10px] hover:underline"
+                            title="Notificar a interesados que ya hay stock"
+                          >
+                            Notificar Interesados
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Gestión de Pedidos y Proveedores */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            {/* Pendientes de Comprar al Proveedor */}
+            <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden border">
+              <div className="p-8 border-b bg-orange-50/50">
+                <h3 className="font-black uppercase text-sm text-orange-800">Pendientes de Comprar al Proveedor</h3>
+                <p className="text-[10px] font-bold text-orange-600 uppercase mt-1">Productos en lista de deseos (Sin Stock)</p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left">
+                  <thead className="bg-slate-50 text-[9px] text-slate-400 uppercase font-black tracking-widest">
+                    <tr>
+                      <th className="px-6 py-3">Producto</th>
+                      <th className="px-6 py-3">Usuario</th>
+                      <th className="px-6 py-3">Nota</th>
+                      <th className="px-6 py-3">Estado</th>
+                      <th className="px-6 py-3">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-50">
+                    {wishlistItems.filter(w => w.status !== 'PURCHASED_FROM_SUPPLIER').map(item => (
+                      <tr key={item.id} className="text-xs hover:bg-slate-50">
+                        <td className="px-6 py-4 font-bold">{item.product?.name}</td>
+                        <td className="px-6 py-4">
+                          <div className="font-black">{item.user?.full_name}</div>
+                          <div className="text-[9px] text-slate-400">{item.user?.dui}</div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="text-[9px] text-slate-500 italic max-w-[150px] truncate" title={item.notes}>
+                            {item.notes || '-'}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className="bg-orange-100 text-orange-700 px-2 py-0.5 rounded text-[8px] font-black uppercase">Pendiente Compra</span>
+                        </td>
+                        <td className="px-6 py-4">
+                          <button 
+                            onClick={() => handleMarkAsPurchasedFromSupplier(item.id)}
+                            className="text-blue-600 font-black uppercase text-[9px] hover:underline"
+                          >
+                            Marcar Comprado
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                    {wishlistItems.filter(w => w.status !== 'PURCHASED_FROM_SUPPLIER').length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="px-6 py-8 text-center text-slate-400 font-bold uppercase text-[9px]">No hay compras pendientes al proveedor</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Productos para Entregar */}
+            <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden border">
+              <div className="p-8 border-b bg-green-50/50">
+                <h3 className="font-black uppercase text-sm text-green-800">Productos para Entregar</h3>
+                <p className="text-[10px] font-bold text-green-600 uppercase mt-1">Pedidos pagados listos para envío</p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left">
+                  <thead className="bg-slate-50 text-[9px] text-slate-400 uppercase font-black tracking-widest">
+                    <tr>
+                      <th className="px-6 py-3">Cliente / Entrega</th>
+                      <th className="px-6 py-3">Producto</th>
+                      <th className="px-6 py-3">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-50">
+                    {productOrders.filter(o => o.status !== 'DELIVERED').map(order => (
+                      <tr key={order.id} className="text-xs hover:bg-slate-50">
+                        <td className="px-6 py-4">
+                          <div className="font-black text-slate-900">{order.user?.full_name}</div>
+                          <div className="text-[9px] text-slate-500 font-medium italic">{order.delivery_address || order.user?.address}</div>
+                          <div className="text-[9px] font-black text-blue-600 uppercase mt-1">Tel: {order.user?.phone || 'N/A'}</div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="font-bold">{order.product?.name}</div>
+                          <div className="text-[9px] text-slate-400 uppercase font-black">Cant: {order.quantity || 1}</div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <button 
+                            onClick={() => handleMarkAsDelivered(order.id)}
+                            className="bg-green-600 text-white px-3 py-1.5 rounded-lg font-black uppercase text-[9px] hover:bg-green-700 transition shadow-sm"
+                          >
+                            Entregado
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                    {productOrders.filter(o => o.status !== 'DELIVERED').length === 0 && (
+                      <tr>
+                        <td colSpan={3} className="px-6 py-8 text-center text-slate-400 font-bold uppercase text-[9px]">No hay entregas pendientes</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
