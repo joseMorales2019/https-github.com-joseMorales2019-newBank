@@ -211,6 +211,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
   const [hoveredProduct, setHoveredProduct] = useState<any>(null);
   const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const [purchaseQuantity, setPurchaseQuantity] = useState(1);
+  const [cardQuantities, setCardQuantities] = useState<Record<string, number>>({});
 
   const handleMouseEnter = (product: any) => {
     if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
@@ -221,6 +222,34 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
   };
 
   const handlePurchase = async (product: any, quantity: number) => {
+    if (product.id === 'ebaa7f29-69cf-4d5d-bb01-1952e5c7e171') {
+      try {
+        const cantidadElement = document.getElementById("cantidad") as HTMLInputElement;
+        const cantidad = cantidadElement ? cantidadElement.value : quantity.toString();
+        
+        const res = await fetch(
+          "https://stqthrzbvuqcavtsonba.supabase.co/functions/v1/crear-pago",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              product_id: "ebaa7f29-69cf-4d5d-bb01-1952e5c7e171",
+              quantity: cantidad
+            })
+          }
+        );
+        const data = await res.json();
+        window.location.href = data.url_pago;
+        return;
+      } catch (err) {
+        console.error("Error al procesar el pago especial:", err);
+        alert("Hubo un error al procesar el pago.");
+        return;
+      }
+    }
+
     if (!user) {
       alert("¡Hola! Para poder comprar, solo necesitas crear una cuenta o iniciar sesión.");
       return;
@@ -315,6 +344,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
                       className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center font-black text-slate-600 hover:bg-slate-200 transition-colors"
                     >-</button>
                     <input 
+                      id="cantidad"
                       type="number" 
                       min="1" 
                       max={hoveredProduct.stock}
@@ -333,12 +363,23 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
 
               <div className="mt-auto space-y-2">
                 {hoveredProduct.stock > 0 ? (
-                  <button 
-                    onClick={() => handlePurchase(hoveredProduct, purchaseQuantity)}
-                    className="w-full py-3 bg-blue-600 text-white rounded-xl font-black uppercase text-[10px] tracking-[0.15em] shadow-lg shadow-blue-200 hover:bg-blue-700 transition-all flex items-center justify-center gap-2"
-                  >
-                    <span>🛒</span> Comprar Ahora
-                  </button>
+                  <>
+                    <button 
+                      onClick={() => handlePurchase(hoveredProduct, purchaseQuantity)}
+                      className="w-full py-3 bg-blue-600 text-white rounded-xl font-black uppercase text-[10px] tracking-[0.15em] shadow-lg shadow-blue-200 hover:bg-blue-700 transition-all flex items-center justify-center gap-2"
+                    >
+                      <span>🛒</span> Comprar Ahora
+                    </button>
+                    <button 
+                      onClick={() => {
+                        const message = encodeURIComponent(`Hola, me interesa el producto: ${hoveredProduct.name} (Cantidad: ${purchaseQuantity})`);
+                        window.open(`https://wa.me/50370914941?text=${message}`, '_blank');
+                      }}
+                      className="w-full py-3 bg-green-500 text-white rounded-xl font-black uppercase text-[10px] tracking-[0.15em] shadow-lg shadow-green-100 hover:bg-green-600 transition-all flex items-center justify-center gap-2"
+                    >
+                      <span>💬</span> Solicitar por WhatsApp
+                    </button>
+                  </>
                 ) : (
                   <button 
                     className="w-full py-3 bg-slate-900 text-white rounded-xl font-black uppercase text-[10px] tracking-[0.15em] shadow-lg flex items-center justify-center gap-2"
@@ -374,9 +415,22 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
       )}
       {/* SECCIÓN DE PRODUCTOS PROPIOS - AHORA AL PRINCIPIO */}
       <div className="mb-24">
-        <h2 className="text-2xl sm:text-3xl font-black text-slate-900 uppercase italic tracking-tighter mb-6 flex items-center gap-2">
-          🛒 Productos Disponibles
-        </h2>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+          <h2 className="text-2xl sm:text-3xl font-black text-slate-900 uppercase italic tracking-tighter flex items-center gap-2">
+            🛒 Productos Disponibles
+          </h2>
+          <div className="flex items-center gap-3 bg-blue-50 p-3 rounded-xl border border-blue-100">
+            <p className="text-[10px] sm:text-xs font-bold text-blue-800 leading-tight">
+              Si tienes problemas para pagar en linea puedes escribirme a mi WhatsApp para brindarte asistencia.
+            </p>
+            <button 
+              onClick={() => window.open('https://wa.me/50370914941?text=Hola,%20necesito%20asistencia%20con%20mi%20pago%20en%20linea.', '_blank')}
+              className="whitespace-nowrap px-3 py-1.5 bg-green-500 text-white text-[9px] font-black uppercase tracking-widest rounded-lg hover:bg-green-600 transition-colors shadow-sm"
+            >
+              Clic aqui para ayuda
+            </button>
+          </div>
+        </div>
         {loadingProducts ? (
           <div className="flex justify-center py-12">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
@@ -416,36 +470,68 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
                       <span className="text-[8px] sm:text-xs font-bold text-slate-700">{product.stock} unidades</span>
                     </div>
                     {product.stock > 0 && (
-                      <div className="flex gap-1">
-                        <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></div>
-                        <span className="text-[8px] sm:text-[10px] font-black text-green-600 uppercase">En Stock</span>
+                      <div className="flex flex-col items-end">
+                        <div className="flex gap-1 mb-1">
+                          <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></div>
+                          <span className="text-[8px] sm:text-[10px] font-black text-green-600 uppercase">En Stock</span>
+                        </div>
+                        <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-0.5">
+                          <button 
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setCardQuantities(prev => ({ ...prev, [product.id]: Math.max(1, (prev[product.id] || 1) - 1) }));
+                            }}
+                            className="w-5 h-5 flex items-center justify-center text-[10px] font-black text-slate-500 hover:bg-slate-200 rounded"
+                          >-</button>
+                          <input 
+                            id={product.id === 'ebaa7f29-69cf-4d5d-bb01-1952e5c7e171' ? 'cantidad' : `qty-${product.id}`}
+                            type="number"
+                            value={cardQuantities[product.id] || 1}
+                            onChange={(e) => {
+                              const val = Math.min(product.stock, Math.max(1, parseInt(e.target.value) || 1));
+                              setCardQuantities(prev => ({ ...prev, [product.id]: val }));
+                            }}
+                            onClick={(e) => e.stopPropagation()}
+                            className="w-8 bg-transparent text-center text-[10px] font-bold focus:outline-none"
+                          />
+                          <button 
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setCardQuantities(prev => ({ ...prev, [product.id]: Math.min(product.stock, (prev[product.id] || 1) + 1) }));
+                            }}
+                            className="w-5 h-5 flex items-center justify-center text-[10px] font-black text-slate-500 hover:bg-slate-200 rounded"
+                          >+</button>
+                        </div>
                       </div>
                     )}
                   </div>
 
                   <div className="mt-auto space-y-2">
                     {product.stock > 0 ? (
-                      <button 
-                        onClick={() => {
-                          if (!user) {
-                            navigate('/register?type=invitado');
-                            return;
-                          }
-                          const cleanUrl = extractWompiUrl(product.wompi_link);
-                          const width = 600;
-                          const height = 800;
-                          const left = (window.screen.width / 2) - (width / 2);
-                          const top = (window.screen.height / 2) - (height / 2);
-                          window.open(
-                            cleanUrl,
-                            'WompiPayment',
-                            `width=${width},height=${height},top=${top},left=${left},scrollbars=yes,resizable=yes`
-                          );
-                        }}
-                        className="w-full py-2 sm:py-4 bg-blue-600 text-white rounded-lg sm:rounded-2xl font-black uppercase text-[8px] sm:text-xs tracking-[0.2em] text-center shadow-xl shadow-blue-200 hover:bg-blue-700 hover:shadow-blue-300 transition-all transform active:scale-95 flex items-center justify-center gap-2"
-                      >
-                        <span>🛒</span> Comprar Ahora
-                      </button>
+                      <>
+                        <button 
+                          onClick={() => {
+                            if (!user && product.id !== 'ebaa7f29-69cf-4d5d-bb01-1952e5c7e171') {
+                              navigate('/register?type=invitado');
+                              return;
+                            }
+                            handlePurchase(product, cardQuantities[product.id] || 1);
+                          }}
+                          className="w-full py-2 sm:py-4 bg-blue-600 text-white rounded-lg sm:rounded-2xl font-black uppercase text-[8px] sm:text-xs tracking-[0.2em] text-center shadow-xl shadow-blue-200 hover:bg-blue-700 hover:shadow-blue-300 transition-all transform active:scale-95 flex items-center justify-center gap-2"
+                        >
+                          <span>🛒</span> Comprar Ahora
+                        </button>
+                        <button 
+                          onClick={() => {
+                            const qty = cardQuantities[product.id] || 1;
+                            const message = encodeURIComponent(`Hola, me interesa el producto: ${product.name} (Cantidad: ${qty})`);
+                            window.open(`https://wa.me/50370914941?text=${message}`, '_blank');
+                          }}
+                          className="w-full py-2 sm:py-4 bg-green-500 text-white rounded-lg sm:rounded-2xl font-black uppercase text-[8px] sm:text-xs tracking-[0.2em] text-center shadow-xl shadow-green-100 hover:bg-green-600 hover:shadow-green-200 transition-all transform active:scale-95 flex items-center justify-center gap-2"
+                        >
+                          <span>💬</span> Solicitar por WhatsApp
+                        </button>
+                      </>
                     ) : (
                       <button 
                         onClick={() => {
