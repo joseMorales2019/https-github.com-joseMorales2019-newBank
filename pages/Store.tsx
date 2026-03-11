@@ -93,6 +93,20 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
   const displayDiamondsRef = React.useRef(0);
   const [products, setProducts] = useState<any[]>([]);
   const [wishlist, setWishlist] = useState<any[]>([]);
+  const [hoveredProduct, setHoveredProduct] = useState<any>(null);
+  const hoverTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
+
+  const handleMouseEnter = (product: any) => {
+    if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+    hoverTimeoutRef.current = setTimeout(() => {
+      setHoveredProduct(product);
+    }, 300);
+  };
+
+  const handleMouseLeave = () => {
+    if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+    setHoveredProduct(null);
+  };
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -528,6 +542,76 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
         </div>
       </div>
 
+      {/* Ventana Emergente Detallada (Quick View) */}
+      {hoveredProduct && (
+        <div 
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fade-in pointer-events-none sm:pointer-events-auto"
+          onMouseLeave={handleMouseLeave}
+        >
+          <div 
+            className="bg-white rounded-[2.5rem] max-w-3xl w-full max-h-[85vh] overflow-y-auto shadow-2xl flex flex-col md:flex-row overflow-hidden border border-white/20 pointer-events-auto animate-scale-up"
+            onMouseEnter={() => { if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current); }}
+          >
+            <div className="md:w-1/2 aspect-square bg-slate-50 relative">
+              <ProductCarousel images={hoveredProduct.image_urls} name={hoveredProduct.name} />
+              <div className="absolute top-4 left-4 bg-blue-600 text-white px-3 py-1 rounded-full font-black text-xs shadow-xl">
+                ${hoveredProduct.price?.toFixed(2)}
+              </div>
+            </div>
+            <div className="md:w-1/2 p-6 sm:p-8 flex flex-col">
+              <div className="flex justify-between items-start mb-4">
+                <div>
+                  <h2 className="text-xl sm:text-2xl font-black text-slate-900 uppercase tracking-tighter leading-none mb-1">{hoveredProduct.name}</h2>
+                  <span className="text-[9px] font-black text-blue-600 uppercase tracking-widest bg-blue-50 px-2 py-0.5 rounded-full">Detalles del Producto</span>
+                </div>
+                <button onClick={handleMouseLeave} className="p-1.5 hover:bg-slate-100 rounded-full transition-colors">
+                  <svg className="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                </button>
+              </div>
+              
+              <p className="text-slate-600 text-xs sm:text-sm leading-relaxed mb-4 font-medium line-clamp-4">
+                {hoveredProduct.description}
+              </p>
+
+              <div className="grid grid-cols-2 gap-3 mb-4">
+                <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                  <span className="block text-[7px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Disponibilidad</span>
+                  <span className="text-xs font-bold text-slate-700">{hoveredProduct.stock} Unidades</span>
+                </div>
+                <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                  <span className="block text-[7px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Estado</span>
+                  <span className={`text-xs font-bold ${hoveredProduct.stock > 0 ? 'text-green-600' : 'text-red-600'}`}>
+                    {hoveredProduct.stock > 0 ? 'Disponible' : 'Agotado'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-auto space-y-2">
+                {hoveredProduct.stock > 0 ? (
+                  <button 
+                    onClick={() => {
+                      const cleanUrl = extractWompiUrl(hoveredProduct.wompi_link);
+                      window.open(cleanUrl, 'WompiPayment', 'width=600,height=800');
+                    }}
+                    className="w-full py-3 bg-blue-600 text-white rounded-xl font-black uppercase text-[10px] tracking-[0.15em] shadow-lg shadow-blue-200 hover:bg-blue-700 transition-all flex items-center justify-center gap-2"
+                  >
+                    <span>🛒</span> Comprar Ahora
+                  </button>
+                ) : (
+                  <button 
+                    onClick={() => handleAddToWishlist(hoveredProduct.id)}
+                    className="w-full py-3 bg-slate-900 text-white rounded-xl font-black uppercase text-[10px] tracking-[0.15em] shadow-lg flex items-center justify-center gap-2"
+                  >
+                    <span>⭐</span> Lista de Deseos
+                  </button>
+                )}
+                <p className="text-[8px] text-slate-400 text-center font-bold uppercase tracking-widest">Pago seguro vía Wompi</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* SECCIÓN DE PRODUCTOS PROPIOS */}
       <div className="mt-12">
         <h2 className="text-2xl font-black text-slate-900 uppercase italic tracking-tighter mb-6 flex items-center gap-2">
@@ -535,12 +619,16 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
         </h2>
         <div className="grid grid-cols-3 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-6">
           {products.map(product => (
-            <div key={product.id} className="bg-white rounded-xl sm:rounded-[2rem] shadow-xl overflow-hidden border border-slate-100 flex flex-col group hover:shadow-2xl transition-all duration-500">
+            <div 
+              key={product.id} 
+              onMouseEnter={() => handleMouseEnter(product)}
+              className="bg-white rounded-xl sm:rounded-[2rem] shadow-xl overflow-hidden border border-slate-100 flex flex-col group hover:shadow-[0_20px_50px_rgba(0,0,0,0.1)] hover:-translate-y-4 hover:scale-[1.08] transition-all duration-500 z-0 hover:z-10"
+            >
               {/* Carrusel de Imágenes Simple */}
               <div className="relative aspect-square bg-slate-50 overflow-hidden">
                 <ProductCarousel images={product.image_urls} name={product.name} />
                 {product.stock === 0 && (
-                  <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/20">
                     <span className="bg-red-600 text-white px-2 py-1 sm:px-4 sm:py-2 rounded-full font-black uppercase text-[8px] sm:text-xs tracking-widest animate-pulse shadow-2xl">Agotado</span>
                   </div>
                 )}
@@ -774,6 +862,12 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
           </div>
         </div>
       )}
+      <style>{`
+        .animate-fade-in { animation: fadeIn 0.3s ease-out forwards; }
+        .animate-scale-up { animation: scaleUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes scaleUp { from { opacity: 0; transform: scale(0.95) translateY(10px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+      `}</style>
     </div>
   );
 };

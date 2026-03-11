@@ -20,7 +20,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
   
   // Perfil y Selección
   const [profileType, setProfileType] = useState<'invitado' | 'estudiante' | 'especialista' | 'inversionista' | 'jugador' | 'ayudame' | 'creditos' | null>(
-    (searchParams.get('type') as any) || 'jugador'
+    (searchParams.get('type') as any) || 'invitado'
   );
   const [hoveredType, setHoveredType] = useState<string | null>(null);
 

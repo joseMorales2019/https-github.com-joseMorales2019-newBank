@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../supabase';
 
@@ -208,8 +208,111 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
     return true;
   };
 
+  const [hoveredProduct, setHoveredProduct] = useState<any>(null);
+  const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const handleMouseEnter = (product: any) => {
+    if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+    hoverTimeoutRef.current = setTimeout(() => {
+      setHoveredProduct(product);
+    }, 300); // Pequeño delay para evitar disparos accidentales
+  };
+
+  const handleMouseLeave = () => {
+    if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+    setHoveredProduct(null);
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 pb-32">
+      {/* Ventana Emergente Detallada (Quick View) */}
+      {hoveredProduct && (
+        <div 
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fade-in pointer-events-none sm:pointer-events-auto"
+          onMouseLeave={handleMouseLeave}
+        >
+          <div 
+            className="bg-white rounded-[2.5rem] max-w-3xl w-full max-h-[85vh] overflow-y-auto shadow-2xl flex flex-col md:flex-row overflow-hidden border border-white/20 pointer-events-auto animate-scale-up"
+            onMouseEnter={() => { if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current); }}
+          >
+            <div className="md:w-1/2 aspect-square bg-slate-50 relative">
+              <ProductCarousel images={hoveredProduct.image_urls} name={hoveredProduct.name} />
+              <div className="absolute top-4 left-4 bg-blue-600 text-white px-3 py-1 rounded-full font-black text-xs shadow-xl">
+                ${hoveredProduct.price?.toFixed(2)}
+              </div>
+            </div>
+            <div className="md:w-1/2 p-6 sm:p-8 flex flex-col">
+              <div className="flex justify-between items-start mb-4">
+                <div>
+                  <h2 className="text-xl sm:text-2xl font-black text-slate-900 uppercase tracking-tighter leading-none mb-1">{hoveredProduct.name}</h2>
+                  <span className="text-[9px] font-black text-blue-600 uppercase tracking-widest bg-blue-50 px-2 py-0.5 rounded-full">Detalles del Producto</span>
+                </div>
+                <button onClick={handleMouseLeave} className="p-1.5 hover:bg-slate-100 rounded-full transition-colors">
+                  <svg className="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                </button>
+              </div>
+              
+              <p className="text-slate-600 text-xs sm:text-sm leading-relaxed mb-4 font-medium line-clamp-4">
+                {hoveredProduct.description}
+              </p>
+
+              <div className="grid grid-cols-2 gap-3 mb-4">
+                <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                  <span className="block text-[7px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Disponibilidad</span>
+                  <span className="text-xs font-bold text-slate-700">{hoveredProduct.stock} Unidades</span>
+                </div>
+                <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                  <span className="block text-[7px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Estado</span>
+                  <span className={`text-xs font-bold ${hoveredProduct.stock > 0 ? 'text-green-600' : 'text-red-600'}`}>
+                    {hoveredProduct.stock > 0 ? 'Disponible' : 'Agotado'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-auto space-y-2">
+                {hoveredProduct.stock > 0 ? (
+                  <button 
+                    onClick={() => {
+                      const cleanUrl = extractWompiUrl(hoveredProduct.wompi_link);
+                      window.open(cleanUrl, 'WompiPayment', 'width=600,height=800');
+                    }}
+                    className="w-full py-3 bg-blue-600 text-white rounded-xl font-black uppercase text-[10px] tracking-[0.15em] shadow-lg shadow-blue-200 hover:bg-blue-700 transition-all flex items-center justify-center gap-2"
+                  >
+                    <span>🛒</span> Comprar Ahora
+                  </button>
+                ) : (
+                  <button 
+                    className="w-full py-3 bg-slate-900 text-white rounded-xl font-black uppercase text-[10px] tracking-[0.15em] shadow-lg flex items-center justify-center gap-2"
+                  >
+                    <span>⭐</span> Lista de Deseos
+                  </button>
+                )}
+                <p className="text-[8px] text-slate-400 text-center font-bold uppercase tracking-widest">Pago seguro vía Wompi</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {!user && (
+        <div className="mb-8 bg-gradient-to-r from-blue-600 to-indigo-700 rounded-2xl p-4 sm:p-6 flex flex-col md:flex-row items-center justify-between gap-4 shadow-lg border border-white/10 relative overflow-hidden group">
+          <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10"></div>
+          <div className="relative z-10 text-center md:text-left">
+            <h3 className="text-sm sm:text-base font-bold text-white mb-0.5">
+              ¡Hola! Para poder comprar o guardar productos en tu lista de deseos, solo necesitas crear una cuenta o iniciar sesión como INVITADO
+            </h3>
+            <p className="text-blue-100 text-[9px] font-black uppercase tracking-widest opacity-80">
+              Haz clic aquí y en segundos estarás listo:
+            </p>
+          </div>
+          <Link 
+            to="/register?type=invitado" 
+            className="relative z-10 whitespace-nowrap bg-white text-blue-600 px-6 py-2.5 rounded-xl font-black uppercase text-[10px] tracking-widest shadow-xl hover:bg-blue-50 transition-all transform active:scale-95"
+          >
+            Crear cuenta o iniciar sesión
+          </Link>
+        </div>
+      )}
       {/* SECCIÓN DE PRODUCTOS PROPIOS - AHORA AL PRINCIPIO */}
       <div className="mb-24">
         <h2 className="text-2xl sm:text-3xl font-black text-slate-900 uppercase italic tracking-tighter mb-6 flex items-center gap-2">
@@ -220,66 +323,81 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
           </div>
         ) : (
-          <div className="grid grid-cols-3 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-6">
+          <div className="grid grid-cols-3 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-8">
             {products.map(product => (
-              <div key={product.id} className="bg-white rounded-xl sm:rounded-[2rem] shadow-xl overflow-hidden border border-slate-100 flex flex-col group hover:shadow-2xl transition-all duration-500">
+              <div 
+                key={product.id} 
+                onMouseEnter={() => handleMouseEnter(product)}
+                className="bg-white rounded-xl sm:rounded-[2.5rem] shadow-lg overflow-hidden border border-slate-100 flex flex-col group hover:shadow-[0_20px_50px_rgba(0,0,0,0.1)] hover:-translate-y-4 hover:scale-[1.08] transition-all duration-500 z-0 hover:z-10"
+              >
                 {/* Carrusel de Imágenes Simple */}
                 <div className="relative aspect-square bg-slate-50 overflow-hidden">
                   <ProductCarousel images={product.image_urls} name={product.name} />
                   {product.stock === 0 && (
-                    <div className="absolute inset-0 flex items-center justify-center">
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/20">
                       <span className="bg-red-600 text-white px-2 py-1 sm:px-4 sm:py-2 rounded-full font-black uppercase text-[8px] sm:text-xs tracking-widest animate-pulse shadow-2xl">Agotado</span>
                     </div>
                   )}
-                  <div className="absolute top-1 right-1 sm:top-4 sm:right-4 bg-white/90 backdrop-blur-md px-2 py-0.5 sm:px-3 sm:py-1 rounded-full shadow-lg">
-                    <span className="text-blue-600 font-black text-[10px] sm:text-sm">${product.price?.toFixed(2)}</span>
+                  <div className="absolute top-1 right-1 sm:top-4 sm:right-4 bg-white/90 backdrop-blur-md px-2 py-0.5 sm:px-4 sm:py-1.5 rounded-full shadow-lg border border-slate-100">
+                    <span className="text-blue-600 font-black text-[10px] sm:text-base">${product.price?.toFixed(2)}</span>
                   </div>
                 </div>
 
-                <div className="p-2 sm:p-6 flex flex-col flex-grow">
-                  <h3 className="text-[10px] sm:text-lg font-black text-slate-900 uppercase mb-1 sm:mb-2 line-clamp-1">{product.name}</h3>
-                  <p className="text-[8px] sm:text-xs text-slate-500 font-medium mb-2 sm:mb-4 line-clamp-2 flex-grow">{product.description}</p>
+                <div className="p-2 sm:p-8 flex flex-col flex-grow bg-gradient-to-b from-white to-slate-50/30">
+                  <h3 className="text-[10px] sm:text-xl font-black text-slate-900 uppercase mb-1 sm:mb-3 line-clamp-1 group-hover:text-blue-600 transition-colors">{product.name}</h3>
+                  <p className="text-[8px] sm:text-sm text-slate-500 font-medium mb-3 sm:mb-6 line-clamp-2 sm:line-clamp-none group-hover:line-clamp-none transition-all duration-500 flex-grow leading-relaxed">{product.description}</p>
                   
-                  <div className="flex items-center justify-between mb-2 sm:mb-4">
-                    <span className="text-[8px] sm:text-[10px] font-black uppercase text-slate-400">Stock: {product.stock}</span>
+                  <div className="flex items-center justify-between mb-3 sm:mb-6 border-t border-slate-100 pt-4">
+                    <div className="flex flex-col">
+                      <span className="text-[7px] sm:text-[9px] font-black uppercase text-slate-400 tracking-widest">Disponibilidad</span>
+                      <span className="text-[8px] sm:text-xs font-bold text-slate-700">{product.stock} unidades</span>
+                    </div>
+                    {product.stock > 0 && (
+                      <div className="flex gap-1">
+                        <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></div>
+                        <span className="text-[8px] sm:text-[10px] font-black text-green-600 uppercase">En Stock</span>
+                      </div>
+                    )}
                   </div>
 
-                  {product.stock > 0 ? (
-                    <button 
-                      onClick={() => {
-                        if (!user) {
+                  <div className="mt-auto space-y-2">
+                    {product.stock > 0 ? (
+                      <button 
+                        onClick={() => {
+                          if (!user) {
+                            navigate('/register?type=invitado');
+                            return;
+                          }
+                          const cleanUrl = extractWompiUrl(product.wompi_link);
+                          const width = 600;
+                          const height = 800;
+                          const left = (window.screen.width / 2) - (width / 2);
+                          const top = (window.screen.height / 2) - (height / 2);
+                          window.open(
+                            cleanUrl,
+                            'WompiPayment',
+                            `width=${width},height=${height},top=${top},left=${left},scrollbars=yes,resizable=yes`
+                          );
+                        }}
+                        className="w-full py-2 sm:py-4 bg-blue-600 text-white rounded-lg sm:rounded-2xl font-black uppercase text-[8px] sm:text-xs tracking-[0.2em] text-center shadow-xl shadow-blue-200 hover:bg-blue-700 hover:shadow-blue-300 transition-all transform active:scale-95 flex items-center justify-center gap-2"
+                      >
+                        <span>🛒</span> Comprar Ahora
+                      </button>
+                    ) : (
+                      <button 
+                        onClick={() => {
+                          if (!user) {
+                            navigate('/register?type=invitado');
+                            return;
+                          }
                           navigate('/register?type=invitado');
-                          return;
-                        }
-                        const cleanUrl = extractWompiUrl(product.wompi_link);
-                        const width = 600;
-                        const height = 800;
-                        const left = (window.screen.width / 2) - (width / 2);
-                        const top = (window.screen.height / 2) - (height / 2);
-                        window.open(
-                          cleanUrl,
-                          'WompiPayment',
-                          `width=${width},height=${height},top=${top},left=${left},scrollbars=yes,resizable=yes`
-                        );
-                      }}
-                      className="w-full py-1.5 sm:py-3 bg-blue-600 text-white rounded-lg sm:rounded-xl font-black uppercase text-[8px] sm:text-xs tracking-widest text-center shadow-lg hover:bg-blue-700 transition transform active:scale-95"
-                    >
-                      Comprar
-                    </button>
-                  ) : (
-                    <button 
-                      onClick={() => {
-                        if (!user) {
-                          navigate('/register?type=invitado');
-                          return;
-                        }
-                        navigate('/register?type=invitado');
-                      }}
-                      className="w-full py-1.5 sm:py-3 bg-slate-900 text-white rounded-lg sm:rounded-xl font-black uppercase text-[8px] sm:text-xs tracking-widest shadow-lg hover:bg-black transition transform active:scale-95"
-                    >
-                      Deseos
-                    </button>
-                  )}
+                        }}
+                        className="w-full py-2 sm:py-4 bg-slate-900 text-white rounded-lg sm:rounded-2xl font-black uppercase text-[8px] sm:text-xs tracking-[0.2em] shadow-xl hover:bg-black transition-all transform active:scale-95 flex items-center justify-center gap-2"
+                      >
+                        <span>⭐</span> Añadir a Deseos
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}
@@ -711,6 +829,12 @@ const WelcomeOverlay: React.FC = () => {
         )}
 
       </div>
+      <style>{`
+        .animate-fade-in { animation: fadeIn 0.3s ease-out forwards; }
+        .animate-scale-up { animation: scaleUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes scaleUp { from { opacity: 0; transform: scale(0.95) translateY(10px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+      `}</style>
     </div>
   );
 };
