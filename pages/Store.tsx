@@ -109,6 +109,14 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
   };
 
   useEffect(() => {
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setHoveredProduct(null);
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, []);
+
+  useEffect(() => {
     const fetchProducts = async () => {
       const { data } = await supabase
         .from('products')
@@ -545,12 +553,12 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
       {/* Ventana Emergente Detallada (Quick View) */}
       {hoveredProduct && (
         <div 
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fade-in pointer-events-none sm:pointer-events-auto"
-          onMouseLeave={handleMouseLeave}
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fade-in sm:pointer-events-auto"
+          onClick={handleMouseLeave}
         >
           <div 
             className="bg-white rounded-[2.5rem] max-w-3xl w-full max-h-[85vh] overflow-y-auto shadow-2xl flex flex-col md:flex-row overflow-hidden border border-white/20 pointer-events-auto animate-scale-up"
-            onMouseEnter={() => { if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current); }}
+            onClick={(e) => e.stopPropagation()}
           >
             <div className="md:w-1/2 aspect-square bg-slate-50 relative">
               <ProductCarousel images={hoveredProduct.image_urls} name={hoveredProduct.name} />
@@ -621,7 +629,6 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
           {products.map(product => (
             <div 
               key={product.id} 
-              onMouseEnter={() => handleMouseEnter(product)}
               className="bg-white rounded-xl sm:rounded-[2rem] shadow-xl overflow-hidden border border-slate-100 flex flex-col group hover:shadow-[0_20px_50px_rgba(0,0,0,0.1)] hover:-translate-y-4 hover:scale-[1.08] transition-all duration-500 z-0 hover:z-10"
             >
               {/* Carrusel de Imágenes Simple */}
@@ -638,7 +645,12 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
               </div>
 
               <div className="p-2 sm:p-6 flex flex-col flex-grow">
-                <h3 className="text-[10px] sm:text-lg font-black text-slate-900 uppercase mb-1 sm:mb-2 line-clamp-1">{product.name}</h3>
+                <h3 
+                  onClick={() => setHoveredProduct(product)}
+                  className="text-[10px] sm:text-lg font-black text-slate-900 uppercase mb-1 sm:mb-2 line-clamp-1 cursor-pointer hover:underline decoration-2 underline-offset-4 hover:text-blue-600 transition-colors"
+                >
+                  {product.name}
+                </h3>
                 <p className="text-[8px] sm:text-xs text-slate-500 font-medium mb-2 sm:mb-4 line-clamp-2 flex-grow">{product.description}</p>
                 
                 <div className="flex items-center justify-between mb-2 sm:mb-4">

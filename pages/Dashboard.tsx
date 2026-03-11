@@ -223,17 +223,25 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
     setHoveredProduct(null);
   };
 
+  useEffect(() => {
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setHoveredProduct(null);
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, []);
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 pb-32">
       {/* Ventana Emergente Detallada (Quick View) */}
       {hoveredProduct && (
         <div 
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fade-in pointer-events-none sm:pointer-events-auto"
-          onMouseLeave={handleMouseLeave}
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fade-in sm:pointer-events-auto"
+          onClick={handleMouseLeave}
         >
           <div 
             className="bg-white rounded-[2.5rem] max-w-3xl w-full max-h-[85vh] overflow-y-auto shadow-2xl flex flex-col md:flex-row overflow-hidden border border-white/20 pointer-events-auto animate-scale-up"
-            onMouseEnter={() => { if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current); }}
+            onClick={(e) => e.stopPropagation()}
           >
             <div className="md:w-1/2 aspect-square bg-slate-50 relative">
               <ProductCarousel images={hoveredProduct.image_urls} name={hoveredProduct.name} />
@@ -327,7 +335,6 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
             {products.map(product => (
               <div 
                 key={product.id} 
-                onMouseEnter={() => handleMouseEnter(product)}
                 className="bg-white rounded-xl sm:rounded-[2.5rem] shadow-lg overflow-hidden border border-slate-100 flex flex-col group hover:shadow-[0_20px_50px_rgba(0,0,0,0.1)] hover:-translate-y-4 hover:scale-[1.08] transition-all duration-500 z-0 hover:z-10"
               >
                 {/* Carrusel de Imágenes Simple */}
@@ -344,7 +351,12 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
                 </div>
 
                 <div className="p-2 sm:p-8 flex flex-col flex-grow bg-gradient-to-b from-white to-slate-50/30">
-                  <h3 className="text-[10px] sm:text-xl font-black text-slate-900 uppercase mb-1 sm:mb-3 line-clamp-1 group-hover:text-blue-600 transition-colors">{product.name}</h3>
+                  <h3 
+                    onClick={() => setHoveredProduct(product)}
+                    className="text-[10px] sm:text-xl font-black text-slate-900 uppercase mb-1 sm:mb-3 line-clamp-1 group-hover:text-blue-600 transition-colors cursor-pointer hover:underline decoration-2 underline-offset-4"
+                  >
+                    {product.name}
+                  </h3>
                   <p className="text-[8px] sm:text-sm text-slate-500 font-medium mb-3 sm:mb-6 line-clamp-2 sm:line-clamp-none group-hover:line-clamp-none transition-all duration-500 flex-grow leading-relaxed">{product.description}</p>
                   
                   <div className="flex items-center justify-between mb-3 sm:mb-6 border-t border-slate-100 pt-4">
