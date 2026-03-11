@@ -210,12 +210,41 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
 
   const [hoveredProduct, setHoveredProduct] = useState<any>(null);
   const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const [purchaseQuantity, setPurchaseQuantity] = useState(1);
 
   const handleMouseEnter = (product: any) => {
     if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
     hoverTimeoutRef.current = setTimeout(() => {
       setHoveredProduct(product);
+      setPurchaseQuantity(1);
     }, 300); // Pequeño delay para evitar disparos accidentales
+  };
+
+  const handlePurchase = async (product: any, quantity: number) => {
+    if (!user) {
+      alert("¡Hola! Para poder comprar, solo necesitas crear una cuenta o iniciar sesión.");
+      return;
+    }
+
+    try {
+      const totalPrice = product.price * quantity;
+      const { error: orderError } = await supabase.from('product_orders').insert({
+        user_id: user.id,
+        product_id: product.id,
+        quantity: quantity,
+        total_price: totalPrice,
+        status: 'PAID'
+      });
+      if (orderError) throw orderError;
+
+      const cleanUrl = extractWompiUrl(product.wompi_link);
+      const finalUrl = `${cleanUrl}${cleanUrl.includes('?') ? '&' : '?'}quantity=${quantity}&cantidad=${quantity}`;
+      window.open(finalUrl, 'WompiPayment', 'width=600,height=800');
+      setHoveredProduct(null);
+    } catch (err) {
+      console.error("Error al procesar la compra:", err);
+      alert("Hubo un error al procesar tu orden.");
+    }
   };
 
   const handleMouseLeave = () => {
@@ -277,13 +306,35 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
                 </div>
               </div>
 
+              {hoveredProduct.stock > 0 && (
+                <div className="mb-4">
+                  <label className="block text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">Cantidad a comprar</label>
+                  <div className="flex items-center gap-2">
+                    <button 
+                      onClick={() => setPurchaseQuantity(Math.max(1, purchaseQuantity - 1))}
+                      className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center font-black text-slate-600 hover:bg-slate-200 transition-colors"
+                    >-</button>
+                    <input 
+                      type="number" 
+                      min="1" 
+                      max={hoveredProduct.stock}
+                      value={purchaseQuantity}
+                      onChange={(e) => setPurchaseQuantity(Math.min(hoveredProduct.stock, Math.max(1, parseInt(e.target.value) || 1)))}
+                      className="w-16 h-8 rounded-lg border border-slate-200 text-center font-bold text-sm focus:outline-none focus:border-blue-500"
+                    />
+                    <button 
+                      onClick={() => setPurchaseQuantity(Math.min(hoveredProduct.stock, purchaseQuantity + 1))}
+                      className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center font-black text-slate-600 hover:bg-slate-200 transition-colors"
+                    >+</button>
+                    <span className="text-[10px] font-bold text-slate-400 ml-2">Total: ${(hoveredProduct.price * purchaseQuantity).toFixed(2)}</span>
+                  </div>
+                </div>
+              )}
+
               <div className="mt-auto space-y-2">
                 {hoveredProduct.stock > 0 ? (
                   <button 
-                    onClick={() => {
-                      const cleanUrl = extractWompiUrl(hoveredProduct.wompi_link);
-                      window.open(cleanUrl, 'WompiPayment', 'width=600,height=800');
-                    }}
+                    onClick={() => handlePurchase(hoveredProduct, purchaseQuantity)}
                     className="w-full py-3 bg-blue-600 text-white rounded-xl font-black uppercase text-[10px] tracking-[0.15em] shadow-lg shadow-blue-200 hover:bg-blue-700 transition-all flex items-center justify-center gap-2"
                   >
                     <span>🛒</span> Comprar Ahora
