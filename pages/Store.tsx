@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabase';
+import html2canvas from 'html2canvas';
 
 const extractWompiUrl = (input: string) => {
   if (!input) return '';
@@ -97,6 +98,33 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
   const hoverTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
   const [purchaseQuantity, setPurchaseQuantity] = useState(1);
   const [cardQuantities, setCardQuantities] = useState<Record<string, number>>({});
+
+  const handleWhatsAppShare = async (product: any, qty: number) => {
+    try {
+      const element = document.getElementById(`product-card-${product.id}`);
+      if (element) {
+        const canvas = await html2canvas(element, { useCORS: true, scale: 2 });
+        canvas.toBlob(async (blob) => {
+          if (blob) {
+            try {
+              await navigator.clipboard.write([
+                new ClipboardItem({ 'image/png': blob })
+              ]);
+              alert('¡Captura del producto copiada! Pégala en el chat de WhatsApp para enviarla.');
+            } catch (err) {
+              console.error('Error al copiar al portapapeles:', err);
+            }
+            const message = encodeURIComponent(`Hola, me interesa el producto: ${product.name} (Cantidad: ${qty})`);
+            window.open(`https://wa.me/50370914941?text=${message}`, '_blank');
+          }
+        }, 'image/png');
+      }
+    } catch (error) {
+      console.error('Error capturando la imagen:', error);
+      const message = encodeURIComponent(`Hola, me interesa el producto: ${product.name} (Cantidad: ${qty})`);
+      window.open(`https://wa.me/50370914941?text=${message}`, '_blank');
+    }
+  };
 
   const handleMouseEnter = (product: any) => {
     if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
@@ -718,112 +746,111 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
           <h2 className="text-2xl font-black text-slate-900 uppercase italic tracking-tighter flex items-center gap-2">
             🛒 Productos Disponibles
           </h2>
-          <div className="flex items-center gap-3 bg-blue-50 p-3 rounded-xl border border-blue-100">
-            <p className="text-[10px] sm:text-xs font-bold text-blue-800 leading-tight">
-              Si tienes problemas para pagar en linea puedes escribirme a mi WhatsApp para brindarte asistencia.
+          <div className="flex flex-col items-end gap-2">
+            <div className="flex items-center gap-3 bg-blue-50 p-3 rounded-xl border border-blue-100">
+              <p className="text-[10px] sm:text-xs font-bold text-blue-800 leading-tight">
+                Si tienes problemas para pagar en linea puedes escribirme a mi WhatsApp para brindarte asistencia.
+              </p>
+              <button 
+                onClick={() => window.open('https://wa.me/50370914941?text=Hola,%20necesito%20asistencia%20con%20mi%20pago%20en%20linea.', '_blank')}
+                className="whitespace-nowrap px-3 py-1.5 bg-green-500 text-white text-[9px] font-black uppercase tracking-widest rounded-lg hover:bg-green-600 transition-colors shadow-sm"
+              >
+                Clic aqui para ayuda
+              </button>
+            </div>
+            <p className="text-[9px] sm:text-[10px] font-black text-slate-500 uppercase tracking-widest italic">
+              Los productos se entregan personalmente, ademas contamos con facilidades de pago.
             </p>
-            <button 
-              onClick={() => window.open('https://wa.me/50370914941?text=Hola,%20necesito%20asistencia%20con%20mi%20pago%20en%20linea.', '_blank')}
-              className="whitespace-nowrap px-3 py-1.5 bg-green-500 text-white text-[9px] font-black uppercase tracking-widest rounded-lg hover:bg-green-600 transition-colors shadow-sm"
-            >
-              Clic aqui para ayuda
-            </button>
           </div>
         </div>
-        <div className="grid grid-cols-3 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-6">
+        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
           {products.map(product => (
             <div 
               key={product.id} 
-              className="bg-white rounded-xl sm:rounded-[2rem] shadow-xl overflow-hidden border border-slate-100 flex flex-col group hover:shadow-[0_20px_50px_rgba(0,0,0,0.1)] hover:-translate-y-4 hover:scale-[1.08] transition-all duration-500 z-0 hover:z-10"
+              id={`product-card-${product.id}`}
+              className="bg-white rounded-2xl shadow-sm hover:shadow-xl overflow-hidden border border-slate-100 flex flex-col group transition-all duration-500 z-0 hover:z-10"
             >
               {/* Carrusel de Imágenes Simple */}
-              <div className="relative aspect-square bg-slate-50 overflow-hidden">
+              <div className="relative aspect-[4/5] sm:aspect-square bg-slate-50 overflow-hidden">
                 <ProductCarousel images={product.image_urls} name={product.name} />
                 {product.stock === 0 && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/20">
-                    <span className="bg-red-600 text-white px-2 py-1 sm:px-4 sm:py-2 rounded-full font-black uppercase text-[8px] sm:text-xs tracking-widest animate-pulse shadow-2xl">Agotado</span>
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <span className="bg-red-600 text-white px-3 py-1 rounded-full font-bold uppercase text-[8px] tracking-widest shadow-lg">Agotado</span>
                   </div>
                 )}
-                <div className="absolute top-1 right-1 sm:top-4 sm:right-4 bg-white/90 backdrop-blur-md px-2 py-0.5 sm:px-3 sm:py-1 rounded-full shadow-lg">
-                  <span className="text-blue-600 font-black text-[10px] sm:text-sm">${product.price?.toFixed(2)}</span>
+                <div className="absolute top-2 right-2 bg-white/80 backdrop-blur-md px-2 py-0.5 rounded-full shadow-sm border border-slate-200/50 z-10">
+                  <span className="text-slate-900 font-bold text-[10px] sm:text-sm">${product.price?.toFixed(2)}</span>
                 </div>
               </div>
 
-              <div className="p-2 sm:p-6 flex flex-col flex-grow">
+              <div className="p-3 sm:p-4 flex flex-col flex-grow bg-white">
                 <h3 
                   onClick={() => setHoveredProduct(product)}
-                  className="text-[10px] sm:text-lg font-black text-slate-900 uppercase mb-1 sm:mb-2 line-clamp-1 cursor-pointer hover:underline decoration-2 underline-offset-4 hover:text-blue-600 transition-colors"
+                  className="text-[11px] sm:text-lg font-bold text-slate-800 uppercase tracking-tight mb-0.5 line-clamp-1 cursor-pointer hover:text-blue-600 transition-colors"
                 >
                   {product.name}
                 </h3>
-                <p className="text-[8px] sm:text-xs text-slate-500 font-medium mb-2 sm:mb-4 line-clamp-2 flex-grow">{product.description}</p>
+                <p className="text-[9px] sm:text-xs text-slate-400 font-medium mb-2 line-clamp-1">{product.description}</p>
                 
-                <div className="flex items-center justify-between mb-2 sm:mb-4">
-                  <span className="text-[8px] sm:text-[10px] font-black uppercase text-slate-400">Stock: {product.stock}</span>
-                  {product.stock > 0 && (
-                    <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-0.5">
+                <div className="mt-auto pt-2 border-t border-slate-50">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[8px] font-bold uppercase text-slate-300 tracking-wider">Stock: {product.stock}</span>
+                    {product.stock > 0 && (
+                      <div className="flex items-center gap-1.5 bg-slate-50 rounded-full px-2 py-0.5 border border-slate-100">
+                        <button 
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setCardQuantities(prev => ({ ...prev, [product.id]: Math.max(1, (prev[product.id] || 1) - 1) }));
+                          }}
+                          className="w-4 h-4 flex items-center justify-center text-[10px] font-bold text-slate-400 hover:text-slate-900 transition-colors"
+                        >-</button>
+                        <span className="text-[10px] font-bold text-slate-600 w-3 text-center">{cardQuantities[product.id] || 1}</span>
+                        <button 
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setCardQuantities(prev => ({ ...prev, [product.id]: Math.min(product.stock, (prev[product.id] || 1) + 1) }));
+                          }}
+                          className="w-4 h-4 flex items-center justify-center text-[10px] font-bold text-slate-400 hover:text-slate-900 transition-colors"
+                        >+</button>
+                      </div>
+                    )}
+                  </div>
+
+                  {product.stock > 0 ? (
+                    <div className="flex gap-2">
                       <button 
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setCardQuantities(prev => ({ ...prev, [product.id]: Math.max(1, (prev[product.id] || 1) - 1) }));
-                        }}
-                        className="w-5 h-5 flex items-center justify-center text-[10px] font-black text-slate-500 hover:bg-slate-200 rounded"
-                      >-</button>
-                      <input 
-                        id={product.id === 'ebaa7f29-69cf-4d5d-bb01-1952e5c7e171' ? 'cantidad' : `qty-${product.id}`}
-                        type="number"
-                        value={cardQuantities[product.id] || 1}
-                        onChange={(e) => {
-                          const val = Math.min(product.stock, Math.max(1, parseInt(e.target.value) || 1));
-                          setCardQuantities(prev => ({ ...prev, [product.id]: val }));
-                        }}
-                        onClick={(e) => e.stopPropagation()}
-                        className="w-8 bg-transparent text-center text-[10px] font-bold focus:outline-none"
-                      />
+                        onClick={() => handlePurchase(product, cardQuantities[product.id] || 1)}
+                        className="flex-1 py-2 bg-slate-900 text-white rounded-full font-bold uppercase text-[9px] tracking-widest hover:bg-blue-600 transition-all transform active:scale-95 shadow-sm"
+                      >
+                        Comprar
+                      </button>
                       <button 
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setCardQuantities(prev => ({ ...prev, [product.id]: Math.min(product.stock, (prev[product.id] || 1) + 1) }));
-                        }}
-                        className="w-5 h-5 flex items-center justify-center text-[10px] font-black text-slate-500 hover:bg-slate-200 rounded"
-                      >+</button>
+                        onClick={() => handleWhatsAppShare(product, cardQuantities[product.id] || 1)}
+                        className="w-8 h-8 sm:w-9 sm:h-9 flex-shrink-0 flex items-center justify-center bg-green-500 text-white rounded-full hover:bg-green-600 transition-all transform active:scale-95 shadow-sm"
+                        title="Consultar por WhatsApp"
+                      >
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex gap-2">
+                      <button 
+                        onClick={() => handleAddToWishlist(product.id)}
+                        disabled={loading}
+                        className="flex-1 py-2 bg-slate-900 text-white rounded-full font-bold uppercase text-[9px] tracking-widest hover:bg-black transition-all transform active:scale-95 shadow-sm disabled:opacity-50"
+                      >
+                        {loading ? '...' : 'Deseos'}
+                      </button>
+                      <button 
+                        onClick={() => handleWhatsAppShare(product, 1)}
+                        className="w-8 h-8 sm:w-9 sm:h-9 flex-shrink-0 flex items-center justify-center bg-green-500 text-white rounded-full hover:bg-green-600 transition-all transform active:scale-95 shadow-sm"
+                        title="Consultar por WhatsApp"
+                      >
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+                      </button>
                     </div>
                   )}
-                  <div className="hidden sm:flex gap-1">
-                    {product.image_urls?.filter(Boolean).map((_, i) => (
-                      <div key={i} className={`w-1.5 h-1.5 rounded-full ${i === 0 ? 'bg-blue-600' : 'bg-slate-200'}`}></div>
-                    ))}
-                  </div>
                 </div>
-
-                {product.stock > 0 ? (
-                  <div className="space-y-2">
-                    <button 
-                      onClick={() => handlePurchase(product, cardQuantities[product.id] || 1)}
-                      className="w-full py-1.5 sm:py-3 bg-blue-600 text-white rounded-lg sm:rounded-xl font-black uppercase text-[8px] sm:text-xs tracking-widest text-center shadow-lg hover:bg-blue-700 transition transform active:scale-95"
-                    >
-                      Comprar
-                    </button>
-                    <button 
-                      onClick={() => {
-                        const qty = cardQuantities[product.id] || 1;
-                        const message = encodeURIComponent(`Hola, me interesa el producto: ${product.name} (Cantidad: ${qty})`);
-                        window.open(`https://wa.me/50370914941?text=${message}`, '_blank');
-                      }}
-                      className="w-full py-1.5 sm:py-3 bg-green-500 text-white rounded-lg sm:rounded-xl font-black uppercase text-[8px] sm:text-xs tracking-widest text-center shadow-lg hover:bg-green-600 transition transform active:scale-95 flex items-center justify-center gap-2"
-                    >
-                      <span>💬</span> WhatsApp
-                    </button>
-                  </div>
-                ) : (
-                  <button 
-                    onClick={() => handleAddToWishlist(product.id)}
-                    disabled={loading}
-                    className="w-full py-1.5 sm:py-3 bg-slate-900 text-white rounded-lg sm:rounded-xl font-black uppercase text-[8px] sm:text-xs tracking-widest shadow-lg hover:bg-black transition transform active:scale-95 disabled:opacity-50"
-                  >
-                    {loading ? '...' : 'Deseos'}
-                  </button>
-                )}
               </div>
             </div>
           ))}

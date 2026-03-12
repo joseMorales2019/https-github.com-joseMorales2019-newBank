@@ -1,6 +1,8 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../supabase';
+import { motion, AnimatePresence } from 'motion/react';
+import html2canvas from 'html2canvas';
 
 const extractWompiUrl = (input: string) => {
   if (!input) return '';
@@ -79,6 +81,33 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
   const [products, setProducts] = useState<any[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
 
+  const handleWhatsAppShare = async (product: any, qty: number) => {
+    try {
+      const element = document.getElementById(`product-card-${product.id}`);
+      if (element) {
+        const canvas = await html2canvas(element, { useCORS: true, scale: 2 });
+        canvas.toBlob(async (blob) => {
+          if (blob) {
+            try {
+              await navigator.clipboard.write([
+                new ClipboardItem({ 'image/png': blob })
+              ]);
+              alert('¡Captura del producto copiada! Pégala en el chat de WhatsApp para enviarla.');
+            } catch (err) {
+              console.error('Error al copiar al portapapeles:', err);
+            }
+            const message = encodeURIComponent(`Hola, me interesa el producto: ${product.name} (Cantidad: ${qty})`);
+            window.open(`https://wa.me/50370914941?text=${message}`, '_blank');
+          }
+        }, 'image/png');
+      }
+    } catch (error) {
+      console.error('Error capturando la imagen:', error);
+      const message = encodeURIComponent(`Hola, me interesa el producto: ${product.name} (Cantidad: ${qty})`);
+      window.open(`https://wa.me/50370914941?text=${message}`, '_blank');
+    }
+  };
+
   useEffect(() => {
     const fetchTrustNetwork = async () => {
       setLoadingMap(true);
@@ -119,7 +148,10 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
           .select('*')
           .eq('is_visible', true)
           .order('created_at', { ascending: false });
-        if (data) setProducts(data);
+        if (data) {
+          setProducts(data);
+          checkPromo(data);
+        }
       } catch (err) { console.error(err); }
       finally { setLoadingProducts(false); }
     };
@@ -212,6 +244,61 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
   const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const [purchaseQuantity, setPurchaseQuantity] = useState(1);
   const [cardQuantities, setCardQuantities] = useState<Record<string, number>>({});
+  const [animatedPrices, setAnimatedPrices] = useState<Record<string, number>>({});
+  const [showPromoMessage, setShowPromoMessage] = useState(false);
+  const [lightningTarget, setLightningTarget] = useState<string | null>(null);
+  const [featuredPromoProduct, setFeaturedPromoProduct] = useState<any>(null);
+
+  const checkPromo = (allProducts: any[]) => {
+    const hasSeen = localStorage.getItem('hasSeenPromo_v2');
+    if (hasSeen || allProducts.length < 5) return;
+
+    const shuffled = [...allProducts].sort(() => 0.5 - Math.random());
+    const selected = shuffled.slice(0, 5);
+    
+    const initialAnimated: Record<string, number> = {};
+    selected.forEach(p => {
+      initialAnimated[p.id] = p.price + 1;
+    });
+    setAnimatedPrices(initialAnimated);
+
+    setTimeout(() => {
+      setShowPromoMessage(true);
+      setTimeout(() => {
+        setShowPromoMessage(false);
+        startPriceReduction(selected);
+        localStorage.setItem('hasSeenPromo_v2', 'true');
+      }, 3000);
+    }, 1500);
+  };
+
+  const startPriceReduction = async (selectedProducts: any[]) => {
+    for (const product of selectedProducts) {
+      setFeaturedPromoProduct(product);
+      setLightningTarget(product.id);
+      await new Promise(r => setTimeout(r, 600));
+      
+      let current = product.price + 1;
+      const target = product.price;
+      
+      const interval = setInterval(() => {
+        current = Math.max(target, current - 0.01);
+        setAnimatedPrices(prev => ({
+          ...prev,
+          [product.id]: current
+        }));
+        
+        if (current <= target) {
+          clearInterval(interval);
+        }
+      }, 10);
+      
+      await new Promise(r => setTimeout(r, 1500));
+      setLightningTarget(null);
+      setFeaturedPromoProduct(null);
+      await new Promise(r => setTimeout(r, 400));
+    }
+  };
 
   const handleMouseEnter = (product: any) => {
     if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
@@ -290,7 +377,89 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
   }, []);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 pb-32">
+    <>
+      <AnimatePresence>
+        {featuredPromoProduct && (
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.5, rotateY: 90 }}
+            animate={{ opacity: 1, scale: 1, rotateY: 0 }}
+            exit={{ opacity: 0, scale: 0.5, rotateY: -90 }}
+            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md"
+          >
+            <div className="bg-white rounded-[2.5rem] p-8 max-w-sm w-full shadow-2xl border-4 border-yellow-400 relative overflow-hidden">
+              <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-yellow-400 via-white to-yellow-400 animate-pulse"></div>
+              <div className="aspect-square rounded-2xl overflow-hidden mb-6 shadow-inner bg-slate-50">
+                <img 
+                  src={featuredPromoProduct.image_urls?.[0] || 'https://picsum.photos/seed/product/800/800'} 
+                  alt={featuredPromoProduct.name}
+                  className="w-full h-full object-cover"
+                  referrerPolicy="no-referrer"
+                />
+              </div>
+              <h3 className="text-2xl font-black text-slate-900 uppercase italic mb-2 text-center">{featuredPromoProduct.name}</h3>
+              <div className="flex flex-col items-center gap-2">
+                <div className="flex items-center gap-3">
+                  <span className="text-slate-400 line-through text-xl font-bold">
+                    ${(featuredPromoProduct.price + 1).toFixed(2)}
+                  </span>
+                  <span className="text-3xl font-black text-green-600 animate-bounce">
+                    ${(animatedPrices[featuredPromoProduct.id] || featuredPromoProduct.price + 1).toFixed(2)}
+                  </span>
+                </div>
+                <div className="bg-green-100 text-green-700 px-4 py-1 rounded-full text-xs font-black uppercase tracking-widest">
+                  ¡Precio Mejorado!
+                </div>
+              </div>
+              {lightningTarget === featuredPromoProduct.id && (
+                <motion.div 
+                  initial={{ opacity: 0, scale: 0 }}
+                  animate={{ opacity: [0, 1, 0, 1, 0], scale: [1, 2, 1, 2, 1] }}
+                  transition={{ duration: 0.5 }}
+                  className="absolute inset-0 pointer-events-none flex items-center justify-center text-8xl text-yellow-400/40"
+                >
+                  ⚡
+                </motion.div>
+              )}
+            </div>
+          </motion.div>
+        )}
+
+        {showPromoMessage && (
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.5, y: 50 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 1.5, y: -50 }}
+            className="fixed inset-0 z-[100] flex items-center justify-center pointer-events-none"
+          >
+            <div className="bg-gradient-to-br from-yellow-400 to-orange-500 p-8 rounded-[3rem] shadow-[0_0_50px_rgba(245,158,11,0.5)] border-4 border-white text-center transform -rotate-3">
+              <motion.h2 
+                animate={{ scale: [1, 1.1, 1] }}
+                transition={{ repeat: Infinity, duration: 0.5 }}
+                className="text-4xl sm:text-6xl font-black text-white uppercase italic tracking-tighter drop-shadow-lg"
+              >
+                ¡Felicidades!
+              </motion.h2>
+              <p className="text-xl sm:text-2xl font-black text-yellow-100 uppercase tracking-widest mt-2">
+                Has ganado $5.00 dólares en descuentos
+              </p>
+              <div className="mt-4 flex justify-center gap-2">
+                {[...Array(5)].map((_, i) => (
+                  <motion.span 
+                    key={i}
+                    animate={{ y: [0, -20, 0], rotate: [0, 360] }}
+                    transition={{ delay: i * 0.1, repeat: Infinity, duration: 1 }}
+                    className="text-3xl"
+                  >
+                    💰
+                  </motion.span>
+                ))}
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 pb-32">
       {/* Ventana Emergente Detallada (Quick View) */}
       {hoveredProduct && (
         <div 
@@ -304,7 +473,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
             <div className="md:w-1/2 aspect-square bg-slate-50 relative">
               <ProductCarousel images={hoveredProduct.image_urls} name={hoveredProduct.name} />
               <div className="absolute top-4 left-4 bg-blue-600 text-white px-3 py-1 rounded-full font-black text-xs shadow-xl">
-                ${hoveredProduct.price?.toFixed(2)}
+                ${(animatedPrices[hoveredProduct.id] || hoveredProduct.price)?.toFixed(2)}
               </div>
             </div>
             <div className="md:w-1/2 p-6 sm:p-8 flex flex-col">
@@ -419,16 +588,21 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
           <h2 className="text-2xl sm:text-3xl font-black text-slate-900 uppercase italic tracking-tighter flex items-center gap-2">
             🛒 Productos Disponibles
           </h2>
-          <div className="flex items-center gap-3 bg-blue-50 p-3 rounded-xl border border-blue-100">
-            <p className="text-[10px] sm:text-xs font-bold text-blue-800 leading-tight">
-              Si tienes problemas para pagar en linea puedes escribirme a mi WhatsApp para brindarte asistencia.
+          <div className="flex flex-col items-end gap-2">
+            <div className="flex items-center gap-3 bg-blue-50 p-3 rounded-xl border border-blue-100">
+              <p className="text-[10px] sm:text-xs font-bold text-blue-800 leading-tight">
+                Si tienes problemas para pagar en linea puedes escribirme a mi WhatsApp para brindarte asistencia.
+              </p>
+              <button 
+                onClick={() => window.open('https://wa.me/50370914941?text=Hola,%20necesito%20asistencia%20con%20mi%20pago%20en%20linea.', '_blank')}
+                className="whitespace-nowrap px-3 py-1.5 bg-green-500 text-white text-[9px] font-black uppercase tracking-widest rounded-lg hover:bg-green-600 transition-colors shadow-sm"
+              >
+                Clic aqui para ayuda
+              </button>
+            </div>
+            <p className="text-[9px] sm:text-[10px] font-black text-slate-500 uppercase tracking-widest italic">
+              Los productos se entregan personalmente, ademas contamos con facilidades de pago.
             </p>
-            <button 
-              onClick={() => window.open('https://wa.me/50370914941?text=Hola,%20necesito%20asistencia%20con%20mi%20pago%20en%20linea.', '_blank')}
-              className="whitespace-nowrap px-3 py-1.5 bg-green-500 text-white text-[9px] font-black uppercase tracking-widest rounded-lg hover:bg-green-600 transition-colors shadow-sm"
-            >
-              Clic aqui para ayuda
-            </button>
           </div>
         </div>
         {loadingProducts ? (
@@ -436,79 +610,73 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
           </div>
         ) : (
-          <div className="grid grid-cols-3 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-8">
+          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
             {products.map(product => (
               <div 
                 key={product.id} 
-                className="bg-white rounded-xl sm:rounded-[2.5rem] shadow-lg overflow-hidden border border-slate-100 flex flex-col group hover:shadow-[0_20px_50px_rgba(0,0,0,0.1)] hover:-translate-y-4 hover:scale-[1.08] transition-all duration-500 z-0 hover:z-10"
+                id={`product-card-${product.id}`}
+                className="bg-white rounded-2xl shadow-sm hover:shadow-xl overflow-hidden border border-slate-100 flex flex-col group transition-all duration-500 z-0 hover:z-10"
               >
                 {/* Carrusel de Imágenes Simple */}
-                <div className="relative aspect-square bg-slate-50 overflow-hidden">
+                <div className="relative aspect-[4/5] sm:aspect-square bg-slate-50 overflow-hidden">
                   <ProductCarousel images={product.image_urls} name={product.name} />
                   {product.stock === 0 && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/20">
-                      <span className="bg-red-600 text-white px-2 py-1 sm:px-4 sm:py-2 rounded-full font-black uppercase text-[8px] sm:text-xs tracking-widest animate-pulse shadow-2xl">Agotado</span>
+                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                      <span className="bg-red-600 text-white px-3 py-1 rounded-full font-bold uppercase text-[8px] tracking-widest shadow-lg">Agotado</span>
                     </div>
                   )}
-                  <div className="absolute top-1 right-1 sm:top-4 sm:right-4 bg-white/90 backdrop-blur-md px-2 py-0.5 sm:px-4 sm:py-1.5 rounded-full shadow-lg border border-slate-100">
-                    <span className="text-blue-600 font-black text-[10px] sm:text-base">${product.price?.toFixed(2)}</span>
+                  <div className="absolute top-2 right-2 bg-white/80 backdrop-blur-md px-2 py-0.5 rounded-full shadow-sm border border-slate-200/50 z-10">
+                    <span className="text-slate-900 font-bold text-[10px] sm:text-sm">
+                      ${(animatedPrices[product.id] || product.price)?.toFixed(2)}
+                    </span>
+                    {lightningTarget === product.id && (
+                      <motion.div 
+                        initial={{ opacity: 0, scale: 0 }}
+                        animate={{ opacity: [0, 1, 0], scale: [0, 1.5, 1], y: [-20, 0] }}
+                        transition={{ duration: 0.4 }}
+                        className="absolute -top-10 left-1/2 -translate-x-1/2 text-yellow-400 text-3xl z-20"
+                      >
+                        ⚡
+                      </motion.div>
+                    )}
                   </div>
                 </div>
 
-                <div className="p-2 sm:p-8 flex flex-col flex-grow bg-gradient-to-b from-white to-slate-50/30">
+                <div className="p-3 sm:p-4 flex flex-col flex-grow bg-white">
                   <h3 
                     onClick={() => setHoveredProduct(product)}
-                    className="text-[10px] sm:text-xl font-black text-slate-900 uppercase mb-1 sm:mb-3 line-clamp-1 group-hover:text-blue-600 transition-colors cursor-pointer hover:underline decoration-2 underline-offset-4"
+                    className="text-[11px] sm:text-lg font-bold text-slate-800 uppercase tracking-tight mb-0.5 line-clamp-1 cursor-pointer hover:text-blue-600 transition-colors"
                   >
                     {product.name}
                   </h3>
-                  <p className="text-[8px] sm:text-sm text-slate-500 font-medium mb-3 sm:mb-6 line-clamp-2 sm:line-clamp-none group-hover:line-clamp-none transition-all duration-500 flex-grow leading-relaxed">{product.description}</p>
+                  <p className="text-[9px] sm:text-xs text-slate-400 font-medium mb-2 line-clamp-1">{product.description}</p>
                   
-                  <div className="flex items-center justify-between mb-3 sm:mb-6 border-t border-slate-100 pt-4">
-                    <div className="flex flex-col">
-                      <span className="text-[7px] sm:text-[9px] font-black uppercase text-slate-400 tracking-widest">Disponibilidad</span>
-                      <span className="text-[8px] sm:text-xs font-bold text-slate-700">{product.stock} unidades</span>
-                    </div>
-                    {product.stock > 0 && (
-                      <div className="flex flex-col items-end">
-                        <div className="flex gap-1 mb-1">
-                          <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></div>
-                          <span className="text-[8px] sm:text-[10px] font-black text-green-600 uppercase">En Stock</span>
-                        </div>
-                        <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-0.5">
+                  <div className="mt-auto pt-2 border-t border-slate-50">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-[8px] font-bold uppercase text-slate-300 tracking-wider">Stock: {product.stock}</span>
+                      {product.stock > 0 && (
+                        <div className="flex items-center gap-1.5 bg-slate-50 rounded-full px-2 py-0.5 border border-slate-100">
                           <button 
                             onClick={(e) => {
                               e.stopPropagation();
                               setCardQuantities(prev => ({ ...prev, [product.id]: Math.max(1, (prev[product.id] || 1) - 1) }));
                             }}
-                            className="w-5 h-5 flex items-center justify-center text-[10px] font-black text-slate-500 hover:bg-slate-200 rounded"
+                            className="w-4 h-4 flex items-center justify-center text-[10px] font-bold text-slate-400 hover:text-slate-900 transition-colors"
                           >-</button>
-                          <input 
-                            id={product.id === 'ebaa7f29-69cf-4d5d-bb01-1952e5c7e171' ? 'cantidad' : `qty-${product.id}`}
-                            type="number"
-                            value={cardQuantities[product.id] || 1}
-                            onChange={(e) => {
-                              const val = Math.min(product.stock, Math.max(1, parseInt(e.target.value) || 1));
-                              setCardQuantities(prev => ({ ...prev, [product.id]: val }));
-                            }}
-                            onClick={(e) => e.stopPropagation()}
-                            className="w-8 bg-transparent text-center text-[10px] font-bold focus:outline-none"
-                          />
+                          <span className="text-[10px] font-bold text-slate-600 w-3 text-center">{cardQuantities[product.id] || 1}</span>
                           <button 
                             onClick={(e) => {
                               e.stopPropagation();
                               setCardQuantities(prev => ({ ...prev, [product.id]: Math.min(product.stock, (prev[product.id] || 1) + 1) }));
                             }}
-                            className="w-5 h-5 flex items-center justify-center text-[10px] font-black text-slate-500 hover:bg-slate-200 rounded"
+                            className="w-4 h-4 flex items-center justify-center text-[10px] font-bold text-slate-400 hover:text-slate-900 transition-colors"
                           >+</button>
                         </div>
-                      </div>
-                    )}
-                  </div>
+                      )}
+                    </div>
 
-                  <div className="mt-auto space-y-2">
                     {product.stock > 0 ? (
-                      <>
+                      <div className="flex gap-2">
                         <button 
                           onClick={() => {
                             if (!user && product.id !== 'ebaa7f29-69cf-4d5d-bb01-1952e5c7e171') {
@@ -517,34 +685,40 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
                             }
                             handlePurchase(product, cardQuantities[product.id] || 1);
                           }}
-                          className="w-full py-2 sm:py-4 bg-blue-600 text-white rounded-lg sm:rounded-2xl font-black uppercase text-[8px] sm:text-xs tracking-[0.2em] text-center shadow-xl shadow-blue-200 hover:bg-blue-700 hover:shadow-blue-300 transition-all transform active:scale-95 flex items-center justify-center gap-2"
+                          className="flex-1 py-2 bg-slate-900 text-white rounded-full font-bold uppercase text-[9px] tracking-widest hover:bg-blue-600 transition-all transform active:scale-95 shadow-sm"
                         >
-                          <span>🛒</span> Comprar Ahora
+                          Comprar
                         </button>
                         <button 
-                          onClick={() => {
-                            const qty = cardQuantities[product.id] || 1;
-                            const message = encodeURIComponent(`Hola, me interesa el producto: ${product.name} (Cantidad: ${qty})`);
-                            window.open(`https://wa.me/50370914941?text=${message}`, '_blank');
-                          }}
-                          className="w-full py-2 sm:py-4 bg-green-500 text-white rounded-lg sm:rounded-2xl font-black uppercase text-[8px] sm:text-xs tracking-[0.2em] text-center shadow-xl shadow-green-100 hover:bg-green-600 hover:shadow-green-200 transition-all transform active:scale-95 flex items-center justify-center gap-2"
+                          onClick={() => handleWhatsAppShare(product, cardQuantities[product.id] || 1)}
+                          className="w-8 h-8 sm:w-9 sm:h-9 flex-shrink-0 flex items-center justify-center bg-green-500 text-white rounded-full hover:bg-green-600 transition-all transform active:scale-95 shadow-sm"
+                          title="Consultar por WhatsApp"
                         >
-                          <span>💬</span> Solicitar por WhatsApp
+                          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
                         </button>
-                      </>
+                      </div>
                     ) : (
-                      <button 
-                        onClick={() => {
-                          if (!user) {
-                            navigate('/register?type=invitado');
-                            return;
-                          }
-                          navigate('/register?type=invitado');
-                        }}
-                        className="w-full py-2 sm:py-4 bg-slate-900 text-white rounded-lg sm:rounded-2xl font-black uppercase text-[8px] sm:text-xs tracking-[0.2em] shadow-xl hover:bg-black transition-all transform active:scale-95 flex items-center justify-center gap-2"
-                      >
-                        <span>⭐</span> Añadir a Deseos
-                      </button>
+                      <div className="flex gap-2">
+                        <button 
+                          onClick={() => {
+                            if (!user) {
+                              navigate('/register?type=invitado');
+                              return;
+                            }
+                            // handleAddToWishlist logic would go here if it existed in Dashboard
+                          }}
+                          className="flex-1 py-2 bg-slate-900 text-white rounded-full font-bold uppercase text-[9px] tracking-widest hover:bg-black transition-all transform active:scale-95 shadow-sm"
+                        >
+                          Deseos
+                        </button>
+                        <button 
+                          onClick={() => handleWhatsAppShare(product, 1)}
+                          className="w-8 h-8 sm:w-9 sm:h-9 flex-shrink-0 flex items-center justify-center bg-green-500 text-white rounded-full hover:bg-green-600 transition-all transform active:scale-95 shadow-sm"
+                          title="Consultar por WhatsApp"
+                        >
+                          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+                        </button>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -722,6 +896,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
       </div>
       <WelcomeOverlay />
     </div>
+    </>
   );
 };
 
