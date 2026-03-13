@@ -844,70 +844,7 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
         </div>
       )}
 
-      {/* SECCION ESTILO TEMU - HIPER REALISTA */}
-      <div className="mt-12 bg-[#f4f4f4] -mx-2 px-2 py-6 sm:-mx-4 sm:px-4 font-sans rounded-3xl">
-        <div className="max-w-7xl mx-auto">
-          <h2 className="text-xl font-black text-[#ff6900] uppercase italic tracking-tighter mb-4 flex items-center gap-2">
-            pormociones de nuestros patrocinadores
-          </h2>
 
-          {/* Grid de Productos */}
-          <div className="bg-white p-3 sm:p-4 rounded-2xl shadow-md">
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2">
-              {[
-                { link: "https://temu.to/k/gt4wk4u7vga", img: "https://img.kwcdn.com/product/fancy/2e13cbfa-dad9-4836-8f54-34cd35374cd1.jpg?imageView2/2/w/800/q/70/format/avif" },
-                { link: "https://temu.to/k/gay55a072h3", img: "https://img.kwcdn.com/product/fancy/9ed4a52e-01c8-4731-a901-50d35206f399.jpg?imageView2/2/w/800/q/70/format/avif" },
-                { link: "https://temu.to/k/gw20woko0fr", img: "https://img.kwcdn.com/product/Fancyalgo/VirtualModelMatting/3467db03a3ebb28e121ff6b79b0866a3.jpg?imageView2/2/w/800/q/70/format/avif" },
-                { link: "https://temu.to/k/gvq7v92vpe8", img: "https://img.kwcdn.com/product/fancy/94ec2c8a-374d-4eed-af94-3ae825b34715.jpg?imageView2/2/w/800/q/70/format/avif" },
-                { link: "https://temu.to/k/gsxjdmlvbc0", img: "https://img.kwcdn.com/product/fancy/0b8377dd-29e6-43be-a26d-cb00d1249aa8.jpg?imageView2/2/w/800/q/70/format/avif" },
-                { link: "https://temu.to/k/gai6mlv0lxi", img: "https://img.kwcdn.com/product/fancy/1f87d3e8-661c-4367-b4b3-756d2538d467.jpg?imageView2/2/w/800/q/70/format/avif" },
-                { link: "https://temu.to/k/gjmu1o5ycx3", img: "https://img.kwcdn.com/product/fancy/f2bce8da-2826-40ac-b0fd-192f7ad957a2.jpg?imageView2/2/w/800/q/70/format/avif" },
-                { link: "https://temu.to/k/g3oszwqn8ie", img: "https://img.kwcdn.com/product/fancy/fb007730-7205-48a8-828d-18dba0bfb480.jpg?imageView2/2/w/800/q/70/format/avif" },
-                { link: "https://temu.to/k/gphvwsyjahp", img: "https://img.kwcdn.com/product/fancy/0dd77a66-8832-47b4-93ad-a47655a8874e.jpg?imageView2/2/w/800/q/70/format/avif" },
-                { link: "https://temu.to/k/gyrwbd2ylku", img: "https://img.kwcdn.com/product/fancy/e1c043d8-2bd3-403f-94b0-13d099712e64.jpg?imageView2/2/w/800/q/70/format/avif" },
-                { link: "https://temu.to/k/g3rb8nap7z0", img: "https://img.kwcdn.com/product/open/80aeef118e554d19b59245a40619f7df-goods.jpeg?imageView2/2/w/800/q/70/format/avif" },
-                { link: "https://temu.to/k/gcvasnvf07u", img: "https://img.kwcdn.com/product/fancy/ac5e8b25-ae2c-47b0-9989-90516cf10eac.jpg?imageView2/2/w/800/q/70/format/avif" },
-                { link: "https://temu.to/k/g1zd3gbu7nf", img: "https://img.kwcdn.com/product/fancy/b717470e-0749-49f3-9b56-d71f9945af98.jpg?imageView2/2/w/800/q/70/format/avif" },
-                { link: "https://temu.to/k/gjjualkfkac", img: "https://img.kwcdn.com/product/open/1a08585d3da94dd5946db0c1c9ce963c-goods.jpeg?imageView2/2/w/800/q/70/format/avif" },
-                { link: "https://temu.to/k/go93qul9y7i", img: "https://img.kwcdn.com/product/fancy/383a0820-bbf9-4dda-b077-dc263f3536ef.jpg?imageView2/2/w/800/q/70/format/avif" },
-                { link: "https://temu.to/k/gy45xuvpniy", img: "https://img.kwcdn.com/product/fancy/1f624a28-9b8d-4cec-916b-47fbb7c6489d.jpg?imageView2/2/w/800/q/70/format/avif" },
-                { link: "https://temu.to/k/gu9x8rcbrmj", img: "https://img.kwcdn.com/product/algo_check/auto/04b0116b5e18583dde4544f7cf00e840_1759425194728.jpg?imageView2/2/w/800/q/70/format/avif" },
-                { link: "https://temu.to/k/gh4dqgnnuqa", img: "https://img.kwcdn.com/product/open/9366e5b525944e37b465f0a9c789816d-goods.jpeg?imageView2/2/w/800/q/70/format/avif" }
-              ].map((item, idx) => (
-                <a 
-                  key={idx} 
-                  href={item.link} 
-                  target="_blank" 
-                  rel="noopener noreferrer" 
-                  className="group bg-white flex flex-col relative transition-all duration-300 hover:shadow-xl rounded-2xl overflow-hidden border border-slate-100"
-                >
-                  <div className="relative aspect-square overflow-hidden bg-slate-50">
-                    <img 
-                      src={item.img} 
-                      alt="Promoción" 
-                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
-                      referrerPolicy="no-referrer"
-                    />
-                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
-                      <span className="bg-[#ff6900] text-white text-[8px] font-black px-2 py-1 rounded-full uppercase tracking-widest shadow-lg transform scale-90 group-hover:scale-100 transition-transform">
-                        Ver Oferta
-                      </span>
-                    </div>
-                  </div>
-                  
-                  <div className="p-2 bg-white text-center border-t border-slate-50">
-                    <div className="text-[#ff6900] font-black text-[8px] uppercase tracking-widest flex items-center justify-center gap-1">
-                      <span>Click para ver</span>
-                    </div>
-                  </div>
-                </a>
-              ))}
-            </div>
-          </div>
-
-
-        </div>
-      </div>
 
       <style>{`
         @keyframes spin-slow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
