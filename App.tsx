@@ -141,10 +141,10 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
             </div>
             <div className="flex flex-col">
               <span className="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600 leading-none">
-                NewBank
+                NewBank.
               </span>
               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mt-0.5">
-                Proyectos
+                Store
               </span>
             </div>
           </Link>
@@ -241,8 +241,8 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
               <span className="text-white font-bold text-xs">N</span>
             </div>
             <div className="flex flex-col">
-              <span className="font-black text-slate-900 uppercase tracking-tighter leading-none">NewBank</span>
-              <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest leading-none mt-0.5">Proyectos</span>
+              <span className="font-black text-slate-900 uppercase tracking-tighter leading-none">NewBank.</span>
+              <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest leading-none mt-0.5">Store</span>
             </div>
           </div>
           <button 

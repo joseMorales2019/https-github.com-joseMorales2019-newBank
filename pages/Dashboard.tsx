@@ -309,34 +309,6 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
   };
 
   const handlePurchase = async (product: any, quantity: number) => {
-    if (product.id === 'ebaa7f29-69cf-4d5d-bb01-1952e5c7e171') {
-      try {
-        const cantidadElement = document.getElementById("cantidad") as HTMLInputElement;
-        const cantidad = cantidadElement ? cantidadElement.value : quantity.toString();
-        
-        const res = await fetch(
-          "https://stqthrzbvuqcavtsonba.supabase.co/functions/v1/crear-pago",
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-              product_id: "ebaa7f29-69cf-4d5d-bb01-1952e5c7e171",
-              quantity: cantidad
-            })
-          }
-        );
-        const data = await res.json();
-        window.location.href = data.url_pago;
-        return;
-      } catch (err) {
-        console.error("Error al procesar el pago especial:", err);
-        alert("Hubo un error al procesar el pago.");
-        return;
-      }
-    }
-
     if (!user) {
       alert("¡Hola! Para poder comprar, solo necesitas crear una cuenta o iniciar sesión.");
       return;
@@ -504,32 +476,6 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
                 </div>
               </div>
 
-              {hoveredProduct.stock > 0 && (
-                <div className="mb-4">
-                  <label className="block text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">Cantidad a comprar</label>
-                  <div className="flex items-center gap-2">
-                    <button 
-                      onClick={() => setPurchaseQuantity(Math.max(1, purchaseQuantity - 1))}
-                      className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center font-black text-slate-600 hover:bg-slate-200 transition-colors"
-                    >-</button>
-                    <input 
-                      id="cantidad"
-                      type="number" 
-                      min="1" 
-                      max={hoveredProduct.stock}
-                      value={purchaseQuantity}
-                      onChange={(e) => setPurchaseQuantity(Math.min(hoveredProduct.stock, Math.max(1, parseInt(e.target.value) || 1)))}
-                      className="w-16 h-8 rounded-lg border border-slate-200 text-center font-bold text-sm focus:outline-none focus:border-blue-500"
-                    />
-                    <button 
-                      onClick={() => setPurchaseQuantity(Math.min(hoveredProduct.stock, purchaseQuantity + 1))}
-                      className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center font-black text-slate-600 hover:bg-slate-200 transition-colors"
-                    >+</button>
-                    <span className="text-[10px] font-bold text-slate-400 ml-2">Total: ${(hoveredProduct.price * purchaseQuantity).toFixed(2)}</span>
-                  </div>
-                </div>
-              )}
-
               <div className="mt-auto space-y-2">
                 {hoveredProduct.stock > 0 ? (
                   <>
@@ -654,32 +600,13 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
                   <div className="mt-auto pt-2 border-t border-slate-50">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-[8px] font-bold uppercase text-slate-300 tracking-wider">Stock: {product.stock}</span>
-                      {product.stock > 0 && (
-                        <div className="flex items-center gap-1.5 bg-slate-50 rounded-full px-2 py-0.5 border border-slate-100">
-                          <button 
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setCardQuantities(prev => ({ ...prev, [product.id]: Math.max(1, (prev[product.id] || 1) - 1) }));
-                            }}
-                            className="w-4 h-4 flex items-center justify-center text-[10px] font-bold text-slate-400 hover:text-slate-900 transition-colors"
-                          >-</button>
-                          <span className="text-[10px] font-bold text-slate-600 w-3 text-center">{cardQuantities[product.id] || 1}</span>
-                          <button 
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setCardQuantities(prev => ({ ...prev, [product.id]: Math.min(product.stock, (prev[product.id] || 1) + 1) }));
-                            }}
-                            className="w-4 h-4 flex items-center justify-center text-[10px] font-bold text-slate-400 hover:text-slate-900 transition-colors"
-                          >+</button>
-                        </div>
-                      )}
                     </div>
 
                     {product.stock > 0 ? (
                       <div className="flex gap-2">
                         <button 
                           onClick={() => {
-                            if (!user && product.id !== 'ebaa7f29-69cf-4d5d-bb01-1952e5c7e171') {
+                            if (!user) {
                               navigate('/register?type=invitado');
                               return;
                             }
