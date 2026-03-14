@@ -137,19 +137,29 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
     <>
       <nav className="bg-white border-b border-slate-200 sticky top-0 z-40 h-16 flex items-center px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between w-full max-w-7xl mx-auto items-center">
-          <Link to="/" className="flex items-center space-x-2 flex-shrink-0">
-            <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
-              <span className="text-white font-bold text-lg">N</span>
-            </div>
-            <div className="flex flex-col">
-              <span className="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600 leading-none">
-                NewBank.
-              </span>
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mt-0.5">
-                Store
-              </span>
-            </div>
-          </Link>
+          <div className="flex items-center space-x-4">
+            <Link to="/" className="flex items-center space-x-2 flex-shrink-0">
+              <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+                <span className="text-white font-bold text-lg">N</span>
+              </div>
+              <div className="flex flex-col">
+                <span className="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600 leading-none">
+                  NewBank.
+                </span>
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mt-0.5">
+                  Store
+                </span>
+              </div>
+            </Link>
+            <a 
+              href="https://www.privadosv.com/" 
+              target="_blank" 
+              rel="noopener noreferrer"
+              className="flex bg-indigo-50 text-indigo-600 px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg text-[8px] sm:text-[10px] font-black uppercase tracking-widest hover:bg-indigo-100 transition border border-indigo-100 items-center gap-1 shadow-sm whitespace-nowrap"
+            >
+              Proyecto de Movilidad
+            </a>
+          </div>
 
           <div className="hidden md:flex items-center space-x-1 lg:space-x-4">
             {navLinks.map((link) => (
