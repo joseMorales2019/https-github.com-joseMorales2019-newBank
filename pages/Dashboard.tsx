@@ -532,7 +532,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
       <div className="mb-24">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
           <h2 className="text-2xl sm:text-3xl font-black text-slate-900 uppercase italic tracking-tighter flex items-center gap-2">
-            🛒 Productos Disponibles
+            🛒 Productos disponibles de nuestros emprendedores
           </h2>
           <div className="flex flex-col items-end gap-2">
             <div className="flex items-center gap-3 bg-blue-50 p-3 rounded-xl border border-blue-100">
@@ -547,7 +547,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
               </button>
             </div>
             <p className="text-[9px] sm:text-[10px] font-black text-slate-500 uppercase tracking-widest italic">
-              Los productos se entregan personalmente, ademas contamos con facilidades de pago.
+              Los productos se entregan personalmente en menos de 15 días, ademas contamos con facilidades de pago.
             </p>
           </div>
         </div>
@@ -660,41 +660,10 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
         )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center mb-16 sm:mb-24">
-        <div className="text-center lg:text-left">
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 leading-tight mb-4 sm:mb-6">
-            En NewBank creemos en ti y en tus proyectos.
-          </h1>
-          <div className="text-sm sm:text-base text-slate-600 mb-6 sm:mb-8 space-y-4 text-left">
-            <p className="font-bold text-slate-800">No somos solo una plataforma: somos una comunidad real que apuesta por tus ideas.</p>
-            <p>Cuando demuestras compromiso, consistencia y seriedad, avanzando paso a paso, nosotros entramos en acción para impulsarte de verdad:</p>
-            <ul className="list-disc pl-5 space-y-2">
-              <li>Te ayudamos a encontrar capital inteligente cuando lo necesitas</li>
-              <li>Mentoría personalizada de quienes ya lo lograron</li>
-              <li>Contactos valiosos que abren puertas</li>
-              <li>Difusión para que tu proyecto llegue lejos</li>
-              <li>Estructura y herramientas para que crezcas de forma sólida y sostenible</li>
-            </ul>
-            <p className="font-medium">Lo que sea necesario para llevar tu idea al siguiente nivel… y más allá, de la mejor manera posible.</p>
-            <p className="font-bold text-slate-800 mt-4">Regístrate hoy mismo y descubre:</p>
-            <ul className="list-disc pl-5 space-y-2">
-              <li>Cómo encontrar el punto de partida al éxito</li>
-              <li>Las oportunidades reales que estamos creando para emprendedores como tú</li>
-              <li>Cómo la comunidad ya está apoyando proyectos que empezaron igual que el tuyo</li>
-            </ul>
-            <p className="font-medium italic mt-4">Tu futuro financiero no espera. Tu proyecto merece aliados que crean en él tanto como tú.<br/>Únete ahora y construyamos juntos lo que viene.</p>
-          </div>
-          <div className="flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-4">
-            {user ? <Link to="/apply" className="bg-blue-600 text-white px-8 py-4 rounded-xl font-black uppercase text-xs shadow-xl shadow-blue-100 transition">Solicitar $25</Link> : <Link to="/register?type=invitado" className="bg-blue-600 text-white px-8 py-4 rounded-xl font-black uppercase text-xs shadow-xl transition">Registrarme</Link>}
-          </div>
-        </div>
-        <div className="relative mt-8 lg:mt-0">
-          <img src="https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?q=80&w=1974&auto=format&fit=crop" className="rounded-3xl shadow-2xl border-4 border-white object-cover h-[250px] sm:h-[450px] w-full" alt="Hero" />
-        </div>
-      </div>
+
 
       <div className="mt-24 max-w-4xl mx-auto">
-        <h2 className="text-3xl font-black text-center mb-12 uppercase tracking-tighter">Muro de Testimonios</h2>
+        <h2 className="text-3xl font-black text-center mb-12 uppercase tracking-tighter">dinos que productos te gustaria encontrar en nuestra tienda.</h2>
         <form onSubmit={handlePostComment} className="bg-white p-8 rounded-[2rem] shadow-xl border mb-12 flex flex-col gap-4">
           {!user && <input type="text" placeholder="Tu Nombre" className="px-5 py-4 rounded-xl border outline-none font-bold" value={visitorName} onChange={e => setVisitorName(e.target.value)} />}
           <textarea className="px-5 py-4 rounded-2xl border outline-none min-h-[120px]" placeholder="¿Cómo ha sido tu experiencia con NewBank AI?" value={newComment} onChange={e => setNewComment(e.target.value)} />
@@ -713,114 +682,9 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
         </div>
       </div>
 
-      {/* Sección Promocional ADOC */}
-      <div className="mb-16 sm:mb-24">
-        <div className="bg-gradient-to-br from-red-600 to-red-800 rounded-[2rem] p-6 sm:p-10 text-white shadow-2xl relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -mr-20 -mt-20 blur-3xl"></div>
-          <div className="absolute bottom-0 left-0 w-48 h-48 bg-black/10 rounded-full -ml-20 -mb-20 blur-2xl"></div>
-          
-          <div className="relative z-10 flex flex-col md:flex-row items-center gap-8">
-            <div className="flex-1 text-center md:text-left">
-              <div className="inline-block bg-white/20 backdrop-blur-md px-4 py-1 rounded-full text-[10px] font-black uppercase tracking-widest mb-4">
-                Alianza Exclusiva
-              </div>
-              <h2 className="text-2xl sm:text-4xl font-black mb-4 leading-tight">
-                Te invitamos a ser parte de <span className="text-yellow-400">PUNTOS DE DESCUENTO ADOC</span>
-              </h2>
-              <p className="text-lg sm:text-xl font-bold mb-6 text-red-100">
-                Gana <span className="text-yellow-400 text-2xl">1000 puntos</span> de bienvenida al usar mi código: <span className="bg-white text-red-700 px-3 py-1 rounded-lg font-black tracking-wider">463040</span>
-              </p>
-              <div className="flex flex-wrap justify-center md:justify-start gap-4 mb-8">
-                <div className="bg-white/10 backdrop-blur-sm p-3 rounded-2xl border border-white/20 flex flex-col items-center min-w-[100px]">
-                  <span className="text-2xl mb-1">📲</span>
-                  <span className="text-[10px] font-black uppercase">Descarga</span>
-                </div>
-                <div className="bg-white/10 backdrop-blur-sm p-3 rounded-2xl border border-white/20 flex flex-col items-center min-w-[100px]">
-                  <span className="text-2xl mb-1">✍️</span>
-                  <span className="text-[10px] font-black uppercase">Regístrate</span>
-                </div>
-                <div className="bg-white/10 backdrop-blur-sm p-3 rounded-2xl border border-white/20 flex flex-col items-center min-w-[100px]">
-                  <span className="text-2xl mb-1">💰</span>
-                  <span className="text-[10px] font-black uppercase">Gana</span>
-                </div>
-              </div>
-              <p className="text-xl font-black italic text-yellow-400 mb-6">¡Que lo disfrutes!</p>
-            </div>
-            
-            <div className="w-full md:w-auto flex flex-col gap-4 min-w-[240px]">
-              <p className="text-sm font-black uppercase tracking-widest text-center md:text-left opacity-80">Descarga la App aquí:</p>
-              <a 
-                href="https://play.google.com/store/apps/details?id=com.intelik.appadoc&pcampaignid=web_share" 
-                target="_blank" 
-                rel="noopener noreferrer"
-                className="bg-black text-white px-6 py-4 rounded-2xl flex items-center gap-4 hover:scale-105 transition-transform shadow-xl border border-white/10"
-              >
-                <img src="https://upload.wikimedia.org/wikipedia/commons/7/78/Google_Play_Store_badge_EN.svg" alt="Playstore" className="h-8" />
-                <div className="flex flex-col items-start">
-                  <span className="text-[10px] uppercase font-black opacity-60 leading-none">Disponible en</span>
-                  <span className="text-lg font-bold leading-none">Google Play</span>
-                </div>
-              </a>
-              <a 
-                href="https://apps.apple.com/us/app/puntos-adoc/id1636628003" 
-                target="_blank" 
-                rel="noopener noreferrer"
-                className="bg-white text-slate-900 px-6 py-4 rounded-2xl flex items-center gap-4 hover:scale-105 transition-transform shadow-xl"
-              >
-                <img src="https://upload.wikimedia.org/wikipedia/commons/3/3c/Download_on_the_App_Store_Badge.svg" alt="Appstore" className="h-8" />
-                <div className="flex flex-col items-start">
-                  <span className="text-[10px] uppercase font-black opacity-60 leading-none">Descargar en</span>
-                  <span className="text-lg font-bold leading-none">App Store</span>
-                </div>
-              </a>
-            </div>
-          </div>
-        </div>
-      </div>
 
-      {/* PIE DE PÁGINA: PERSONAS QUE HAN CONFIADO (MARQUEE) */}
-      <div className="mt-24 border-t border-slate-100 pt-12 overflow-hidden">
-        <h2 className="text-center text-xl font-black text-slate-900 uppercase tracking-tighter mb-12">
-          personas que han confiado en nuestro servicio
-        </h2>
-        <div className="relative flex overflow-x-hidden">
-          <div className="animate-marquee whitespace-nowrap flex gap-12 py-8 px-4">
-            {nodes.map(node => (
-              <div key={node.id} className="flex flex-col items-center gap-3 min-w-[140px]">
-                <div className="w-20 h-20 rounded-full border-4 border-blue-500/20 overflow-hidden relative shadow-lg">
-                  <img 
-                    src={node.image || `https://ui-avatars.com/api/?name=${node.name}&background=random`} 
-                    alt={node.name} 
-                    className="w-full h-full object-cover blur-md scale-110" 
-                    referrerPolicy="no-referrer"
-                  />
-                </div>
-                <div className="text-center">
-                  <p className="text-[10px] font-black uppercase text-slate-800 tracking-widest">{node.name}</p>
-                  <p className="text-[10px] font-black text-blue-600">{node.score} PTS</p>
-                </div>
-              </div>
-            ))}
-            {/* Duplicado para loop infinito */}
-            {nodes.map(node => (
-              <div key={`${node.id}-dup`} className="flex flex-col items-center gap-3 min-w-[140px]">
-                <div className="w-20 h-20 rounded-full border-4 border-blue-500/20 overflow-hidden relative shadow-lg">
-                  <img 
-                    src={node.image || `https://ui-avatars.com/api/?name=${node.name}&background=random`} 
-                    alt={node.name} 
-                    className="w-full h-full object-cover blur-md scale-110" 
-                    referrerPolicy="no-referrer"
-                  />
-                </div>
-                <div className="text-center">
-                  <p className="text-[10px] font-black uppercase text-slate-800 tracking-widest">{node.name}</p>
-                  <p className="text-[10px] font-black text-blue-600">{node.score} PTS</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+
+
       <WelcomeOverlay />
     </div>
     </>

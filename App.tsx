@@ -151,14 +151,6 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
                 </span>
               </div>
             </Link>
-            <a 
-              href="https://www.privadosv.com/" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="flex bg-indigo-50 text-indigo-600 px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg text-[8px] sm:text-[10px] font-black uppercase tracking-widest hover:bg-indigo-100 transition border border-indigo-100 items-center gap-1 shadow-sm whitespace-nowrap"
-            >
-              Proyecto de Movilidad
-            </a>
           </div>
 
           <div className="hidden md:flex items-center space-x-1 lg:space-x-4">
@@ -495,8 +487,8 @@ const App: React.FC = () => {
           <Routes>
             <Route path="/" element={userProfile?.profile_type === 'jugador' ? <Navigate to="/store" /> : <Dashboard user={userProfile} />} />
             <Route path="/store" element={userProfile ? <Store user={userProfile} /> : <Navigate to="/register" />} />
-            <Route path="/gallery" element={userProfile && (userProfile.profile_type !== 'jugador' && userProfile.profile_type !== 'invitado') ? <Gallery user={userProfile} /> : <Navigate to="/" />} />
-            <Route path="/projects" element={userProfile && (userProfile.profile_type !== 'jugador' && userProfile.profile_type !== 'invitado') ? <ProjectsView user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/gallery" element={userProfile && (userProfile.is_admin || (userProfile.profile_type !== 'jugador' && userProfile.profile_type !== 'invitado')) ? <Gallery user={userProfile} /> : <Navigate to="/" />} />
+            <Route path="/projects" element={userProfile && (userProfile.is_admin || (userProfile.profile_type !== 'jugador' && userProfile.profile_type !== 'invitado')) ? <ProjectsView user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/morosos" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' || userProfile.is_admin) ? <PublicDefaulters user={userProfile} /> : <Navigate to="/" />} />
             <Route path="/register" element={<Register onRegistered={(p) => setUserProfile(p)} />} />
             <Route path="/comunidad" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' || userProfile.is_admin) ? <CommunityActivity user={userProfile} /> : <Navigate to="/register" />} />

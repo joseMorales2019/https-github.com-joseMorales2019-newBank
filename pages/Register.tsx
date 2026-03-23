@@ -26,7 +26,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
 
   const profileMessages: Record<string, string> = {
     invitado: "registrate como invitado si solo quieres ver todo lo que NewBank tiene para ti",
-    estudiante: " Registrate como estudiante si quieres recibir orientación sobre tus proyectos e ideas",
+    estudiante: " Registrate como emprendedor si quieres recibir orientación sobre tus proyectos e ideas",
     especialista: " Registrate como especialista si buscas generar ingresos corrigiendo trabajos y brindando tus conocimientos a otras personas",
     inversionista: "Registrate como inversionista si buscas talento salvadoreña y quieres apoyar sus proyectos",
     jugador: "Registrate como jugador si te sientes con suerte y quieres ganar dinero",
@@ -323,6 +323,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                     const isJugador = type === 'jugador';
                     const isAyudame = type === 'ayudame';
                     const isCreditos = type === 'creditos';
+                    const isComingSoon = isJugador || isAyudame || isCreditos;
                     const isActive = profileType === type;
                     
                     return (
@@ -332,28 +333,29 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                         onMouseEnter={() => setHoveredType(type)}
                         onMouseLeave={() => setHoveredType(null)}
                         onClick={() => {
+                          if (isComingSoon) return;
                           setProfileType(type as any);
                           setError('');
                         }}
                         className={`py-3 rounded-xl font-black uppercase text-[10px] border-2 transition-all duration-300 relative overflow-hidden ${
-                          isJugador || isAyudame || isCreditos
-                            ? isActive
-                              ? 'bg-gradient-to-br from-purple-600 via-blue-600 to-indigo-600 border-transparent text-white shadow-[0_0_25px_rgba(147,51,234,0.6)] scale-105 ring-2 ring-purple-400 ring-offset-2 animate-[pulse_2s_infinite]'
-                              : 'bg-white border-purple-200 text-purple-600 hover:border-purple-400 hover:bg-purple-50 shadow-sm'
+                          isComingSoon
+                            ? 'bg-slate-50 border-slate-100 text-slate-300 cursor-not-allowed'
                             : isActive
                               ? 'bg-blue-600 border-blue-600 text-white shadow-lg'
                               : 'bg-slate-50 border-slate-200 text-slate-400 hover:border-blue-400'
                         }`}
                       >
-                        {(isJugador || isAyudame || isCreditos) && (
-                          <span className="absolute -top-1 -right-1 bg-yellow-400 text-[8px] px-1 rounded-full animate-pulse text-black">NEW</span>
-                        )}
-                        <div className="flex flex-col items-center gap-1">
+                        <div className={`flex flex-col items-center gap-1 ${isComingSoon ? 'blur-[2px]' : ''}`}>
                           {isJugador && <span className="text-sm">🎮</span>}
                           {isAyudame && <span className="text-sm">📄</span>}
                           {isCreditos && <span className="text-sm">💳</span>}
-                          <span>{type === 'ayudame' ? 'ayúdame' : type}</span>
+                          <span>{type === 'ayudame' ? 'ayúdame' : type === 'estudiante' ? 'emprendedor' : type}</span>
                         </div>
+                        {isComingSoon && (
+                          <div className="absolute inset-0 flex items-center justify-center bg-white/40">
+                            <span className="text-[7px] font-black text-slate-600 bg-white/90 px-1 rounded shadow-sm border border-slate-200">PRÓXIMAMENTE</span>
+                          </div>
+                        )}
                       </button>
                     );
                   })}

@@ -362,7 +362,7 @@ const Gallery: React.FC<{ user: any }> = ({ user }) => {
     );
   }
 
-  const featuredProject = projects[0];
+  const featuredProject = projects.find(p => (p.project_visibility || 'public') === 'public');
 
   return (
     <div className="bg-slate-50 min-h-screen">
@@ -370,7 +370,7 @@ const Gallery: React.FC<{ user: any }> = ({ user }) => {
       <div className="bg-white border-b border-slate-200 py-6 px-4">
         <div className="max-w-7xl mx-auto flex justify-between items-center">
           <div>
-            <h1 className="text-2xl font-black text-slate-900 uppercase tracking-tighter">NewBank Store: Proyectos SV</h1>
+            <h1 className="text-2xl font-black text-slate-900 uppercase tracking-tighter">Galería de Proyectos</h1>
             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Descubre las mejores oportunidades de inversión local</p>
           </div>
           <div className="hidden sm:flex gap-8 text-[10px] font-black uppercase tracking-widest text-slate-500">
@@ -383,7 +383,7 @@ const Gallery: React.FC<{ user: any }> = ({ user }) => {
       </div>
 
       <div className="max-w-7xl mx-auto px-4 py-8">
-        {/* Featured Project Row */}
+        {/* Featured Project Row - Only Public Projects */}
         {featuredProject && (
           <div className="mb-16">
             <h2 className="text-xs font-black text-slate-400 uppercase tracking-[0.2em] mb-6">Proyecto Destacado del Mes</h2>
@@ -425,15 +425,69 @@ const Gallery: React.FC<{ user: any }> = ({ user }) => {
           </div>
         )}
 
+        {/* Mis Proyectos (Solo para Administrador) - Todos sus proyectos */}
+        {user?.is_admin && projects.filter(p => String(p.creator_id) === String(user?.id) || !p.creator_id).length > 0 && (
+          <div className="mb-16">
+            <div className="flex items-center gap-4 mb-8">
+              <h2 className="text-xl font-black text-blue-600 uppercase tracking-tighter whitespace-nowrap">Mis Proyectos</h2>
+              <div className="h-px bg-blue-100 flex-grow"></div>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6 sm:gap-10">
+              {projects.filter(p => String(p.creator_id) === String(user?.id) || !p.creator_id).map((p) => {
+                const vote = votes[p.id] || { up: 0, down: 0 };
+                const rating = Math.min(5, Math.max(3, 3 + (vote.up - vote.down) / 5));
+                return (
+                  <div key={p.id} className="flex flex-col group animate-fade-in">
+                    <div onClick={() => setSearchParams({ id: p.id })} className="relative mb-4 overflow-hidden rounded-2xl aspect-[3/4] shadow-md group-hover:shadow-2xl transition-all duration-300 cursor-pointer">
+                      <img 
+                        src={p.cover_image_url || "https://images.unsplash.com/photo-1553729459-efe14ef6055d?q=80&w=1770&auto=format&fit=crop"} 
+                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" 
+                        alt={p.name} 
+                      />
+                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors"></div>
+                      <div className="absolute top-3 left-3">
+                        <span className="bg-blue-600 text-white px-2 py-0.5 rounded-lg text-[8px] font-black uppercase shadow-sm">
+                          {p.desc_stage || 'MVP'}
+                        </span>
+                      </div>
+                    </div>
+                    
+                    <div className="flex flex-col">
+                      <div onClick={() => setSearchParams({ id: p.id })} className="text-sm font-black text-slate-900 uppercase tracking-tight line-clamp-2 leading-tight hover:text-blue-600 transition mb-1 cursor-pointer">
+                        {p.name}
+                      </div>
+                      <p className="text-[10px] text-slate-400 font-bold uppercase tracking-tighter mb-2 italic">
+                        {p.desc_location || 'El Salvador'}
+                      </p>
+                      
+                      <div className="flex items-center gap-1 mb-2">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <span key={star} className={`text-xs ${star <= rating ? 'text-orange-400' : 'text-slate-200'}`}>★</span>
+                        ))}
+                        <span className="text-[10px] font-bold text-blue-500 ml-1">({vote.up})</span>
+                      </div>
+
+                      <div className="flex flex-col gap-0.5 mt-auto">
+                        <span className="text-lg font-black text-slate-900 leading-none">${p.summary_amount?.toLocaleString()}</span>
+                        <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest">META DE RECAUDACIÓN</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Shelf Title */}
         <div className="flex items-center gap-4 mb-8">
           <h2 className="text-xl font-black text-slate-900 uppercase tracking-tighter whitespace-nowrap">Nuevas Oportunidades en NewBank</h2>
           <div className="h-px bg-slate-200 flex-grow"></div>
         </div>
 
-        {/* The Grid (Amazon Bookshelf Layout) */}
+        {/* The Grid (Amazon Bookshelf Layout) - Only Public Projects */}
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6 sm:gap-10">
-          {projects.map((p) => {
+          {projects.filter(p => (p.project_visibility || 'public') === 'public').map((p) => {
             const vote = votes[p.id] || { up: 0, down: 0 };
             const rating = Math.min(5, Math.max(3, 3 + (vote.up - vote.down) / 5)); // Simulación de estrellas
 

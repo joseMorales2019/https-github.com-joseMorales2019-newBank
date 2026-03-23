@@ -497,7 +497,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
   const handleCreateProject = async () => {
     setActionLoading('creating-project');
     try {
-      const { error } = await supabase.from('projects').insert(newProject);
+      const { error } = await supabase.from('projects').insert({ ...newProject, creator_id: user.id });
       if (error) throw error;
       alert("Proyecto creado exitosamente.");
       setNewProject({

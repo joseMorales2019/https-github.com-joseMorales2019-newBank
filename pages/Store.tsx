@@ -25,13 +25,21 @@ const ProductCarousel = ({ images, name }: { images: string[], name: string }) =
   }, [validImages.length]);
 
   return (
-    <div className="relative w-full h-full">
+    <div className="relative w-full h-full select-none">
       <img 
         src={validImages[currentIndex] || 'https://picsum.photos/seed/product/800/800'} 
         alt={name}
-        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
+        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 pointer-events-none"
         referrerPolicy="no-referrer"
+        onContextMenu={(e) => e.preventDefault()}
+        onDragStart={(e) => e.preventDefault()}
       />
+      {/* Transparent overlay for extra protection */}
+      <div 
+        className="absolute inset-0 z-[5]" 
+        onContextMenu={(e) => e.preventDefault()}
+        onDragStart={(e) => e.preventDefault()}
+      ></div>
       {validImages.length > 1 && (
         <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1 z-10">
           {validImages.map((_, i) => (
@@ -100,6 +108,16 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
   const [cardQuantities, setCardQuantities] = useState<Record<string, number>>({});
 
   const handleWhatsAppShare = async (product: any, qty: number) => {
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    const message = encodeURIComponent(`Hola, me interesa el producto: ${product.name} (Cantidad: ${qty})`);
+    const whatsappUrl = `https://wa.me/50370914941?text=${message}`;
+
+    if (isMobile) {
+      alert('¡Hola! Para brindarte una mejor atención, te sugerimos enviarnos una captura de pantalla del producto en el chat de WhatsApp.');
+      window.open(whatsappUrl, '_blank');
+      return;
+    }
+
     try {
       const element = document.getElementById(`product-card-${product.id}`);
       if (element) {
@@ -114,15 +132,15 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
             } catch (err) {
               console.error('Error al copiar al portapapeles:', err);
             }
-            const message = encodeURIComponent(`Hola, me interesa el producto: ${product.name} (Cantidad: ${qty})`);
-            window.open(`https://wa.me/50370914941?text=${message}`, '_blank');
+            window.open(whatsappUrl, '_blank');
           }
         }, 'image/png');
+      } else {
+        window.open(whatsappUrl, '_blank');
       }
     } catch (error) {
       console.error('Error capturando la imagen:', error);
-      const message = encodeURIComponent(`Hola, me interesa el producto: ${product.name} (Cantidad: ${qty})`);
-      window.open(`https://wa.me/50370914941?text=${message}`, '_blank');
+      window.open(whatsappUrl, '_blank');
     }
   };
 
@@ -424,7 +442,11 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-2 py-6">
+    <div 
+      className="max-w-6xl mx-auto px-2 py-6"
+      onContextMenu={(e) => e.preventDefault()}
+      onDragStart={(e) => e.preventDefault()}
+    >
       {notification && (
         <div className={`fixed top-20 left-1/2 -translate-x-1/2 z-[100] w-full max-w-md p-4 rounded-2xl shadow-2xl border animate-bounce-short ${notification.type === 'success' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
           <div className="flex items-center gap-3">
@@ -472,8 +494,8 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
 
       <div className="bg-blue-50 border border-blue-100 p-4 rounded-2xl mb-8 flex flex-col md:flex-row justify-around items-center gap-4 animate-fade-in shadow-inner">
         <div className="text-center md:text-left">
-          <div className="text-base font-black text-blue-600 uppercase italic">Escala de Crédito Comunitario</div>
-          <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-1">Tu capacidad de préstamo crece con tus diamantes</p>
+          <div className="text-base font-black text-blue-600 uppercase italic">Escala</div>
+          <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-1">Tu capacidad crece con tus diamantes</p>
         </div>
         <div className="grid grid-cols-3 gap-3 w-full md:w-auto">
           {[
@@ -494,7 +516,7 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
               </div>
               
               <span className="text-lg font-black text-slate-900 block mb-0.5 relative z-10">{tier.diamonds}</span>
-              <span className="text-[8px] font-black text-blue-600 uppercase tracking-widest block mb-0.5 relative z-10">Préstamo de ${tier.loan}</span>
+              <span className="text-[8px] font-black text-blue-600 uppercase tracking-widest block mb-0.5 relative z-10">De ${tier.loan}</span>
               <span className="text-[7px] font-bold text-slate-400 uppercase relative z-10">Tasa de Interés: 20%</span>
             </div>
           ))}
@@ -534,8 +556,8 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
           </div>
           <h3 className="text-sm font-black uppercase text-slate-900 mb-1">Diamante</h3>
           <p className="text-[9px] font-bold text-slate-500 mb-3 leading-tight flex-grow">
-            Obtén <span className="text-blue-600 font-black">100 diamantes</span> de microcrédito por 25 dólares. 
-            Habilita la opción de realizar un <span className="text-slate-900 font-black">préstamo de 25 dólares</span> con una tasa de interés del 20%.
+            Obtén <span className="text-blue-600 font-black">100 diamantes</span> por 25 dólares. 
+            Habilita la opción de realizar un <span className="text-slate-900 font-black">de 25 dólares</span> con una tasa de interés del 20%.
           </p>
           <div className="text-xl font-black text-blue-600 mb-3">$25.00</div>
           <WompiWidget urlPago="https://pagos.wompi.sv/IntentoPago/Redirect?id=0c791599-d163-4cde-b410-1865c1d7e04b&esWidget=1" />
@@ -690,7 +712,7 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
       <div className="mt-12">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
           <h2 className="text-2xl font-black text-slate-900 uppercase italic tracking-tighter flex items-center gap-2">
-            🛒 Productos Disponibles
+            🛒 Productos disponibles de nuestros emprendedores
           </h2>
           <div className="flex flex-col items-end gap-2">
             <div className="flex items-center gap-3 bg-blue-50 p-3 rounded-xl border border-blue-100">
@@ -705,7 +727,7 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
               </button>
             </div>
             <p className="text-[9px] sm:text-[10px] font-black text-slate-500 uppercase tracking-widest italic">
-              Los productos se entregan personalmente, ademas contamos con facilidades de pago.
+              Los productos se entregan personalmente en menos de 15 días, ademas contamos con facilidades de pago.
             </p>
           </div>
         </div>
@@ -847,6 +869,12 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
 
 
       <style>{`
+        img {
+          pointer-events: none;
+          user-select: none;
+          -webkit-user-drag: none;
+          user-drag: none;
+        }
         @keyframes spin-slow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
         .animate-spin-slow { animation: spin-slow 10s linear infinite; }
         .animate-fade-in { animation: fadeIn 0.8s ease-out forwards; }
