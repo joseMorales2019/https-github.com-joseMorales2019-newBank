@@ -712,7 +712,7 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
       <div className="mt-12">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
           <h2 className="text-2xl font-black text-slate-900 uppercase italic tracking-tighter flex items-center gap-2">
-            🛒 Productos disponibles de nuestros emprendedores
+            🛒 Nuevos Productos
           </h2>
           <div className="flex flex-col items-end gap-2">
             <div className="flex items-center gap-3 bg-blue-50 p-3 rounded-xl border border-blue-100">
