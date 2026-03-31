@@ -323,7 +323,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                     const isJugador = type === 'jugador';
                     const isAyudame = type === 'ayudame';
                     const isCreditos = type === 'creditos';
-                    const isComingSoon = isJugador || isAyudame || isCreditos;
+                    const isComingSoon = isAyudame || isCreditos;
                     const isActive = profileType === type;
                     
                     return (
