@@ -779,62 +779,6 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
 
   if (!profile) return <div className="p-8 text-center font-black uppercase">Cargando...</div>;
 
-  if (isMachineBusy) {
-    return (
-      <div className="min-h-screen bg-[#0a235c] flex items-center justify-center p-4 text-center">
-        <motion.div 
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="bg-slate-900 border-4 border-red-500 rounded-3xl p-8 max-w-md w-full shadow-2xl"
-        >
-          <span className="text-6xl mb-4 block">🚫🎰</span>
-          <h2 className="text-2xl font-black text-white uppercase italic mb-4">Máquina Ocupada</h2>
-          <p className="text-slate-400 font-bold mb-6 uppercase text-xs tracking-widest">
-            Lo sentimos, <span className="text-yellow-400">{busyUserName}</span> está jugando en este momento.
-          </p>
-          <div className="animate-pulse flex flex-col items-center gap-2">
-            <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
-              <motion.div 
-                animate={{ x: [-100, 400] }}
-                transition={{ repeat: Infinity, duration: 2, ease: "linear" }}
-                className="w-20 h-full bg-red-500"
-              />
-            </div>
-            <span className="text-[10px] font-black text-red-400 uppercase">Esperando turno...</span>
-          </div>
-        </motion.div>
-      </div>
-    );
-  }
-
-  if (machineBalance <= 0) {
-    return (
-      <div className="min-h-screen bg-[#0a235c] flex items-center justify-center p-4 text-center">
-        <motion.div 
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="bg-slate-900 border-4 border-blue-500 rounded-3xl p-8 max-w-md w-full shadow-2xl"
-        >
-          <span className="text-6xl mb-4 block">⏳💎</span>
-          <h2 className="text-2xl font-black text-white uppercase italic mb-4">Máquina en Recarga</h2>
-          <p className="text-slate-400 font-bold mb-6 uppercase text-xs tracking-widest">
-            Regresa pronto mientras Recargamos la máquina.
-          </p>
-          <div className="flex flex-col items-center gap-2">
-            <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
-              <motion.div 
-                animate={{ width: ["0%", "100%"] }}
-                transition={{ repeat: Infinity, duration: 3, ease: "easeInOut" }}
-                className="h-full bg-blue-500"
-              />
-            </div>
-            <span className="text-[10px] font-black text-blue-400 uppercase">Procesando diamantes...</span>
-          </div>
-        </motion.div>
-      </div>
-    );
-  }
-
   return (
     <div className="min-h-screen bg-[#0a235c] p-2 sm:p-8 flex flex-col items-center justify-center font-sans overflow-hidden relative">
       {/* Background rays */}
@@ -852,6 +796,55 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
         </div>
 
         {currentGame === 'slots' ? (
+          isMachineBusy ? (
+            <div className="flex items-center justify-center p-4 text-center">
+              <motion.div 
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="bg-slate-900 border-4 border-red-500 rounded-3xl p-8 max-w-md w-full shadow-2xl"
+              >
+                <span className="text-6xl mb-4 block">🚫🎰</span>
+                <h2 className="text-2xl font-black text-white uppercase italic mb-4">Máquina Ocupada</h2>
+                <p className="text-slate-400 font-bold mb-6 uppercase text-xs tracking-widest">
+                  Lo sentimos, <span className="text-yellow-400">{busyUserName}</span> está jugando en este momento.
+                </p>
+                <div className="animate-pulse flex flex-col items-center gap-2">
+                  <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                    <motion.div 
+                      animate={{ x: [-100, 400] }}
+                      transition={{ repeat: Infinity, duration: 2, ease: "linear" }}
+                      className="w-20 h-full bg-red-500"
+                    />
+                  </div>
+                  <span className="text-[10px] font-black text-red-400 uppercase">Esperando turno...</span>
+                </div>
+              </motion.div>
+            </div>
+          ) : machineBalance <= 0 ? (
+            <div className="flex items-center justify-center p-4 text-center">
+              <motion.div 
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="bg-slate-900 border-4 border-blue-500 rounded-3xl p-8 max-w-md w-full shadow-2xl"
+              >
+                <span className="text-6xl mb-4 block">⏳💎</span>
+                <h2 className="text-2xl font-black text-white uppercase italic mb-4">Máquina en Recarga</h2>
+                <p className="text-slate-400 font-bold mb-6 uppercase text-xs tracking-widest">
+                  Regresa pronto mientras Recargamos la máquina.
+                </p>
+                <div className="flex flex-col items-center gap-2">
+                  <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                    <motion.div 
+                      animate={{ width: ["0%", "100%"] }}
+                      transition={{ repeat: Infinity, duration: 3, ease: "easeInOut" }}
+                      className="h-full bg-blue-500"
+                    />
+                  </div>
+                  <span className="text-[10px] font-black text-blue-400 uppercase">Procesando diamantes...</span>
+                </div>
+              </motion.div>
+            </div>
+          ) : (
           <div ref={containerRefSlots} className={`flex flex-col gap-2 sm:gap-4 ${isSlotsFullScreen ? 'bg-[#0a235c] p-4 h-screen overflow-y-auto' : ''}`}>
             <AnimatePresence>
               {showWinEffect && (
@@ -1222,7 +1215,8 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
           </p>
         </div>
         </div>
-      ) : currentGame === 'battle' ? (
+          )
+        ) : currentGame === 'battle' ? (
         <DiamondBattleRoyale user={user} profile={profile} setProfile={setProfile} roomId={battleRoomId} />
       ) : currentGame === 'checkers' ? (
         <CheckersGame roomId={checkersRoomId || ''} user={user} />
