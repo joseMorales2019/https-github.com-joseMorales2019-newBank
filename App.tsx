@@ -115,7 +115,7 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
     { to: "/feedback-requests", label: "Feedback", icon: "📝", roles: ['admin', 'especialista'] },
     { to: "/help-requests", label: "Ayúdame", icon: "📄", roles: ['admin', 'ayudame', 'especialista'] },
     { to: "/store", label: "Tienda", icon: "💎", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'ayudame'] },
-    { to: "/games", label: "Juegos", icon: "🎰", roles: ['admin', 'jugador'] },
+    { to: "/games", label: "Juegos", icon: "🎰", roles: ['admin', 'jugador', 'invitado'] },
     { to: "/morosos", label: "Lista pública", icon: "📋", roles: ['admin'] },
     { to: "/comunidad", label: "Validaciones", icon: "🤝", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE'] },
     { to: "/projects", label: "mis proyectos", icon: "🚀", roles: ['admin', 'estudiante'] },
@@ -498,7 +498,7 @@ const App: React.FC = () => {
             <Route path="/profile" element={userProfile ? <Profile user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/payment-requests" element={userProfile && (userProfile.profile_type !== 'invitado') ? <PaymentRequests user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/admin" element={userProfile?.is_admin ? <Admin user={userProfile} /> : <Navigate to="/" />} />
-            <Route path="/games" element={userProfile && (userProfile.profile_type !== 'invitado') ? <Games user={userProfile} /> : <Navigate to="/" />} />
+            <Route path="/games" element={userProfile ? <Games user={userProfile} /> : <Navigate to="/" />} />
             <Route path="/specialist" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' || userProfile.is_admin) ? <SpecialistProfile user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/feedback-requests" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' || userProfile.is_admin) ? <FeedbackRequests user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/help-requests" element={userProfile && (userProfile.profile_type !== 'invitado') ? <HelpRequests user={userProfile} /> : <Navigate to="/register" />} />

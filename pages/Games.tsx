@@ -279,7 +279,7 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
   const [showLossEffect, setShowLossEffect] = useState(false);
   const [showQuickRecharge, setShowQuickRecharge] = useState(false);
   const [notification, setNotification] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
-  const [currentGame, setCurrentGame] = useState<'slots' | 'battle' | 'unity-spec' | 'nexus' | 'checkers'>('slots');
+  const [currentGame, setCurrentGame] = useState<'slots' | 'battle' | 'unity-spec' | 'nexus' | 'checkers' | 'competitive-sums'>('competitive-sums');
   const [battleRoomId, setBattleRoomId] = useState<string | null>(null);
   const [checkersRoomId, setCheckersRoomId] = useState<string | null>(null);
   const [diamondFrame, setDiamondFrame] = useState(0);
@@ -844,28 +844,10 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
         {/* Game Selector */}
         <div className="flex flex-wrap justify-center gap-2 mb-4 relative z-50 px-2">
           <button 
-            onClick={() => setCurrentGame('slots')}
-            className={`flex-1 sm:flex-none min-w-[100px] px-4 py-2 rounded-xl font-bold uppercase tracking-wider transition-all text-[10px] sm:text-xs ${currentGame === 'slots' ? 'bg-yellow-500 text-white shadow-lg' : 'bg-blue-900/40 text-blue-300 hover:bg-blue-800/40'}`}
+            onClick={() => setCurrentGame('competitive-sums')}
+            className={`flex-1 sm:flex-none min-w-[100px] px-4 py-2 rounded-xl font-bold uppercase tracking-wider transition-all text-[10px] sm:text-xs ${currentGame === 'competitive-sums' ? 'bg-orange-500 text-white shadow-lg' : 'bg-blue-900/40 text-blue-300 hover:bg-blue-800/40'}`}
           >
-            🎰 Casino
-          </button>
-          <button 
-            disabled
-            className={`flex-1 sm:flex-none min-w-[100px] px-4 py-2 rounded-xl font-bold uppercase tracking-wider transition-all text-[10px] sm:text-xs opacity-50 cursor-not-allowed bg-blue-900/40 text-blue-300`}
-          >
-            🔒 Battle
-          </button>
-          <button 
-            disabled
-            className={`flex-1 sm:flex-none min-w-[100px] px-4 py-2 rounded-xl font-bold uppercase tracking-wider transition-all text-[10px] sm:text-xs opacity-50 cursor-not-allowed bg-blue-900/40 text-blue-300`}
-          >
-            🔒 Blueprint
-          </button>
-          <button 
-            disabled
-            className={`flex-1 sm:flex-none min-w-[100px] px-4 py-2 rounded-xl font-bold uppercase tracking-wider transition-all text-[10px] sm:text-xs opacity-50 cursor-not-allowed bg-blue-900/40 text-blue-300`}
-          >
-            🔒 Damas
+            ➕ Sumas Pro
           </button>
         </div>
 
@@ -1246,6 +1228,8 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
         <CheckersGame roomId={checkersRoomId || ''} user={user} />
       ) : currentGame === 'nexus' ? (
         <AINeuralNexus user={user} profile={profile} setProfile={setProfile} />
+      ) : currentGame === 'competitive-sums' ? (
+        <CompetitiveSumsGame user={user} profile={profile} setProfile={setProfile} />
       ) : (
         <UnityProjectSpec />
       )}
@@ -2596,4 +2580,536 @@ const DiamondBattleRoyale: React.FC<{ user: any; profile: any; setProfile: any; 
   );
 };
 
+const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any }> = ({ user, profile, setProfile }) => {
+  const [rooms, setRooms] = useState<any[]>([]);
+  const [activeRoom, setActiveRoom] = useState<any>(null);
+  const [players, setPlayers] = useState<any[]>([]);
+  const [gameState, setGameState] = useState<'lobby' | 'waiting' | 'playing' | 'results'>('lobby');
+  const [betAmount, setBetAmount] = useState(10);
+  const [countdown, setCountdown] = useState(10);
+  const [questions, setQuestions] = useState<{ a: number; b: number; answer: number }[]>([]);
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+  const [userAnswer, setUserAnswer] = useState('');
+  const [correctAnswers, setCorrectAnswers] = useState(0);
+  const [gameStartTime, setGameStartTime] = useState(0);
+  const [gameEndTime, setGameEndTime] = useState(0);
+  const [ranking, setRanking] = useState<any[]>([]);
+  const [showWithdrawal, setShowWithdrawal] = useState(false);
+  const [withdrawalForm, setWithdrawalForm] = useState({ fullName: '', bankAccount: '', amount: 0 });
+  const [isSubmittingWithdrawal, setIsSubmittingWithdrawal] = useState(false);
+
+  useEffect(() => {
+    fetchRooms();
+    fetchRanking();
+    const roomsSubscription = supabase
+      .channel('game_rooms_changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'game_rooms' }, fetchRooms)
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(roomsSubscription);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (activeRoom) {
+      const playersSubscription = supabase
+        .channel(`room_players_${activeRoom.id}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'game_players', filter: `room_id=eq.${activeRoom.id}` }, fetchPlayers)
+        .subscribe();
+
+      const roomStateSubscription = supabase
+        .channel(`room_state_${activeRoom.id}`)
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'game_rooms', filter: `id=eq.${activeRoom.id}` }, (payload) => {
+          if (payload.new.status === 'playing' && gameState !== 'playing') {
+            startQuiz();
+          }
+        })
+        .subscribe();
+
+      return () => {
+        supabase.removeChannel(playersSubscription);
+        supabase.removeChannel(roomStateSubscription);
+      };
+    }
+  }, [activeRoom, gameState]);
+
+  const fetchRooms = async () => {
+    const { data } = await supabase
+      .from('game_rooms')
+      .select('*')
+      .eq('status', 'waiting')
+      .order('created_at', { ascending: false });
+    if (data) setRooms(data);
+  };
+
+  const fetchPlayers = async () => {
+    if (!activeRoom) return;
+    const { data } = await supabase
+      .from('game_players')
+      .select('*, profiles(full_name)')
+      .eq('room_id', activeRoom.id);
+    if (data) setPlayers(data);
+  };
+
+  const fetchRanking = async () => {
+    const { data } = await supabase
+      .from('profiles')
+      .select('full_name, sums_wins')
+      .gt('sums_wins', 0)
+      .order('sums_wins', { ascending: false })
+      .limit(10);
+    if (data) setRanking(data || []);
+  };
+
+  const createRoom = async () => {
+    if (profile.store_diamonds < betAmount) {
+      alert("No tienes suficientes diamantes. Ve a la tienda para recargar.");
+      return;
+    }
+
+    const { data: room, error: roomError } = await supabase
+      .from('game_rooms')
+      .insert([{ 
+        creator_id: user.id, 
+        bet_amount: betAmount, 
+        total_pot: betAmount,
+        status: 'waiting' 
+      }])
+      .select()
+      .single();
+
+    if (roomError) {
+      console.error(roomError);
+      return;
+    }
+
+    await supabase.from('game_players').insert([{
+      room_id: room.id,
+      user_id: user.id,
+      bet_amount: betAmount
+    }]);
+
+    const newDiamonds = profile.store_diamonds - betAmount;
+    setProfile({ ...profile, store_diamonds: newDiamonds });
+    await supabase.from('profiles').update({ store_diamonds: newDiamonds }).eq('id', user.id);
+
+    setActiveRoom(room);
+    setPlayers([{ user_id: user.id, profiles: { full_name: profile.full_name }, bet_amount: betAmount }]);
+    setGameState('waiting');
+  };
+
+  const joinRoom = async (room: any) => {
+    if (profile.store_diamonds < room.bet_amount) {
+      alert("No tienes suficientes diamantes para esta apuesta.");
+      return;
+    }
+
+    const { error: joinError } = await supabase
+      .from('game_players')
+      .insert([{
+        room_id: room.id,
+        user_id: user.id,
+        bet_amount: room.bet_amount
+      }]);
+
+    if (joinError) {
+      console.error(joinError);
+      return;
+    }
+
+    const newPot = room.total_pot + room.bet_amount;
+    await supabase.from('game_rooms').update({ total_pot: newPot }).eq('id', room.id);
+
+    const newDiamonds = profile.store_diamonds - room.bet_amount;
+    setProfile({ ...profile, store_diamonds: newDiamonds });
+    await supabase.from('profiles').update({ store_diamonds: newDiamonds }).eq('id', user.id);
+
+    setActiveRoom({ ...room, total_pot: newPot });
+    setGameState('waiting');
+    fetchPlayers();
+  };
+
+  const triggerStart = async () => {
+    if (!activeRoom) return;
+    await supabase.from('game_rooms').update({ status: 'playing' }).eq('id', activeRoom.id);
+  };
+
+  const startQuiz = () => {
+    const newQuestions = Array.from({ length: 10 }, () => {
+      const a = Math.floor(Math.random() * 50) + 1;
+      const b = Math.floor(Math.random() * 50) + 1;
+      return { a, b, answer: a + b };
+    });
+    setQuestions(newQuestions);
+    setGameState('playing');
+    setCurrentQuestionIndex(0);
+    setCorrectAnswers(0);
+    setGameStartTime(Date.now());
+    setUserAnswer('');
+  };
+
+  const handleAnswerSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const currentQuestion = questions[currentQuestionIndex];
+    if (parseInt(userAnswer) === currentQuestion.answer) {
+      setCorrectAnswers(prev => prev + 1);
+    }
+
+    if (currentQuestionIndex < 9) {
+      setCurrentQuestionIndex(prev => prev + 1);
+      setUserAnswer('');
+    } else {
+      finishGame();
+    }
+  };
+
+  const finishGame = async () => {
+    const endTime = Date.now();
+    setGameEndTime(endTime);
+    const totalTime = (endTime - gameStartTime) / 1000;
+    setGameState('results');
+
+    await supabase.from('game_players').update({
+      score: correctAnswers,
+      time_taken: totalTime,
+      finished: true
+    }).eq('room_id', activeRoom.id).eq('user_id', user.id);
+
+    checkWinner();
+  };
+
+  const checkWinner = async () => {
+    // Wait a bit for other players to finish
+    setTimeout(async () => {
+      const { data: allPlayers } = await supabase
+        .from('game_players')
+        .select('*, profiles(full_name)')
+        .eq('room_id', activeRoom.id);
+
+      if (!allPlayers) return;
+
+      const sorted = [...allPlayers].sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        return a.time_taken - b.time_taken;
+      });
+
+      const winner = sorted[0];
+      if (winner.user_id === user.id) {
+        const winAmount = activeRoom.total_pot;
+        const newDiamonds = profile.store_diamonds + winAmount;
+        setProfile({ ...profile, store_diamonds: newDiamonds });
+        await supabase.from('profiles').update({ 
+          store_diamonds: newDiamonds,
+          sums_wins: (profile.sums_wins || 0) + 1
+        }).eq('id', user.id);
+        
+        alert(`¡FELICIDADES! Ganaste el pozo de ${winAmount} 💎`);
+      }
+
+      await supabase.from('game_rooms').update({ status: 'finished' }).eq('id', activeRoom.id);
+    }, 5000);
+  };
+
+  const handleWithdrawal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (withdrawalForm.amount <= 0 || withdrawalForm.amount > profile.store_diamonds) {
+      alert("Cantidad inválida.");
+      return;
+    }
+
+    setIsSubmittingWithdrawal(true);
+    const { error } = await supabase.from('payment_requests').insert([{
+      user_id: user.id,
+      full_name: withdrawalForm.fullName,
+      bank_account: withdrawalForm.bankAccount,
+      diamonds_amount: withdrawalForm.amount,
+      usd_amount: withdrawalForm.amount * 0.25,
+      status: 'pending'
+    }]);
+
+    if (error) {
+      alert("Error al procesar el retiro.");
+      console.error(error);
+    } else {
+      const newDiamonds = profile.store_diamonds - withdrawalForm.amount;
+      setProfile({ ...profile, store_diamonds: newDiamonds });
+      await supabase.from('profiles').update({ store_diamonds: newDiamonds }).eq('id', user.id);
+      alert("Solicitud de retiro enviada con éxito.");
+      setShowWithdrawal(false);
+    }
+    setIsSubmittingWithdrawal(false);
+  };
+
+  return (
+    <div className="w-full max-w-4xl mx-auto space-y-6 p-4">
+      <div className="bg-slate-900/80 backdrop-blur-xl p-6 rounded-3xl border border-orange-500/30 shadow-2xl">
+        <div className="flex justify-between items-center mb-6">
+          <div className="text-center sm:text-left">
+            <h2 className="text-3xl font-black text-white uppercase italic tracking-tight">Sumas Competitivas</h2>
+            <p className="text-orange-400 font-bold uppercase tracking-widest text-[10px]">Demuestra tu agilidad mental y gana diamantes</p>
+          </div>
+          <button 
+            onClick={() => setShowWithdrawal(true)}
+            className="bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all"
+          >
+            💸 Retirar Diamantes
+          </button>
+        </div>
+
+        {gameState === 'lobby' && (
+          <div className="space-y-6">
+            <div className="bg-black/40 p-6 rounded-2xl border border-white/5">
+              <h3 className="text-white font-black uppercase text-sm mb-4">Crear Nueva Sala</h3>
+              <div className="flex items-center gap-4">
+                <div className="flex-grow">
+                  <label className="text-[10px] font-black text-slate-400 uppercase block mb-1">Apuesta (Diamantes)</label>
+                  <input 
+                    type="number" 
+                    value={betAmount}
+                    onChange={(e) => setBetAmount(parseInt(e.target.value))}
+                    className="w-full bg-slate-800 border border-white/10 rounded-xl px-4 py-2 text-white font-bold"
+                  />
+                </div>
+                <button 
+                  onClick={createRoom}
+                  className="bg-orange-600 hover:bg-orange-500 text-white px-8 py-3 rounded-xl font-black uppercase tracking-widest transition-all mt-5"
+                >
+                  Crear Sala
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <h3 className="text-white font-black uppercase text-sm">Salas Disponibles</h3>
+              {rooms.length === 0 ? (
+                <p className="text-slate-500 text-center py-8 font-bold uppercase text-xs">No hay salas disponibles en este momento.</p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {rooms.map(room => (
+                    <div key={room.id} className="bg-slate-800/50 p-4 rounded-2xl border border-white/5 flex justify-between items-center">
+                      <div>
+                        <p className="text-white font-black uppercase text-xs">Apuesta: {room.bet_amount} 💎</p>
+                        <p className="text-orange-400 font-bold text-[10px] uppercase">Pozo: {room.total_pot} 💎</p>
+                      </div>
+                      <button 
+                        onClick={() => joinRoom(room)}
+                        className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-xl font-black text-[10px] uppercase tracking-widest"
+                      >
+                        Unirse
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-slate-800/30 p-6 rounded-2xl border border-white/5">
+              <h3 className="text-yellow-400 font-black uppercase text-sm mb-4 text-center">🏆 Ranking de Ganadores</h3>
+              <div className="space-y-2">
+                {ranking.map((player, i) => (
+                  <div key={i} className="flex justify-between items-center bg-black/20 p-3 rounded-xl">
+                    <div className="flex items-center gap-3">
+                      <span className="text-orange-500 font-black">#{i + 1}</span>
+                      <span className="text-white font-bold text-xs uppercase">{player.full_name}</span>
+                    </div>
+                    <span className="text-yellow-400 font-black text-xs">{player.sums_wins} Victorias</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {gameState === 'waiting' && (
+          <div className="flex flex-col items-center gap-8 py-12">
+            <div className="text-center space-y-2">
+              <h3 className="text-4xl font-black text-white uppercase italic">Sala de Espera</h3>
+              <p className="text-orange-400 font-bold uppercase tracking-widest text-xs">Esperando a que comience el desafío</p>
+            </div>
+
+            <div className="w-full max-w-md bg-black/40 p-6 rounded-2xl border border-white/5 space-y-4">
+              <div className="flex justify-between items-center border-b border-white/10 pb-4">
+                <span className="text-slate-400 font-black uppercase text-[10px]">Jugadores</span>
+                <span className="text-white font-black">{players.length}</span>
+              </div>
+              <div className="space-y-2">
+                {players.map((p, i) => (
+                  <div key={i} className="flex justify-between items-center bg-white/5 p-3 rounded-xl">
+                    <span className="text-white font-bold text-xs uppercase">{p.profiles?.full_name}</span>
+                    <span className="text-orange-500 font-black text-xs">{p.bet_amount} 💎</span>
+                  </div>
+                ))}
+              </div>
+              <div className="pt-4 flex justify-between items-center">
+                <span className="text-yellow-400 font-black uppercase text-xs">Pozo Total</span>
+                <span className="text-2xl font-black text-white">{activeRoom?.total_pot} 💎</span>
+              </div>
+            </div>
+
+            {players.length >= 2 && activeRoom.creator_id === user.id && (
+              <button 
+                onClick={triggerStart}
+                className="bg-green-600 hover:bg-green-500 text-white px-12 py-4 rounded-2xl font-black text-xl uppercase tracking-tighter shadow-lg animate-pulse"
+              >
+                ¡Comenzar Juego!
+              </button>
+            )}
+            
+            {players.length < 2 && (
+              <div className="flex flex-col items-center gap-2">
+                <div className="w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full animate-spin" />
+                <p className="text-slate-500 font-bold uppercase text-[10px]">Esperando oponentes...</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {gameState === 'playing' && (
+          <div className="flex flex-col items-center gap-8 py-8">
+            <div className="w-full max-w-md bg-black/40 p-8 rounded-3xl border-4 border-orange-500 shadow-2xl relative overflow-hidden">
+              <div className="absolute top-0 left-0 w-full h-2 bg-orange-500" />
+              
+              <div className="flex justify-between items-center mb-8">
+                <span className="text-slate-400 font-black uppercase text-xs">Pregunta {currentQuestionIndex + 1}/10</span>
+                <span className="text-green-400 font-black uppercase text-xs">Correctas: {correctAnswers}</span>
+              </div>
+
+              <div className="text-center space-y-6">
+                <div className="text-6xl font-black text-white tabular-nums">
+                  {questions[currentQuestionIndex]?.a} + {questions[currentQuestionIndex]?.b}
+                </div>
+                
+                <form onSubmit={handleAnswerSubmit} className="space-y-4">
+                  <input 
+                    autoFocus
+                    type="number"
+                    value={userAnswer}
+                    onChange={(e) => setUserAnswer(e.target.value)}
+                    className="w-full bg-slate-800 border-2 border-white/10 rounded-2xl px-6 py-4 text-3xl text-center text-white font-black focus:border-orange-500 transition-colors"
+                    placeholder="?"
+                  />
+                  <button 
+                    type="submit"
+                    className="w-full bg-orange-600 hover:bg-orange-500 text-white py-4 rounded-2xl font-black text-xl uppercase tracking-widest transition-all"
+                  >
+                    Responder
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {gameState === 'results' && (
+          <div className="flex flex-col items-center gap-8 py-12">
+            <div className="text-center space-y-2">
+              <h3 className="text-5xl font-black text-white uppercase italic">¡Tiempo!</h3>
+              <p className="text-orange-400 font-bold uppercase tracking-widest text-sm">Calculando resultados finales...</p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-8 w-full max-w-md">
+              <div className="bg-black/40 p-6 rounded-2xl border border-white/5 text-center">
+                <span className="text-slate-400 font-black uppercase text-[10px] block mb-2">Correctas</span>
+                <span className="text-4xl font-black text-white">{correctAnswers}</span>
+              </div>
+              <div className="bg-black/40 p-6 rounded-2xl border border-white/5 text-center">
+                <span className="text-slate-400 font-black uppercase text-[10px] block mb-2">Tiempo</span>
+                <span className="text-4xl font-black text-white">{((gameEndTime - gameStartTime) / 1000).toFixed(1)}s</span>
+              </div>
+            </div>
+
+            <button 
+              onClick={() => {
+                setGameState('lobby');
+                setActiveRoom(null);
+              }}
+              className="bg-slate-800 hover:bg-slate-700 text-white px-8 py-3 rounded-xl font-black uppercase tracking-widest transition-all"
+            >
+              Volver al Lobby
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Withdrawal Modal */}
+      <AnimatePresence>
+        {showWithdrawal && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/80 backdrop-blur-md p-4"
+          >
+            <motion.div 
+              initial={{ scale: 0.9, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.9, y: 20 }}
+              className="bg-slate-900 border-4 border-green-500 rounded-[2.5rem] p-8 max-w-md w-full relative overflow-hidden shadow-2xl"
+            >
+              <button 
+                onClick={() => setShowWithdrawal(false)}
+                className="absolute top-6 right-6 text-white bg-red-500 w-10 h-10 rounded-full font-black text-xl hover:scale-110 transition-transform"
+              >
+                X
+              </button>
+              
+              <h2 className="text-2xl font-black text-white uppercase italic mb-6 text-center tracking-tighter">
+                Retiro de Diamantes <br/>
+                <span className="text-green-400 text-xs not-italic tracking-widest">CAMBIO: 1 💎 = $0.25 USD</span>
+              </h2>
+
+              <form onSubmit={handleWithdrawal} className="space-y-4">
+                <div>
+                  <label className="text-[10px] font-black text-slate-400 uppercase block mb-1">Nombre Completo</label>
+                  <input 
+                    required
+                    type="text" 
+                    value={withdrawalForm.fullName}
+                    onChange={(e) => setWithdrawalForm({ ...withdrawalForm, fullName: e.target.value })}
+                    className="w-full bg-slate-800 border border-white/10 rounded-xl px-4 py-2 text-white font-bold"
+                    placeholder="Como aparece en tu banco"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-black text-slate-400 uppercase block mb-1">Número de Cuenta / IBAN</label>
+                  <input 
+                    required
+                    type="text" 
+                    value={withdrawalForm.bankAccount}
+                    onChange={(e) => setWithdrawalForm({ ...withdrawalForm, bankAccount: e.target.value })}
+                    className="w-full bg-slate-800 border border-white/10 rounded-xl px-4 py-2 text-white font-bold"
+                    placeholder="Cuenta bancaria"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-black text-slate-400 uppercase block mb-1">Cantidad de Diamantes</label>
+                  <input 
+                    required
+                    type="number" 
+                    value={withdrawalForm.amount}
+                    onChange={(e) => setWithdrawalForm({ ...withdrawalForm, amount: parseInt(e.target.value) })}
+                    className="w-full bg-slate-800 border border-white/10 rounded-xl px-4 py-2 text-white font-bold"
+                    max={profile.store_diamonds}
+                  />
+                  <p className="text-[9px] text-green-400 font-bold mt-1 uppercase">Recibirás: ${(withdrawalForm.amount * 0.25).toFixed(2)} USD</p>
+                </div>
+
+                <button 
+                  disabled={isSubmittingWithdrawal}
+                  type="submit"
+                  className="w-full bg-green-600 hover:bg-green-500 text-white py-4 rounded-2xl font-black uppercase tracking-widest transition-all shadow-lg disabled:opacity-50"
+                >
+                  {isSubmittingWithdrawal ? 'Procesando...' : 'Solicitar Retiro'}
+                </button>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};
+
 export default Games;
+
