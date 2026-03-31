@@ -1229,7 +1229,7 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
       ) : currentGame === 'nexus' ? (
         <AINeuralNexus user={user} profile={profile} setProfile={setProfile} />
       ) : currentGame === 'competitive-sums' ? (
-        <CompetitiveSumsGame user={user} profile={profile} setProfile={setProfile} />
+        <CompetitiveSumsGame user={user} profile={profile} setProfile={setProfile} setNotification={setNotification} />
       ) : (
         <UnityProjectSpec />
       )}
@@ -2580,7 +2580,7 @@ const DiamondBattleRoyale: React.FC<{ user: any; profile: any; setProfile: any; 
   );
 };
 
-const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any }> = ({ user, profile, setProfile }) => {
+const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; setNotification: any }> = ({ user, profile, setProfile, setNotification }) => {
   const [rooms, setRooms] = useState<any[]>([]);
   const [activeRoom, setActiveRoom] = useState<any>(null);
   const [players, setPlayers] = useState<any[]>([]);
@@ -2625,6 +2625,11 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any }
             startQuiz();
           }
         })
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'game_rooms', filter: `id=eq.${activeRoom.id}` }, () => {
+          setNotification({ msg: "La sala ha sido eliminada", type: 'error' });
+          setActiveRoom(null);
+          setGameState('lobby');
+        })
         .subscribe();
 
       return () => {
@@ -2637,7 +2642,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any }
   const fetchRooms = async () => {
     const { data } = await supabase
       .from('game_rooms')
-      .select('*')
+      .select('*, game_players(user_id, profiles(full_name))')
       .eq('status', 'waiting')
       .order('created_at', { ascending: false });
     if (data) setRooms(data);
@@ -2699,7 +2704,32 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any }
     setGameState('waiting');
   };
 
+  const deleteRoom = async (roomId: string, betToRefund: number) => {
+    try {
+      const { error } = await supabase.from('game_rooms').delete().eq('id', roomId).eq('creator_id', user.id);
+      if (error) throw error;
+
+      const newDiamonds = profile.store_diamonds + betToRefund;
+      setProfile({ ...profile, store_diamonds: newDiamonds });
+      await supabase.from('profiles').update({ store_diamonds: newDiamonds }).eq('id', user.id);
+      
+      setActiveRoom(null);
+      setGameState('lobby');
+      fetchRooms();
+      setNotification({ msg: "Sala eliminada y apuesta devuelta", type: 'success' });
+    } catch (err) {
+      console.error(err);
+      setNotification({ msg: "Error al eliminar la sala", type: 'error' });
+    }
+  };
+
   const joinRoom = async (room: any) => {
+    if (room.game_players?.some((p: any) => p.user_id === user.id)) {
+      setActiveRoom(room);
+      setGameState('waiting');
+      fetchPlayers();
+      return;
+    }
     if (profile.store_diamonds < room.bet_amount) {
       alert("No tienes suficientes diamantes para esta apuesta.");
       return;
@@ -2887,17 +2917,34 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any }
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {rooms.map(room => (
-                    <div key={room.id} className="bg-slate-800/50 p-4 rounded-2xl border border-white/5 flex justify-between items-center">
-                      <div>
+                    <div key={room.id} className="bg-slate-800/50 p-4 rounded-2xl border border-white/5 flex flex-col sm:flex-row justify-between items-center gap-4">
+                      <div className="flex-grow">
                         <p className="text-white font-black uppercase text-xs">Apuesta: {room.bet_amount} 💎</p>
                         <p className="text-orange-400 font-bold text-[10px] uppercase">Pozo: {room.total_pot} 💎</p>
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {room.game_players?.map((p: any, idx: number) => (
+                            <span key={idx} className="text-[8px] bg-white/10 px-1.5 py-0.5 rounded text-slate-300 font-bold uppercase">
+                              {p.profiles?.full_name?.split(' ')[0]}
+                            </span>
+                          ))}
+                        </div>
                       </div>
-                      <button 
-                        onClick={() => joinRoom(room)}
-                        className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-xl font-black text-[10px] uppercase tracking-widest"
-                      >
-                        Unirse
-                      </button>
+                      <div className="flex gap-2">
+                        {room.creator_id === user.id && (
+                          <button 
+                            onClick={() => deleteRoom(room.id, room.bet_amount)}
+                            className="bg-red-600 hover:bg-red-500 text-white px-3 py-2 rounded-xl font-black text-[10px] uppercase tracking-widest"
+                          >
+                            Eliminar
+                          </button>
+                        )}
+                        <button 
+                          onClick={() => joinRoom(room)}
+                          className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-xl font-black text-[10px] uppercase tracking-widest"
+                        >
+                          {room.game_players?.some((p: any) => p.user_id === user.id) ? 'Entrar' : 'Unirse'}
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -2947,14 +2994,26 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any }
               </div>
             </div>
 
-            {players.length >= 2 && activeRoom.creator_id === user.id && (
-              <button 
-                onClick={triggerStart}
-                className="bg-green-600 hover:bg-green-500 text-white px-12 py-4 rounded-2xl font-black text-xl uppercase tracking-tighter shadow-lg animate-pulse"
-              >
-                ¡Comenzar Juego!
-              </button>
-            )}
+            <div className="flex flex-col gap-4 items-center">
+              {activeRoom.creator_id === user.id && (
+                <button 
+                  onClick={triggerStart}
+                  disabled={players.length < 2}
+                  className={`bg-green-600 hover:bg-green-500 text-white px-12 py-4 rounded-2xl font-black text-xl uppercase tracking-tighter shadow-lg ${players.length >= 2 ? 'animate-pulse' : 'opacity-50 cursor-not-allowed'}`}
+                >
+                  ¡Comenzar Juego!
+                </button>
+              )}
+              
+              {activeRoom.creator_id === user.id && (
+                <button 
+                  onClick={() => deleteRoom(activeRoom.id, activeRoom.bet_amount)}
+                  className="text-red-500 font-black uppercase text-[10px] hover:underline"
+                >
+                  Eliminar Sala y Recuperar Apuesta
+                </button>
+              )}
+            </div>
             
             {players.length < 2 && (
               <div className="flex flex-col items-center gap-2">
