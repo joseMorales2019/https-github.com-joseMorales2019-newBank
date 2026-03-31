@@ -2585,6 +2585,9 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [userAnswer, setUserAnswer] = useState('');
   const [correctAnswers, setCorrectAnswers] = useState(0);
+  const [incorrectAnswers, setIncorrectAnswers] = useState(0);
+  const [preGameCountdown, setPreGameCountdown] = useState<number | null>(null);
+  const [winnerName, setWinnerName] = useState<string | null>(null);
   const [gameStartTime, setGameStartTime] = useState(0);
   const [gameEndTime, setGameEndTime] = useState(0);
   const [ranking, setRanking] = useState<any[]>([]);
@@ -2616,7 +2619,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
         .channel(`room_state_${activeRoom.id}`)
         .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'game_rooms', filter: `id=eq.${activeRoom.id}` }, (payload) => {
           if (payload.new.status === 'playing' && gameState !== 'playing') {
-            startQuiz();
+            setPreGameCountdown(3);
           }
         })
         .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'game_rooms', filter: `id=eq.${activeRoom.id}` }, () => {
@@ -2632,6 +2635,20 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
       };
     }
   }, [activeRoom, gameState]);
+
+  useEffect(() => {
+    if (preGameCountdown === null) return;
+    if (preGameCountdown > 0) {
+      const timer = setTimeout(() => setPreGameCountdown(preGameCountdown - 1), 1000);
+      return () => clearTimeout(timer);
+    } else if (preGameCountdown === 0) {
+      const timer = setTimeout(() => {
+        setPreGameCountdown(null);
+        startQuiz();
+      }, 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [preGameCountdown]);
 
   const fetchRooms = async () => {
     const { data } = await supabase
@@ -2769,16 +2786,27 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
     setGameState('playing');
     setCurrentQuestionIndex(0);
     setCorrectAnswers(0);
+    setIncorrectAnswers(0);
+    setWinnerName(null);
     setGameStartTime(Date.now());
     setUserAnswer('');
   };
 
-  const handleAnswerSubmit = (e: React.FormEvent) => {
+  const handleAnswerSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const currentQuestion = questions[currentQuestionIndex];
+    let isCorrect = false;
     if (parseInt(userAnswer) === currentQuestion.answer) {
       setCorrectAnswers(prev => prev + 1);
+      isCorrect = true;
+    } else {
+      setIncorrectAnswers(prev => prev + 1);
     }
+
+    // Update progress in DB for live tracking
+    await supabase.from('game_players').update({
+      score: isCorrect ? correctAnswers + 1 : correctAnswers,
+    }).eq('room_id', activeRoom.id).eq('user_id', user.id);
 
     if (currentQuestionIndex < 9) {
       setCurrentQuestionIndex(prev => prev + 1);
@@ -2819,6 +2847,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
       });
 
       const winner = sorted[0];
+      setWinnerName(winner.profiles.full_name);
       if (winner.user_id === user.id) {
         const winAmount = activeRoom.total_pot;
         const newDiamonds = profile.store_diamonds + winAmount;
@@ -3019,7 +3048,17 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
         )}
 
         {gameState === 'playing' && (
-          <div className="flex flex-col items-center gap-8 py-8">
+          <div className="flex flex-col items-center gap-8 py-8 w-full">
+            {/* Live Scoreboard */}
+            <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
+              {players.map((p, i) => (
+                <div key={i} className={`p-3 rounded-xl border ${p.user_id === user.id ? 'bg-orange-500/20 border-orange-500' : 'bg-slate-800/50 border-white/10'}`}>
+                  <p className="text-[8px] font-black text-slate-400 uppercase truncate">{p.profiles?.full_name}</p>
+                  <p className="text-xl font-black text-white">{p.score || 0} <span className="text-[10px] text-green-400">CORRECTAS</span></p>
+                </div>
+              ))}
+            </div>
+
             <div className="w-full max-w-md bg-black/40 p-8 rounded-3xl border-4 border-orange-500 shadow-2xl relative overflow-hidden">
               <div className="absolute top-0 left-0 w-full h-2 bg-orange-500" />
               
@@ -3056,6 +3095,17 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
 
         {gameState === 'results' && (
           <div className="flex flex-col items-center gap-8 py-12">
+            {winnerName && (
+              <motion.div 
+                initial={{ scale: 0.5, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                className="bg-yellow-400 p-6 rounded-3xl border-4 border-white shadow-[0_0_50px_rgba(250,204,21,0.5)] text-center mb-4"
+              >
+                <span className="text-4xl mb-2 block">🏆</span>
+                <h3 className="text-2xl font-black text-slate-900 uppercase italic">¡GANADOR!</h3>
+                <p className="text-3xl font-black text-slate-900 uppercase tracking-tighter">{winnerName}</p>
+              </motion.div>
+            )}
             <div className="text-center space-y-2">
               <h3 className="text-5xl font-black text-white uppercase italic">¡Tiempo!</h3>
               <p className="text-orange-400 font-bold uppercase tracking-widest text-sm">Calculando resultados finales...</p>
@@ -3081,6 +3131,21 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
             >
               Volver al Lobby
             </button>
+          </div>
+        )}
+        {preGameCountdown !== null && (
+          <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/90 backdrop-blur-xl">
+            <motion.div 
+              key={preGameCountdown}
+              initial={{ scale: 2, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0, opacity: 0 }}
+              className="text-center"
+            >
+              <span className="text-[12rem] font-black text-orange-500 italic drop-shadow-[0_0_50px_rgba(249,115,22,0.5)]">
+                {preGameCountdown === 0 ? '¡LISTO!' : preGameCountdown}
+              </span>
+            </motion.div>
           </div>
         )}
       </div>
