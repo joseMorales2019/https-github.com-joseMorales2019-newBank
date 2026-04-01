@@ -1,6 +1,6 @@
 {
   "name": "NewBank",
-  "description": "Sistema integral de micro-préstamos de $25 basado en análisis de confiabilidad con Inteligencia Artificial, biometría y referencias comunitarias. Utiliza Supabase para backend y Gemini para análisis emocional y de honestidad.",
+  "description": "NewBank AI: Microcréditos inteligentes en El Salvador. Préstamos rápidos de $25 basados en análisis de confiabilidad con IA, biometría y referencias comunitarias. Seguro, rápido y confiable.",
   "requestFramePermissions": [
     "camera",
     "microphone",
