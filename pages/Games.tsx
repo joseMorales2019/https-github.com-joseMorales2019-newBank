@@ -2610,7 +2610,9 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
   useEffect(() => {
     const interval = setInterval(() => {
       const id = Date.now() + Math.random();
-      const x = Math.random() * 100; // Full width
+      // Pick from three lanes: left (15%), center (50%), right (85%) with some variance
+      const lanes = [15, 50, 85];
+      const x = lanes[Math.floor(Math.random() * lanes.length)] + (Math.random() * 10 - 5);
       const a = Math.floor(Math.random() * 50) + 1;
       const b = Math.floor(Math.random() * 50) + 1;
       const text = `${a} + ${b}`;
@@ -2998,9 +3000,9 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
           {fallingSums.map((sum) => (
             <motion.div
               key={sum.id}
-              initial={{ y: -100, x: `${sum.x}%`, opacity: 0, scale: sum.size * 0.5, rotate: -20 }}
+              initial={{ y: -100, opacity: 0, scale: sum.size * 0.5, rotate: -20 }}
               animate={{ 
-                y: [null, 400, 1000],
+                y: [null, 600, 1200],
                 opacity: [0, 0.4, 0.4, 0],
                 scale: [sum.size * 0.5, sum.size * 1.2, sum.size, sum.size * 1.5],
                 rotate: [ -20, 20, -20, 40]
@@ -3012,6 +3014,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                 transition: { duration: 0.5 }
               }}
               transition={{ duration: sum.duration, ease: "linear" }}
+              style={{ left: `${sum.x}%`, translateX: '-50%' }}
               className="absolute text-orange-500/30 font-black text-4xl italic select-none whitespace-nowrap"
             >
               {sum.text}
@@ -3025,6 +3028,10 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
           <div className="text-center sm:text-left">
             <h2 className="text-2xl sm:text-4xl font-black text-white uppercase italic tracking-tighter">Sumas Pro</h2>
             <p className="text-orange-400 font-bold uppercase tracking-[0.2em] text-[8px] sm:text-[10px] opacity-80">Agilidad mental competitiva</p>
+            <div className="mt-1 flex flex-col sm:flex-row sm:gap-3 items-center sm:items-start">
+              <p className="text-white font-black text-[10px] uppercase tracking-widest">Tus Diamantes: <span className="text-orange-500">{profile?.store_diamonds || 0} 💎</span></p>
+              <p className="text-slate-400 font-bold text-[9px] uppercase tracking-widest">Equivalente: <span className="text-green-500">${((profile?.store_diamonds || 0) * 0.25).toFixed(2)} USD</span></p>
+            </div>
           </div>
           <div className="flex gap-2 w-full sm:w-auto">
             <button 
@@ -3176,9 +3183,14 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                   </div>
                 ))}
               </div>
-              <div className="pt-4 flex justify-between items-center">
-                <span className="text-yellow-400/80 font-black uppercase text-[10px] tracking-widest">Pozo Total</span>
-                <span className="text-3xl font-black text-white tracking-tighter">{activeRoom?.total_pot} 💎</span>
+              <div className="pt-4 flex flex-col gap-1">
+                <div className="flex justify-between items-center">
+                  <span className="text-yellow-400/80 font-black uppercase text-[10px] tracking-widest">Pozo Total</span>
+                  <span className="text-3xl font-black text-white tracking-tighter">{activeRoom?.total_pot} 💎</span>
+                </div>
+                <div className="flex justify-end">
+                  <span className="text-green-500 font-black text-xs tracking-widest uppercase">≈ ${((activeRoom?.total_pot || 0) * 0.25).toFixed(2)} USD</span>
+                </div>
               </div>
             </div>
 
