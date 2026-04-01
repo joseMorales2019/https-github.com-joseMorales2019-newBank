@@ -75,7 +75,7 @@ const PAYLINES = [
   [1, 1, 0, 1, 1], // 20
 ];
 
-const CheckersGame: React.FC<{ roomId: string; user: any }> = ({ roomId, user }) => {
+const CheckersGame: React.FC<{ roomId: string; user: any; onLoginRequired: () => void }> = ({ roomId, user, onLoginRequired }) => {
   const [board, setBoard] = useState<(string | null)[][]>(() => {
     const b = Array(8).fill(null).map(() => Array(8).fill(null));
     for (let r = 0; r < 3; r++) {
@@ -132,6 +132,10 @@ const CheckersGame: React.FC<{ roomId: string; user: any }> = ({ roomId, user })
   };
 
   const handleSquareClick = (r: number, c: number) => {
+    if (!user) {
+      onLoginRequired();
+      return;
+    }
     if (turn !== playerColor) return;
     if (playersCount < 2) return;
 
@@ -295,6 +299,7 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
 
   const [isSlotsFullScreen, setIsSlotsFullScreen] = useState(false);
   const containerRefSlots = useRef<HTMLDivElement>(null);
+  const [showLoginModal, setShowLoginModal] = useState(false);
 
   useEffect(() => {
     const handleFullScreenChange = () => setIsSlotsFullScreen(!!document.fullscreenElement);
@@ -488,6 +493,7 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
 
   useEffect(() => {
     const fetchProfile = async () => {
+      if (!user) return;
       const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single();
       if (data) setProfile(data);
     };
@@ -536,6 +542,10 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
   };
 
   const spin = async () => {
+    if (!user) {
+      setShowLoginModal(true);
+      return;
+    }
     if (!profile || spinning) return;
     
     const isFreeSpin = freeSpins > 0;
@@ -1217,22 +1227,67 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
         </div>
           )
         ) : currentGame === 'battle' ? (
-        <DiamondBattleRoyale user={user} profile={profile} setProfile={setProfile} roomId={battleRoomId} />
+        <DiamondBattleRoyale user={user} profile={profile} setProfile={setProfile} roomId={battleRoomId} onLoginRequired={() => setShowLoginModal(true)} />
       ) : currentGame === 'checkers' ? (
-        <CheckersGame roomId={checkersRoomId || ''} user={user} />
+        <CheckersGame roomId={checkersRoomId || ''} user={user} onLoginRequired={() => setShowLoginModal(true)} />
       ) : currentGame === 'nexus' ? (
-        <AINeuralNexus user={user} profile={profile} setProfile={setProfile} />
+        <AINeuralNexus user={user} profile={profile} setProfile={setProfile} onLoginRequired={() => setShowLoginModal(true)} />
       ) : currentGame === 'competitive-sums' ? (
-        <CompetitiveSumsGame user={user} profile={profile} setProfile={setProfile} setNotification={setNotification} />
+        <CompetitiveSumsGame user={user} profile={profile} setProfile={setProfile} setNotification={setNotification} setShowLoginModal={setShowLoginModal} />
       ) : (
         <UnityProjectSpec />
       )}
       </div>
+
+      {/* Login Required Modal */}
+      <AnimatePresence>
+        {showLoginModal && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/80 backdrop-blur-md p-4"
+          >
+            <motion.div 
+              initial={{ scale: 0.9, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.9, y: 20 }}
+              className="bg-slate-900 border border-white/10 rounded-[2.5rem] p-8 sm:p-12 max-w-md w-full relative overflow-hidden shadow-2xl text-center"
+            >
+              <div className="w-20 h-20 bg-blue-600/20 rounded-3xl flex items-center justify-center mx-auto mb-6 border border-blue-500/30">
+                <span className="text-4xl">👤</span>
+              </div>
+              
+              <h2 className="text-2xl sm:text-3xl font-black text-white uppercase italic tracking-tighter mb-4">
+                ¡Inicia Sesión!
+              </h2>
+              <p className="text-slate-400 font-bold text-sm mb-8 leading-relaxed">
+                Para realizar esta acción debes crear una cuenta o iniciar sesión como jugador en NewBank AI.
+              </p>
+
+              <div className="space-y-4">
+                <button 
+                  onClick={() => window.location.hash = "/register"}
+                  className="w-full bg-blue-600 hover:bg-blue-500 text-white py-4 rounded-2xl font-black uppercase tracking-[0.2em] transition-all shadow-xl shadow-blue-900/20 active:scale-95"
+                >
+                  Ir a Registro
+                </button>
+                <button 
+                  onClick={() => setShowLoginModal(false)}
+                  className="w-full bg-white/5 hover:bg-white/10 text-slate-400 py-4 rounded-2xl font-black uppercase tracking-[0.2em] transition-all active:scale-95"
+                >
+                  Tal vez luego
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
 
-const AINeuralNexus: React.FC<{ user: any; profile: any; setProfile: any }> = ({ user, profile, setProfile }) => {
+const AINeuralNexus: React.FC<{ user: any; profile: any; setProfile: any; onLoginRequired: () => void }> = ({ user, profile, setProfile, onLoginRequired }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [gameState, setGameState] = useState<'idle' | 'playing' | 'gameover'>('idle');
@@ -1257,6 +1312,10 @@ const AINeuralNexus: React.FC<{ user: any; profile: any; setProfile: any }> = ({
   };
 
   const startGame = async () => {
+    if (!user) {
+      onLoginRequired();
+      return;
+    }
     if (profile.store_diamonds < 15) {
       alert("Necesitas 15 diamantes para entrar al Neural Nexus.");
       return;
@@ -2060,7 +2119,7 @@ async function awardKillDiamonds(userId) {
   );
 };
 
-const DiamondBattleRoyale: React.FC<{ user: any; profile: any; setProfile: any; roomId: string | null }> = ({ user, profile, setProfile, roomId }) => {
+const DiamondBattleRoyale: React.FC<{ user: any; profile: any; setProfile: any; roomId: string | null; onLoginRequired: () => void }> = ({ user, profile, setProfile, roomId, onLoginRequired }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [gameState, setGameState] = useState<'idle' | 'playing' | 'gameover'>('idle');
@@ -2105,6 +2164,10 @@ const DiamondBattleRoyale: React.FC<{ user: any; profile: any; setProfile: any; 
   };
 
   const startGame = async () => {
+    if (!user) {
+      onLoginRequired();
+      return;
+    }
     if (profile.store_diamonds < 10) {
       alert("Necesitas 10 diamantes para entrar a la arena.");
       return;
@@ -2574,7 +2637,7 @@ const DiamondBattleRoyale: React.FC<{ user: any; profile: any; setProfile: any; 
   );
 };
 
-const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; setNotification: any }> = ({ user, profile, setProfile, setNotification }) => {
+const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; setNotification: any; setShowLoginModal: (show: boolean) => void }> = ({ user, profile, setProfile, setNotification, setShowLoginModal }) => {
   const [rooms, setRooms] = useState<any[]>([]);
   const [activeRoom, setActiveRoom] = useState<any>(null);
   const [players, setPlayers] = useState<any[]>([]);
@@ -2714,6 +2777,10 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
   };
 
   const createRoom = async () => {
+    if (!user) {
+      setShowLoginModal(true);
+      return;
+    }
     if (betAmount <= 0) {
       alert("La apuesta debe ser mayor a 0 diamantes.");
       return;
@@ -2780,6 +2847,10 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
   };
 
   const joinRoom = async (room: any) => {
+    if (!user) {
+      setShowLoginModal(true);
+      return;
+    }
     if (room.game_players?.some((p: any) => p.user_id === user.id)) {
       setActiveRoom(room);
       setGameState('waiting');

@@ -498,7 +498,7 @@ const App: React.FC = () => {
             <Route path="/profile" element={userProfile ? <Profile user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/payment-requests" element={userProfile && (userProfile.profile_type !== 'invitado') ? <PaymentRequests user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/admin" element={userProfile?.is_admin ? <Admin user={userProfile} /> : <Navigate to="/" />} />
-            <Route path="/games" element={userProfile ? <Games user={userProfile} /> : <Navigate to="/" />} />
+            <Route path="/games" element={<Games user={userProfile} />} />
             <Route path="/specialist" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' || userProfile.is_admin) ? <SpecialistProfile user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/feedback-requests" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' || userProfile.is_admin) ? <FeedbackRequests user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/help-requests" element={userProfile && (userProfile.profile_type !== 'invitado') ? <HelpRequests user={userProfile} /> : <Navigate to="/register" />} />
