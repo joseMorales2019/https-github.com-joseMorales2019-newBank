@@ -2592,7 +2592,15 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
   const [gameEndTime, setGameEndTime] = useState(0);
   const [ranking, setRanking] = useState<any[]>([]);
   const [showWithdrawal, setShowWithdrawal] = useState(false);
-  const [withdrawalForm, setWithdrawalForm] = useState({ fullName: '', bankAccount: '', amount: 0 });
+  const [withdrawalForm, setWithdrawalForm] = useState({ 
+    fullName: profile?.full_name || '', 
+    dui: profile?.dui || '',
+    bankName: profile?.bank_name || '',
+    bankAccount: profile?.bank_account || '', 
+    phone: profile?.phone || '',
+    email: profile?.email || '',
+    amount: 0 
+  });
   const [isSubmittingWithdrawal, setIsSubmittingWithdrawal] = useState(false);
 
   useEffect(() => {
@@ -2866,32 +2874,50 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
 
   const handleWithdrawal = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (withdrawalForm.amount <= 0 || withdrawalForm.amount > profile.store_diamonds) {
+    if (withdrawalForm.amount <= 0 || withdrawalForm.amount > (profile?.store_diamonds || 0)) {
       alert("Cantidad inválida.");
       return;
     }
 
     setIsSubmittingWithdrawal(true);
-    const { error } = await supabase.from('payment_requests').insert([{
-      user_id: user.id,
-      full_name: withdrawalForm.fullName,
-      bank_account: withdrawalForm.bankAccount,
-      diamonds_amount: withdrawalForm.amount,
-      usd_amount: withdrawalForm.amount * 0.25,
-      status: 'pending'
-    }]);
+    try {
+      // 1. Create the payment request for the admin
+      const { error: requestError } = await supabase.from('payment_requests').insert([{
+        user_id: user.id,
+        full_name: withdrawalForm.fullName,
+        dui: withdrawalForm.dui,
+        diamonds_amount: withdrawalForm.amount,
+        total_amount: withdrawalForm.amount * 0.25,
+        bank_name: withdrawalForm.bankName,
+        account_number: withdrawalForm.bankAccount,
+        phone: withdrawalForm.phone,
+        email: withdrawalForm.email,
+        status: 'PENDING'
+      }]);
 
-    if (error) {
+      if (requestError) throw requestError;
+
+      // 2. Deduct diamonds from user profile
+      const newDiamonds = profile.store_diamonds - withdrawalForm.amount;
+      
+      const { error: updateError } = await supabase
+        .from('profiles')
+        .update({ store_diamonds: newDiamonds })
+        .eq('id', user.id);
+      
+      if (updateError) throw updateError;
+
+      // 3. Update local state
+      setProfile({ ...profile, store_diamonds: newDiamonds });
+      
+      alert("Solicitud de retiro enviada con éxito. Los diamantes han sido descontados de tu saldo.");
+      setShowWithdrawal(false);
+    } catch (error) {
       alert("Error al procesar el retiro.");
       console.error(error);
-    } else {
-      const newDiamonds = profile.store_diamonds - withdrawalForm.amount;
-      setProfile({ ...profile, store_diamonds: newDiamonds });
-      await supabase.from('profiles').update({ store_diamonds: newDiamonds }).eq('id', user.id);
-      alert("Solicitud de retiro enviada con éxito.");
-      setShowWithdrawal(false);
+    } finally {
+      setIsSubmittingWithdrawal(false);
     }
-    setIsSubmittingWithdrawal(false);
   };
 
   return (
@@ -3178,28 +3204,81 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
               </h2>
 
               <form onSubmit={handleWithdrawal} className="space-y-4">
-                <div>
-                  <label className="text-[10px] font-black text-slate-400 uppercase block mb-1">Nombre Completo</label>
-                  <input 
-                    required
-                    type="text" 
-                    value={withdrawalForm.fullName}
-                    onChange={(e) => setWithdrawalForm({ ...withdrawalForm, fullName: e.target.value })}
-                    className="w-full bg-slate-800 border border-white/10 rounded-xl px-4 py-2 text-white font-bold"
-                    placeholder="Como aparece en tu banco"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-[10px] font-black text-slate-400 uppercase block mb-1">Nombre Completo</label>
+                    <input 
+                      required
+                      type="text" 
+                      value={withdrawalForm.fullName}
+                      onChange={(e) => setWithdrawalForm({ ...withdrawalForm, fullName: e.target.value })}
+                      className="w-full bg-slate-800 border border-white/10 rounded-xl px-4 py-2 text-white font-bold"
+                      placeholder="Nombre completo"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-black text-slate-400 uppercase block mb-1">DUI</label>
+                    <input 
+                      required
+                      type="text" 
+                      value={withdrawalForm.dui}
+                      onChange={(e) => setWithdrawalForm({ ...withdrawalForm, dui: e.target.value })}
+                      className="w-full bg-slate-800 border border-white/10 rounded-xl px-4 py-2 text-white font-bold"
+                      placeholder="DUI"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="text-[10px] font-black text-slate-400 uppercase block mb-1">Número de Cuenta / IBAN</label>
-                  <input 
-                    required
-                    type="text" 
-                    value={withdrawalForm.bankAccount}
-                    onChange={(e) => setWithdrawalForm({ ...withdrawalForm, bankAccount: e.target.value })}
-                    className="w-full bg-slate-800 border border-white/10 rounded-xl px-4 py-2 text-white font-bold"
-                    placeholder="Cuenta bancaria"
-                  />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-[10px] font-black text-slate-400 uppercase block mb-1">Banco</label>
+                    <input 
+                      required
+                      type="text" 
+                      value={withdrawalForm.bankName}
+                      onChange={(e) => setWithdrawalForm({ ...withdrawalForm, bankName: e.target.value })}
+                      className="w-full bg-slate-800 border border-white/10 rounded-xl px-4 py-2 text-white font-bold"
+                      placeholder="Nombre del banco"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-black text-slate-400 uppercase block mb-1">Número de Cuenta / IBAN</label>
+                    <input 
+                      required
+                      type="text" 
+                      value={withdrawalForm.bankAccount}
+                      onChange={(e) => setWithdrawalForm({ ...withdrawalForm, bankAccount: e.target.value })}
+                      className="w-full bg-slate-800 border border-white/10 rounded-xl px-4 py-2 text-white font-bold"
+                      placeholder="Cuenta bancaria"
+                    />
+                  </div>
                 </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-[10px] font-black text-slate-400 uppercase block mb-1">Teléfono / Contacto</label>
+                    <input 
+                      required
+                      type="text" 
+                      value={withdrawalForm.phone}
+                      onChange={(e) => setWithdrawalForm({ ...withdrawalForm, phone: e.target.value })}
+                      className="w-full bg-slate-800 border border-white/10 rounded-xl px-4 py-2 text-white font-bold"
+                      placeholder="Teléfono"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-black text-slate-400 uppercase block mb-1">Email</label>
+                    <input 
+                      required
+                      type="email" 
+                      value={withdrawalForm.email}
+                      onChange={(e) => setWithdrawalForm({ ...withdrawalForm, email: e.target.value })}
+                      className="w-full bg-slate-800 border border-white/10 rounded-xl px-4 py-2 text-white font-bold"
+                      placeholder="Email"
+                    />
+                  </div>
+                </div>
+
                 <div>
                   <label className="text-[10px] font-black text-slate-400 uppercase block mb-1">Cantidad de Diamantes</label>
                   <input 
@@ -3207,7 +3286,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                     type="number" 
                     value={withdrawalForm.amount}
                     onChange={(e) => setWithdrawalForm({ ...withdrawalForm, amount: parseInt(e.target.value) })}
-                    className="w-full bg-slate-800 border border-white/10 rounded-xl px-4 py-2 text-white font-bold"
+                    className="w-full bg-slate-800 border border-white/10 rounded-xl px-4 py-2 text-white font-bold text-xl"
                     max={profile.store_diamonds}
                   />
                   <p className="text-[9px] text-green-400 font-bold mt-1 uppercase">Recibirás: ${(withdrawalForm.amount * 0.25).toFixed(2)} USD</p>
