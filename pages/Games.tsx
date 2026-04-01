@@ -2367,35 +2367,16 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
   };
 
   const createDemoRoom = async () => {
-    let currentUser = user;
-    let currentProfile = profile;
-
-    if (!currentUser) {
-      const guestId = crypto.randomUUID();
-      const newGuestProfile = {
-        id: guestId,
-        full_name: 'Invitado ' + Math.floor(Math.random() * 1000),
-        email: `guest_${guestId}@demo.com`,
-        store_diamonds: 0
-      };
-      
-      const { error: profileError } = await supabase.from('profiles').insert([newGuestProfile]);
-      if (profileError) {
-        console.error('Error creating guest profile:', profileError);
-        setShowLoginModal(true);
-        return;
-      }
-      
-      currentUser = { id: guestId };
-      currentProfile = newGuestProfile;
-      setGuestUser(currentUser);
-      setGuestProfile(currentProfile);
+    if (!authUser) {
+      setShowLoginModal(true);
+      return;
     }
+    if (!profile) return;
 
     const { data: room, error: roomError } = await supabase
       .from('game_rooms')
       .insert([{ 
-        creator_id: currentUser.id, 
+        creator_id: authUser.id, 
         bet_amount: 0, 
         total_pot: 0,
         status: 'waiting' 
@@ -2410,12 +2391,12 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
 
     await supabase.from('game_players').insert([{
       room_id: room.id,
-      user_id: currentUser.id,
+      user_id: authUser.id,
       bet_amount: 0
     }]);
 
     setActiveRoom(room);
-    setPlayers([{ user_id: currentUser.id, profiles: { full_name: currentProfile.full_name }, bet_amount: 0 }]);
+    setPlayers([{ user_id: authUser.id, profiles: { full_name: profile.full_name }, bet_amount: 0 }]);
     setGameState('waiting');
   };
 
@@ -2523,14 +2504,14 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
   };
 
   const deleteRoom = async (roomId: string, betToRefund: number) => {
-    if (!user || !profile) return;
+    if (!authUser || !profile) return;
     try {
-      const { error } = await supabase.from('game_rooms').delete().eq('id', roomId).eq('creator_id', user.id);
+      const { error } = await supabase.from('game_rooms').delete().eq('id', roomId).eq('creator_id', authUser.id);
       if (error) throw error;
 
       const newDiamonds = profile.store_diamonds + betToRefund;
       setProfile({ ...profile, store_diamonds: newDiamonds });
-      await supabase.from('profiles').update({ store_diamonds: newDiamonds }).eq('id', user.id);
+      await supabase.from('profiles').update({ store_diamonds: newDiamonds }).eq('id', authUser.id);
       
       setActiveRoom(null);
       setGameState('lobby');
