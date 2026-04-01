@@ -1,6 +1,6 @@
 {
-  "name": "NewBank",
-  "description": "NewBank AI: Microcréditos inteligentes en El Salvador. Préstamos rápidos de $25 basados en análisis de confiabilidad con IA, biometría y referencias comunitarias. Seguro, rápido y confiable.",
+  "name": "NewBank Store",
+  "description": "NewBank Store: Tienda en línea líder en El Salvador de artículos militares, juegos competitivos, inteligencia artificial y desarrollo de proyectos.",
   "requestFramePermissions": [
     "camera",
     "microphone",
