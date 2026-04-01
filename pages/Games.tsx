@@ -2758,7 +2758,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                         <div className="flex items-center justify-center sm:justify-start gap-3 mb-2">
                           <p className="text-white font-black uppercase text-sm tracking-tight">{room.bet_amount} 💎</p>
                           <span className="w-1 h-1 rounded-full bg-white/20" />
-                          <p className="text-orange-400 font-black text-xs uppercase">Pozo: {room.total_pot} 💎</p>
+                          <p className="text-orange-400 font-black text-xs uppercase">Pozo: {room.total_pot} 💎 <span className="text-green-500 ml-1">≈ ${(room.total_pot * 0.25).toFixed(2)} USD</span></p>
                         </div>
                         <div className="flex flex-wrap justify-center sm:justify-start gap-1.5">
                           {room.game_players?.map((p: any, idx: number) => (
