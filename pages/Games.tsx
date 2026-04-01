@@ -2604,6 +2604,8 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
   });
   const [isSubmittingWithdrawal, setIsSubmittingWithdrawal] = useState(false);
   const [fallingSums, setFallingSums] = useState<{ id: number; x: number; text: string; duration: number; size: number }[]>([]);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [isIdCopied, setIsIdCopied] = useState(false);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -2748,6 +2750,12 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
     setActiveRoom(room);
     setPlayers([{ user_id: user.id, profiles: { full_name: profile.full_name }, bet_amount: betAmount }]);
     setGameState('waiting');
+  };
+
+  const copyRoomId = (id: string) => {
+    navigator.clipboard.writeText(id);
+    setIsIdCopied(true);
+    setTimeout(() => setIsIdCopied(false), 2000);
   };
 
   const deleteRoom = async (roomId: string, betToRefund: number) => {
@@ -3058,14 +3066,26 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
             </div>
 
             <div className="space-y-6">
-              <h3 className="text-white font-black uppercase text-xs sm:text-sm tracking-widest opacity-60 ml-1">Salas Disponibles</h3>
-              {rooms.length === 0 ? (
+              <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
+                <h3 className="text-white font-black uppercase text-xs sm:text-sm tracking-widest opacity-60 ml-1">Salas Disponibles</h3>
+                <div className="relative w-full sm:w-64">
+                  <input 
+                    type="text"
+                    placeholder="Buscar por ID de sala..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="w-full bg-slate-950 border border-white/10 rounded-xl px-4 py-2 text-white font-bold text-[10px] focus:border-orange-500/50 outline-none transition-all"
+                  />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 opacity-40">🔍</span>
+                </div>
+              </div>
+              {rooms.filter(r => r.id.toLowerCase().includes(searchTerm.toLowerCase())).length === 0 ? (
                 <div className="bg-white/5 rounded-3xl py-12 border border-dashed border-white/10">
-                  <p className="text-slate-500 text-center font-bold uppercase text-[10px] tracking-widest">No hay salas activas</p>
+                  <p className="text-slate-500 text-center font-bold uppercase text-[10px] tracking-widest">No hay salas que coincidan</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  {rooms.map(room => (
+                  {rooms.filter(r => r.id.toLowerCase().includes(searchTerm.toLowerCase())).map(room => (
                     <div key={room.id} className="bg-white/5 hover:bg-white/[0.08] p-5 rounded-3xl border border-white/5 flex flex-col sm:flex-row justify-between items-center gap-6 transition-all group">
                       <div className="flex-grow text-center sm:text-left">
                         <div className="flex items-center justify-center sm:justify-start gap-3 mb-2">
@@ -3131,8 +3151,22 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
 
             <div className="w-full max-w-md bg-white/5 p-6 sm:p-8 rounded-[2rem] border border-white/5 space-y-6">
               <div className="flex justify-between items-center border-b border-white/10 pb-5">
-                <span className="text-slate-500 font-black uppercase text-[9px] tracking-widest">Jugadores</span>
-                <span className="text-white font-black text-xl">{players.length}</span>
+                <div className="flex flex-col">
+                  <span className="text-slate-500 font-black uppercase text-[9px] tracking-widest">ID de Sala</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-white font-mono text-[10px] opacity-60">{activeRoom?.id}</span>
+                    <button 
+                      onClick={() => copyRoomId(activeRoom?.id)}
+                      className="text-orange-500 hover:text-orange-400 transition-colors text-[10px] font-black uppercase tracking-tighter"
+                    >
+                      {isIdCopied ? '¡Copiado!' : 'Copiar ID'}
+                    </button>
+                  </div>
+                </div>
+                <div className="flex flex-col items-end">
+                  <span className="text-slate-500 font-black uppercase text-[9px] tracking-widest">Jugadores</span>
+                  <span className="text-white font-black text-xl">{players.length}</span>
+                </div>
               </div>
               <div className="space-y-3">
                 {players.map((p, i) => (
