@@ -2213,7 +2213,21 @@ const DiamondBattleRoyale: React.FC<{ user: any; profile: any; setProfile: any; 
   );
 };
 
-const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; setNotification: any; setShowLoginModal: (show: boolean) => void }> = ({ user, profile, setProfile, setNotification, setShowLoginModal }) => {
+const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; setNotification: any; setShowLoginModal: (show: boolean) => void }> = ({ user: authUser, profile: authProfile, setProfile: authSetProfile, setNotification, setShowLoginModal }) => {
+  const [guestUser, setGuestUser] = useState<any>(null);
+  const [guestProfile, setGuestProfile] = useState<any>(null);
+
+  const user = authUser || guestUser;
+  const profile = authProfile || guestProfile;
+
+  const setProfile = (newProfile: any) => {
+    if (authUser) {
+      authSetProfile(newProfile);
+    } else {
+      setGuestProfile(newProfile);
+    }
+  };
+
   const [rooms, setRooms] = useState<any[]>([]);
   const [activeRoom, setActiveRoom] = useState<any>(null);
   const [players, setPlayers] = useState<any[]>([]);
@@ -2353,16 +2367,35 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
   };
 
   const createDemoRoom = async () => {
-    if (!user) {
-      setShowLoginModal(true);
-      return;
+    let currentUser = user;
+    let currentProfile = profile;
+
+    if (!currentUser) {
+      const guestId = crypto.randomUUID();
+      const newGuestProfile = {
+        id: guestId,
+        full_name: 'Invitado ' + Math.floor(Math.random() * 1000),
+        email: `guest_${guestId}@demo.com`,
+        store_diamonds: 0
+      };
+      
+      const { error: profileError } = await supabase.from('profiles').insert([newGuestProfile]);
+      if (profileError) {
+        console.error('Error creating guest profile:', profileError);
+        setShowLoginModal(true);
+        return;
+      }
+      
+      currentUser = { id: guestId };
+      currentProfile = newGuestProfile;
+      setGuestUser(currentUser);
+      setGuestProfile(currentProfile);
     }
-    if (!profile) return;
 
     const { data: room, error: roomError } = await supabase
       .from('game_rooms')
       .insert([{ 
-        creator_id: user.id, 
+        creator_id: currentUser.id, 
         bet_amount: 0, 
         total_pot: 0,
         status: 'waiting' 
@@ -2377,22 +2410,42 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
 
     await supabase.from('game_players').insert([{
       room_id: room.id,
-      user_id: user.id,
+      user_id: currentUser.id,
       bet_amount: 0
     }]);
 
     setActiveRoom(room);
-    setPlayers([{ user_id: user.id, profiles: { full_name: profile.full_name }, bet_amount: 0 }]);
+    setPlayers([{ user_id: currentUser.id, profiles: { full_name: currentProfile.full_name }, bet_amount: 0 }]);
     setGameState('waiting');
   };
 
   const joinDemoRoom = async (room: any) => {
-    if (!user) {
-      setShowLoginModal(true);
-      return;
+    let currentUser = user;
+    let currentProfile = profile;
+
+    if (!currentUser) {
+      const guestId = crypto.randomUUID();
+      const newGuestProfile = {
+        id: guestId,
+        full_name: 'Invitado ' + Math.floor(Math.random() * 1000),
+        email: `guest_${guestId}@demo.com`,
+        store_diamonds: 0
+      };
+      
+      const { error: profileError } = await supabase.from('profiles').insert([newGuestProfile]);
+      if (profileError) {
+        console.error('Error creating guest profile:', profileError);
+        setShowLoginModal(true);
+        return;
+      }
+      
+      currentUser = { id: guestId };
+      currentProfile = newGuestProfile;
+      setGuestUser(currentUser);
+      setGuestProfile(currentProfile);
     }
-    if (!profile) return;
-    if (room.game_players?.some((p: any) => p.user_id === user.id)) {
+
+    if (room.game_players?.some((p: any) => p.user_id === currentUser.id)) {
       setActiveRoom(room);
       setGameState('waiting');
       fetchPlayers();
@@ -2403,7 +2456,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
       .from('game_players')
       .insert([{
         room_id: room.id,
-        user_id: user.id,
+        user_id: currentUser.id,
         bet_amount: 0
       }]);
 
@@ -2418,7 +2471,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
   };
 
   const createRoom = async () => {
-    if (!user) {
+    if (!authUser) {
       setShowLoginModal(true);
       return;
     }
@@ -2490,7 +2543,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
   };
 
   const joinRoom = async (room: any) => {
-    if (!user) {
+    if (!authUser) {
       setShowLoginModal(true);
       return;
     }
@@ -2765,7 +2818,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
             </button>
             <button 
               onClick={() => {
-                if (!user) {
+                if (!authUser) {
                   setShowLoginModal(true);
                 } else {
                   setShowWithdrawal(true);
