@@ -2602,6 +2602,26 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
     amount: 0 
   });
   const [isSubmittingWithdrawal, setIsSubmittingWithdrawal] = useState(false);
+  const [fallingSums, setFallingSums] = useState<{ id: number; x: number; text: string }[]>([]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const id = Date.now();
+      const x = Math.random() * 80 + 10; // 10% to 90% width
+      const a = Math.floor(Math.random() * 20) + 1;
+      const b = Math.floor(Math.random() * 20) + 1;
+      const text = `${a} + ${b}`;
+      
+      setFallingSums(prev => [...prev, { id, x, text }]);
+      
+      // Remove after animation
+      setTimeout(() => {
+        setFallingSums(prev => prev.filter(s => s.id !== id));
+      }, 4000);
+    }, 2000);
+
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     fetchRooms();
@@ -2944,8 +2964,36 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
   };
 
   return (
-    <div className="w-full max-w-4xl mx-auto space-y-6 p-4">
-      <div className="bg-slate-900/80 backdrop-blur-xl p-6 rounded-3xl border border-orange-500/30 shadow-2xl">
+    <div className="w-full max-w-4xl mx-auto space-y-6 p-4 relative overflow-hidden">
+      {/* Falling Sums Animation Background */}
+      <div className="absolute inset-0 pointer-events-none z-0">
+        <AnimatePresence>
+          {fallingSums.map((sum) => (
+            <motion.div
+              key={sum.id}
+              initial={{ y: -100, x: `${sum.x}%`, opacity: 0, scale: 0.5, rotate: -20 }}
+              animate={{ 
+                y: [null, 400, 800],
+                opacity: [0, 1, 1, 0],
+                scale: [0.5, 1.2, 1, 1.5],
+                rotate: [ -20, 20, -20, 40]
+              }}
+              exit={{ 
+                scale: [1.5, 3],
+                opacity: 0,
+                filter: "blur(10px)",
+                transition: { duration: 0.5 }
+              }}
+              transition={{ duration: 4, ease: "linear" }}
+              className="absolute text-orange-500/20 font-black text-4xl italic select-none whitespace-nowrap"
+            >
+              {sum.text}
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+
+      <div className="bg-slate-900/80 backdrop-blur-xl p-6 rounded-3xl border border-orange-500/30 shadow-2xl relative z-10">
         <div className="flex justify-between items-center mb-6">
           <div className="text-center sm:text-left">
             <h2 className="text-3xl font-black text-white uppercase italic tracking-tight">Sumas Competitivas</h2>
