@@ -2352,6 +2352,71 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
     if (data) setRanking(data || []);
   };
 
+  const createDemoRoom = async () => {
+    if (!user) {
+      setShowLoginModal(true);
+      return;
+    }
+    if (!profile) return;
+
+    const { data: room, error: roomError } = await supabase
+      .from('game_rooms')
+      .insert([{ 
+        creator_id: user.id, 
+        bet_amount: 0, 
+        total_pot: 0,
+        status: 'waiting' 
+      }])
+      .select()
+      .single();
+
+    if (roomError) {
+      console.error(roomError);
+      return;
+    }
+
+    await supabase.from('game_players').insert([{
+      room_id: room.id,
+      user_id: user.id,
+      bet_amount: 0
+    }]);
+
+    setActiveRoom(room);
+    setPlayers([{ user_id: user.id, profiles: { full_name: profile.full_name }, bet_amount: 0 }]);
+    setGameState('waiting');
+  };
+
+  const joinDemoRoom = async (room: any) => {
+    if (!user) {
+      setShowLoginModal(true);
+      return;
+    }
+    if (!profile) return;
+    if (room.game_players?.some((p: any) => p.user_id === user.id)) {
+      setActiveRoom(room);
+      setGameState('waiting');
+      fetchPlayers();
+      return;
+    }
+
+    const { error: joinError } = await supabase
+      .from('game_players')
+      .insert([{
+        room_id: room.id,
+        user_id: user.id,
+        bet_amount: 0
+      }]);
+
+    if (joinError) {
+      console.error(joinError);
+      return;
+    }
+
+    setActiveRoom(room);
+    setGameState('waiting');
+    fetchPlayers();
+  };
+
   const createRoom = async () => {
     if (!user) {
       setShowLoginModal(true);
@@ -2587,7 +2652,11 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
           sums_wins: (profile?.sums_wins || 0) + 1
         }).eq('id', user.id);
         
-        alert(`¡FELICIDADES! Ganaste el pozo de ${winAmount} 💎`);
+        if (winAmount === 0) {
+          alert(`¡FELICIDADES! Ganaste la partida DEMO`);
+        } else {
+          alert(`¡FELICIDADES! Ganaste el pozo de ${winAmount} 💎`);
+        }
       }
 
       await supabase.from('game_rooms').update({ status: 'finished' }).eq('id', activeRoom.id);
@@ -2729,6 +2798,12 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                 >
                   Crear Sala
                 </button>
+                <button 
+                  onClick={createDemoRoom}
+                  className="bg-blue-600 hover:bg-blue-500 text-white px-10 py-4 rounded-2xl font-black uppercase tracking-[0.15em] transition-all shadow-lg shadow-blue-900/20 active:scale-95"
+                >
+                  Crear Demo
+                </button>
               </div>
             </div>
 
@@ -2756,9 +2831,12 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                     <div key={room.id} className="bg-white/5 hover:bg-white/[0.08] p-5 rounded-3xl border border-white/5 flex flex-col sm:flex-row justify-between items-center gap-6 transition-all group">
                       <div className="flex-grow text-center sm:text-left">
                         <div className="flex items-center justify-center sm:justify-start gap-3 mb-2">
-                          <p className="text-white font-black uppercase text-sm tracking-tight">{room.bet_amount} 💎</p>
+                          <p className="text-white font-black uppercase text-sm tracking-tight">{room.bet_amount === 0 ? 'DEMO' : `${room.bet_amount} 💎`}</p>
                           <span className="w-1 h-1 rounded-full bg-white/20" />
-                          <p className="text-orange-400 font-black text-xs uppercase">Pozo: {room.total_pot} 💎 <span className="text-green-500 ml-1">≈ ${(room.total_pot * 0.25).toFixed(2)} USD</span></p>
+                          <p className="text-orange-400 font-black text-xs uppercase">
+                            {room.total_pot === 0 ? 'Pozo: DEMO' : `Pozo: ${room.total_pot} 💎`}
+                            {room.total_pot > 0 && <span className="text-green-500 ml-1">≈ ${(room.total_pot * 0.25).toFixed(2)} USD</span>}
+                          </p>
                         </div>
                         <div className="flex flex-wrap justify-center sm:justify-start gap-1.5">
                           {room.game_players?.map((p: any, idx: number) => (
@@ -2778,7 +2856,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                           </button>
                         )}
                         <button 
-                          onClick={() => joinRoom(room)}
+                          onClick={() => room.bet_amount === 0 ? joinDemoRoom(room) : joinRoom(room)}
                           className="flex-1 sm:flex-none bg-blue-600 hover:bg-blue-500 text-white px-6 py-2.5 rounded-xl font-black text-[9px] uppercase tracking-widest transition-all shadow-lg shadow-blue-900/20"
                         >
                           {room.game_players?.some((p: any) => p.user_id === user?.id) ? 'Entrar' : 'Unirse'}
@@ -2839,18 +2917,20 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                 {players.map((p, i) => (
                   <div key={i} className="flex justify-between items-center bg-white/5 p-4 rounded-2xl border border-white/[0.02]">
                     <span className="text-white font-black text-xs uppercase tracking-tight">{p.profiles?.full_name}</span>
-                    <span className="text-orange-500 font-black text-xs">{p.bet_amount} 💎</span>
+                    <span className="text-orange-500 font-black text-xs">{p.bet_amount === 0 ? 'DEMO' : `${p.bet_amount} 💎`}</span>
                   </div>
                 ))}
               </div>
               <div className="pt-4 flex flex-col gap-1">
                 <div className="flex justify-between items-center">
                   <span className="text-yellow-400/80 font-black uppercase text-[10px] tracking-widest">Pozo Total</span>
-                  <span className="text-3xl font-black text-white tracking-tighter">{activeRoom?.total_pot} 💎</span>
+                  <span className="text-3xl font-black text-white tracking-tighter">{activeRoom?.total_pot === 0 ? 'DEMO' : `${activeRoom?.total_pot} 💎`}</span>
                 </div>
-                <div className="flex justify-end">
-                  <span className="text-green-500 font-black text-xs tracking-widest uppercase">≈ ${((activeRoom?.total_pot || 0) * 0.25).toFixed(2)} USD</span>
-                </div>
+                {activeRoom?.total_pot > 0 && (
+                  <div className="flex justify-end">
+                    <span className="text-green-500 font-black text-xs tracking-widest uppercase">≈ ${((activeRoom?.total_pot || 0) * 0.25).toFixed(2)} USD</span>
+                  </div>
+                )}
               </div>
             </div>
 
