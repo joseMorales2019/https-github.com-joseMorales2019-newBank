@@ -2687,6 +2687,10 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
   };
 
   const createRoom = async () => {
+    if (betAmount <= 0) {
+      alert("La apuesta debe ser mayor a 0 diamantes.");
+      return;
+    }
     if (profile.store_diamonds < betAmount) {
       alert("No tienes suficientes diamantes. Ve a la tienda para recargar.");
       return;
