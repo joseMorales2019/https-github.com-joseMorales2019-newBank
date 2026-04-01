@@ -2800,6 +2800,25 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
     setUserAnswer('');
   };
 
+  const handleShare = async () => {
+    const shareData = {
+      title: '➕ Sumas Pro - NewBank AI',
+      text: '¡Ven a jugar Sumas Competitivas conmigo en NewBank AI y gana diamantes!',
+      url: window.location.href,
+    };
+
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+      } else {
+        await navigator.clipboard.writeText(window.location.href);
+        setNotification({ msg: "¡Enlace copiado al portapapeles!", type: 'success' });
+      }
+    } catch (err) {
+      console.error('Error al compartir:', err);
+    }
+  };
+
   const handleAnswerSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const currentQuestion = questions[currentQuestionIndex];
@@ -2887,7 +2906,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
         full_name: withdrawalForm.fullName,
         dui: withdrawalForm.dui,
         diamonds_amount: withdrawalForm.amount,
-        total_amount: withdrawalForm.amount * 0.25,
+        total_amount: (withdrawalForm.amount * 0.25) * 0.70, // 30% admin fee deduction
         bank_name: withdrawalForm.bankName,
         account_number: withdrawalForm.bankAccount,
         phone: withdrawalForm.phone,
@@ -2928,12 +2947,20 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
             <h2 className="text-3xl font-black text-white uppercase italic tracking-tight">Sumas Competitivas</h2>
             <p className="text-orange-400 font-bold uppercase tracking-widest text-[10px]">Demuestra tu agilidad mental y gana diamantes</p>
           </div>
-          <button 
-            onClick={() => setShowWithdrawal(true)}
-            className="bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all"
-          >
-            💸 Retirar Diamantes
-          </button>
+          <div className="flex gap-2">
+            <button 
+              onClick={handleShare}
+              className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all flex items-center gap-2"
+            >
+              <span>🔗</span> Compartir
+            </button>
+            <button 
+              onClick={() => setShowWithdrawal(true)}
+              className="bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all flex items-center gap-2"
+            >
+              <span>💸</span> Retirar
+            </button>
+          </div>
         </div>
 
         {gameState === 'lobby' && (
@@ -3289,7 +3316,20 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                     className="w-full bg-slate-800 border border-white/10 rounded-xl px-4 py-2 text-white font-bold text-xl"
                     max={profile.store_diamonds}
                   />
-                  <p className="text-[9px] text-green-400 font-bold mt-1 uppercase">Recibirás: ${(withdrawalForm.amount * 0.25).toFixed(2)} USD</p>
+                  <div className="mt-2 space-y-1">
+                    <p className="text-[9px] text-slate-400 font-bold uppercase flex justify-between">
+                      <span>Monto Bruto:</span>
+                      <span>${(withdrawalForm.amount * 0.25).toFixed(2)} USD</span>
+                    </p>
+                    <p className="text-[9px] text-red-400 font-bold uppercase flex justify-between">
+                      <span>Costo Admin (30%):</span>
+                      <span>-${(withdrawalForm.amount * 0.25 * 0.30).toFixed(2)} USD</span>
+                    </p>
+                    <p className="text-[10px] text-green-400 font-black uppercase flex justify-between border-t border-white/5 pt-1">
+                      <span>Total a Recibir:</span>
+                      <span>${(withdrawalForm.amount * 0.25 * 0.70).toFixed(2)} USD</span>
+                    </p>
+                  </div>
                 </div>
 
                 <button 
