@@ -130,6 +130,8 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
     // Si es administrador, tiene acceso a todas las rutas relevantes
     if (user.is_admin) return true;
     const type = user.profile_type;
+    // Always show Games and Home for everyone
+    if (link.to === "/" || link.to === "/games") return true;
     return link.roles.includes(type);
   });
 

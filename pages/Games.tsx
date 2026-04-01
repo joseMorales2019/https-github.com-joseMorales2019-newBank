@@ -378,7 +378,7 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
         .eq('id', 1)
         .then();
     };
-  }, [user.id]);
+  }, [user?.id]);
 
   useEffect(() => {
     if (profile?.store_diamonds !== undefined) {
@@ -787,7 +787,14 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
     }
   };
 
-  if (!profile) return <div className="p-8 text-center font-black uppercase">Cargando...</div>;
+  if (user && !profile) return (
+    <div className="min-h-screen bg-[#0a235c] flex items-center justify-center">
+      <div className="text-center space-y-4">
+        <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+        <p className="text-white font-black uppercase tracking-widest animate-pulse">Cargando Perfil...</p>
+      </div>
+    </div>
+  );
 
   return (
     <div className="min-h-screen bg-[#0a235c] p-2 sm:p-8 flex flex-col items-center justify-center font-sans overflow-hidden relative">
@@ -805,11 +812,7 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
           </button>
         </div>
 
-        {currentGame === 'competitive-sums' ? (
-          <CompetitiveSumsGame user={user} profile={profile} setProfile={setProfile} setNotification={setNotification} setShowLoginModal={setShowLoginModal} />
-        ) : (
-          <UnityProjectSpec />
-        )}
+        <CompetitiveSumsGame user={user} profile={profile} setProfile={setProfile} setNotification={setNotification} setShowLoginModal={setShowLoginModal} />
       </div>
 
       {/* Login Required Modal */}
@@ -889,12 +892,12 @@ const AINeuralNexus: React.FC<{ user: any; profile: any; setProfile: any; onLogi
       onLoginRequired();
       return;
     }
-    if (profile.store_diamonds < 15) {
+    if ((profile?.store_diamonds || 0) < 15) {
       alert("Necesitas 15 diamantes para entrar al Neural Nexus.");
       return;
     }
 
-    const newDiamonds = profile.store_diamonds - 15;
+    const newDiamonds = (profile?.store_diamonds || 0) - 15;
     setProfile({ ...profile, store_diamonds: newDiamonds });
     await supabase.from('profiles').update({ store_diamonds: newDiamonds }).eq('id', user.id);
     
@@ -2354,11 +2357,12 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
       setShowLoginModal(true);
       return;
     }
+    if (!profile) return;
     if (betAmount <= 0) {
       alert("La apuesta debe ser mayor a 0 diamantes.");
       return;
     }
-    if (profile.store_diamonds < betAmount) {
+    if ((profile?.store_diamonds || 0) < betAmount) {
       alert("No tienes suficientes diamantes. Ve a la tienda para recargar.");
       return;
     }
@@ -2401,6 +2405,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
   };
 
   const deleteRoom = async (roomId: string, betToRefund: number) => {
+    if (!user || !profile) return;
     try {
       const { error } = await supabase.from('game_rooms').delete().eq('id', roomId).eq('creator_id', user.id);
       if (error) throw error;
@@ -2424,6 +2429,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
       setShowLoginModal(true);
       return;
     }
+    if (!profile) return;
     if (room.game_players?.some((p: any) => p.user_id === user.id)) {
       setActiveRoom(room);
       setGameState('waiting');
@@ -2431,7 +2437,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
       return;
     }
 
-    const betAmountStr = prompt(`¿Cuántos diamantes quieres apostar? (Tienes ${profile.store_diamonds} 💎)`, room.bet_amount.toString());
+    const betAmountStr = prompt(`¿Cuántos diamantes quieres apostar? (Tienes ${profile?.store_diamonds || 0} 💎)`, room.bet_amount.toString());
     if (betAmountStr === null) return; // Usuario canceló
 
     const betAmount = parseInt(betAmountStr);
@@ -2440,7 +2446,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
       return;
     }
 
-    if (profile.store_diamonds < betAmount) {
+    if ((profile?.store_diamonds || 0) < betAmount) {
       alert("No tienes suficientes diamantes para esta apuesta.");
       return;
     }
@@ -2572,13 +2578,13 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
 
       const winner = sorted[0];
       setWinnerName(winner.profiles.full_name);
-      if (winner.user_id === user.id) {
+      if (winner.user_id === user?.id) {
         const winAmount = activeRoom.total_pot;
-        const newDiamonds = profile.store_diamonds + winAmount;
+        const newDiamonds = (profile?.store_diamonds || 0) + winAmount;
         setProfile({ ...profile, store_diamonds: newDiamonds });
         await supabase.from('profiles').update({ 
           store_diamonds: newDiamonds,
-          sums_wins: (profile.sums_wins || 0) + 1
+          sums_wins: (profile?.sums_wins || 0) + 1
         }).eq('id', user.id);
         
         alert(`¡FELICIDADES! Ganaste el pozo de ${winAmount} 💎`);
@@ -3183,7 +3189,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                       value={withdrawalForm.amount}
                       onChange={(e) => setWithdrawalForm({ ...withdrawalForm, amount: parseInt(e.target.value) })}
                       className="w-full bg-slate-950 border border-white/5 rounded-2xl px-6 py-4 text-white font-black text-2xl focus:border-green-500/50 transition-all outline-none"
-                      max={profile.store_diamonds}
+                      max={profile?.store_diamonds || 0}
                     />
                   </div>
                   
