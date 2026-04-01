@@ -2586,6 +2586,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
   const [userAnswer, setUserAnswer] = useState('');
   const [correctAnswers, setCorrectAnswers] = useState(0);
   const [incorrectAnswers, setIncorrectAnswers] = useState(0);
+  const [results, setResults] = useState<boolean[]>([]);
   const [preGameCountdown, setPreGameCountdown] = useState<number | null>(null);
   const [winnerName, setWinnerName] = useState<string | null>(null);
   const [gameStartTime, setGameStartTime] = useState(0);
@@ -2602,23 +2603,25 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
     amount: 0 
   });
   const [isSubmittingWithdrawal, setIsSubmittingWithdrawal] = useState(false);
-  const [fallingSums, setFallingSums] = useState<{ id: number; x: number; text: string }[]>([]);
+  const [fallingSums, setFallingSums] = useState<{ id: number; x: number; text: string; duration: number; size: number }[]>([]);
 
   useEffect(() => {
     const interval = setInterval(() => {
-      const id = Date.now();
-      const x = Math.random() * 80 + 10; // 10% to 90% width
-      const a = Math.floor(Math.random() * 20) + 1;
-      const b = Math.floor(Math.random() * 20) + 1;
+      const id = Date.now() + Math.random();
+      const x = Math.random() * 100; // Full width
+      const a = Math.floor(Math.random() * 50) + 1;
+      const b = Math.floor(Math.random() * 50) + 1;
       const text = `${a} + ${b}`;
+      const duration = 3 + Math.random() * 4; // 3s to 7s
+      const size = 0.5 + Math.random() * 1; // 0.5 to 1.5 scale
       
-      setFallingSums(prev => [...prev, { id, x, text }]);
+      setFallingSums(prev => [...prev.slice(-30), { id, x, text, duration, size }]);
       
       // Remove after animation
       setTimeout(() => {
         setFallingSums(prev => prev.filter(s => s.id !== id));
-      }, 4000);
-    }, 2000);
+      }, duration * 1000);
+    }, 400); // Frequent for "rain" feel
 
     return () => clearInterval(interval);
   }, []);
@@ -2773,7 +2776,17 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
       fetchPlayers();
       return;
     }
-    if (profile.store_diamonds < room.bet_amount) {
+
+    const betAmountStr = prompt(`¿Cuántos diamantes quieres apostar? (Tienes ${profile.store_diamonds} 💎)`, room.bet_amount.toString());
+    if (betAmountStr === null) return; // Usuario canceló
+
+    const betAmount = parseInt(betAmountStr);
+    if (isNaN(betAmount) || betAmount <= 0) {
+      alert("Por favor ingresa una cantidad válida.");
+      return;
+    }
+
+    if (profile.store_diamonds < betAmount) {
       alert("No tienes suficientes diamantes para esta apuesta.");
       return;
     }
@@ -2783,7 +2796,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
       .insert([{
         room_id: room.id,
         user_id: user.id,
-        bet_amount: room.bet_amount
+        bet_amount: betAmount
       }]);
 
     if (joinError) {
@@ -2791,10 +2804,10 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
       return;
     }
 
-    const newPot = room.total_pot + room.bet_amount;
+    const newPot = room.total_pot + betAmount;
     await supabase.from('game_rooms').update({ total_pot: newPot }).eq('id', room.id);
 
-    const newDiamonds = profile.store_diamonds - room.bet_amount;
+    const newDiamonds = profile.store_diamonds - betAmount;
     setProfile({ ...profile, store_diamonds: newDiamonds });
     await supabase.from('profiles').update({ store_diamonds: newDiamonds }).eq('id', user.id);
 
@@ -2819,6 +2832,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
     setCurrentQuestionIndex(0);
     setCorrectAnswers(0);
     setIncorrectAnswers(0);
+    setResults([]);
     setWinnerName(null);
     setGameStartTime(Date.now());
     setUserAnswer('');
@@ -2854,9 +2868,13 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
       setIncorrectAnswers(prev => prev + 1);
     }
 
+    const newResults = [...results, isCorrect];
+    setResults(newResults);
+
     // Update progress in DB for live tracking
     await supabase.from('game_players').update({
       score: isCorrect ? correctAnswers + 1 : correctAnswers,
+      results: newResults
     }).eq('room_id', activeRoom.id).eq('user_id', user.id);
 
     if (currentQuestionIndex < 9) {
@@ -2876,6 +2894,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
     await supabase.from('game_players').update({
       score: correctAnswers,
       time_taken: totalTime,
+      results: results,
       finished: true
     }).eq('room_id', activeRoom.id).eq('user_id', user.id);
 
@@ -2965,27 +2984,27 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
 
   return (
     <div className="w-full max-w-4xl mx-auto space-y-6 p-4 relative overflow-hidden">
-      {/* Falling Sums Animation Background */}
-      <div className="absolute inset-0 pointer-events-none z-0">
+      {/* Falling Sums Animation Overlay */}
+      <div className="absolute inset-0 pointer-events-none z-50">
         <AnimatePresence>
           {fallingSums.map((sum) => (
             <motion.div
               key={sum.id}
-              initial={{ y: -100, x: `${sum.x}%`, opacity: 0, scale: 0.5, rotate: -20 }}
+              initial={{ y: -100, x: `${sum.x}%`, opacity: 0, scale: sum.size * 0.5, rotate: -20 }}
               animate={{ 
-                y: [null, 400, 800],
-                opacity: [0, 1, 1, 0],
-                scale: [0.5, 1.2, 1, 1.5],
+                y: [null, 400, 1000],
+                opacity: [0, 0.4, 0.4, 0],
+                scale: [sum.size * 0.5, sum.size * 1.2, sum.size, sum.size * 1.5],
                 rotate: [ -20, 20, -20, 40]
               }}
               exit={{ 
-                scale: [1.5, 3],
+                scale: [sum.size * 1.5, sum.size * 3],
                 opacity: 0,
                 filter: "blur(10px)",
                 transition: { duration: 0.5 }
               }}
-              transition={{ duration: 4, ease: "linear" }}
-              className="absolute text-orange-500/20 font-black text-4xl italic select-none whitespace-nowrap"
+              transition={{ duration: sum.duration, ease: "linear" }}
+              className="absolute text-orange-500/30 font-black text-4xl italic select-none whitespace-nowrap"
             >
               {sum.text}
             </motion.div>
@@ -3156,12 +3175,45 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
           <div className="flex flex-col items-center gap-8 py-8 w-full">
             {/* Live Scoreboard */}
             <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
-              {players.map((p, i) => (
-                <div key={i} className={`p-3 rounded-xl border ${p.user_id === user.id ? 'bg-orange-500/20 border-orange-500' : 'bg-slate-800/50 border-white/10'}`}>
-                  <p className="text-[8px] font-black text-slate-400 uppercase truncate">{p.profiles?.full_name}</p>
-                  <p className="text-xl font-black text-white">{p.score || 0} <span className="text-[10px] text-green-400">CORRECTAS</span></p>
-                </div>
-              ))}
+              {players.map((p, i) => {
+                const isWinner = winnerName === p.profiles?.full_name;
+                return (
+                  <div key={i} className="flex flex-col items-center">
+                    {/* Progress Column */}
+                    <div className="w-full max-w-[60px] flex flex-col-reverse gap-1 mb-3 relative">
+                      {isWinner && (
+                        <motion.div 
+                          initial={{ y: 20, opacity: 0 }}
+                          animate={{ y: 0, opacity: 1 }}
+                          className="absolute -top-10 left-1/2 -translate-x-1/2 text-3xl z-20"
+                        >
+                          🏆
+                        </motion.div>
+                      )}
+                      {[...Array(10)].map((_, idx) => {
+                        const res = p.results?.[idx];
+                        return (
+                          <div 
+                            key={idx}
+                            className={`w-full h-4 rounded-md border border-white/5 flex items-center justify-center text-[8px] font-black transition-all duration-500 ${
+                              res === true ? 'bg-green-500 shadow-[0_0_15px_rgba(34,197,94,0.4)] text-white' :
+                              res === false ? 'bg-red-500 shadow-[0_0_15px_rgba(239,68,68,0.4)] text-white' :
+                              'bg-slate-900/90 text-slate-700'
+                            }`}
+                          >
+                            {idx + 1}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className={`w-full p-3 rounded-xl border transition-all duration-300 ${p.user_id === user.id ? 'bg-orange-500/20 border-orange-500 shadow-[0_0_20px_rgba(249,115,22,0.2)]' : 'bg-slate-800/50 border-white/10'}`}>
+                      <p className="text-[8px] font-black text-slate-400 uppercase truncate">{p.profiles?.full_name}</p>
+                      <p className="text-xl font-black text-white">{p.score || 0} <span className="text-[10px] text-green-400">CORRECTAS</span></p>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
             <div className="w-full max-w-md bg-black/40 p-8 rounded-3xl border-4 border-orange-500 shadow-2xl relative overflow-hidden">
@@ -3199,7 +3251,50 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
         )}
 
         {gameState === 'results' && (
-          <div className="flex flex-col items-center gap-8 py-12">
+          <div className="flex flex-col items-center gap-8 py-12 w-full">
+            {/* Final Scoreboard with Trophy */}
+            <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
+              {players.map((p, i) => {
+                const isWinner = winnerName === p.profiles?.full_name;
+                return (
+                  <div key={i} className="flex flex-col items-center">
+                    {/* Progress Column */}
+                    <div className="w-full max-w-[60px] flex flex-col-reverse gap-1 mb-3 relative">
+                      {isWinner && (
+                        <motion.div 
+                          initial={{ y: 20, opacity: 0 }}
+                          animate={{ y: 0, opacity: 1 }}
+                          className="absolute -top-10 left-1/2 -translate-x-1/2 text-3xl z-20"
+                        >
+                          🏆
+                        </motion.div>
+                      )}
+                      {[...Array(10)].map((_, idx) => {
+                        const res = p.results?.[idx];
+                        return (
+                          <div 
+                            key={idx}
+                            className={`w-full h-4 rounded-md border border-white/5 flex items-center justify-center text-[8px] font-black transition-all duration-500 ${
+                              res === true ? 'bg-green-500 shadow-[0_0_15px_rgba(34,197,94,0.4)] text-white' :
+                              res === false ? 'bg-red-500 shadow-[0_0_15px_rgba(239,68,68,0.4)] text-white' :
+                              'bg-slate-900/90 text-slate-700'
+                            }`}
+                          >
+                            {idx + 1}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className={`w-full p-3 rounded-xl border transition-all duration-300 ${p.user_id === user.id ? 'bg-orange-500/20 border-orange-500 shadow-[0_0_20_rgba(249,115,22,0.2)]' : 'bg-slate-800/50 border-white/10'}`}>
+                      <p className="text-[8px] font-black text-slate-400 uppercase truncate">{p.profiles?.full_name}</p>
+                      <p className="text-xl font-black text-white">{p.score || 0} <span className="text-[10px] text-green-400">CORRECTAS</span></p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
             {winnerName && (
               <motion.div 
                 initial={{ scale: 0.5, opacity: 0 }}
