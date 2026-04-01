@@ -115,7 +115,7 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
     { to: "/feedback-requests", label: "Feedback", icon: "📝", roles: ['admin', 'especialista'] },
     { to: "/help-requests", label: "Ayúdame", icon: "📄", roles: ['admin', 'ayudame', 'especialista'] },
     { to: "/store", label: "Tienda", icon: "💎", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'ayudame'] },
-    { to: "/games", label: "Juegos", icon: "🎰", roles: ['admin', 'jugador', 'invitado'] },
+    { to: "/games", label: "Juegos", icon: "🎰", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'ayudame', 'creditos'] },
     { to: "/morosos", label: "Lista pública", icon: "📋", roles: ['admin'] },
     { to: "/comunidad", label: "Validaciones", icon: "🤝", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE'] },
     { to: "/projects", label: "mis proyectos", icon: "🚀", roles: ['admin', 'estudiante'] },
@@ -126,7 +126,7 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
     { to: "/payment-requests", label: "Cobros", icon: "💸", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE', 'jugador'] },
     { to: "/admin", label: "Admin", icon: "⚙️", roles: ['admin'] }
   ].filter(link => {
-    if (!user) return link.to === "/";
+    if (!user) return link.to === "/" || link.to === "/games";
     // Si es administrador, tiene acceso a todas las rutas relevantes
     if (user.is_admin) return true;
     const type = user.profile_type;

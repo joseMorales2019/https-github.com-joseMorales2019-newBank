@@ -514,7 +514,7 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user.id]);
+  }, [user?.id]);
 
   useEffect(() => {
     if (autoSpins > 0 && !spinning) {
@@ -2689,7 +2689,13 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
               <span>🔗</span> <span className="hidden xs:inline">Compartir</span>
             </button>
             <button 
-              onClick={() => setShowWithdrawal(true)}
+              onClick={() => {
+                if (!user) {
+                  setShowLoginModal(true);
+                } else {
+                  setShowWithdrawal(true);
+                }
+              }}
               className="flex-1 sm:flex-none bg-green-600/20 hover:bg-green-600 text-green-400 hover:text-white px-4 py-2.5 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all border border-green-600/30 flex items-center justify-center gap-2"
             >
               <span>💸</span> <span className="hidden xs:inline">Retirar</span>
@@ -2757,7 +2763,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                         </div>
                       </div>
                       <div className="flex gap-2 w-full sm:w-auto">
-                        {room.creator_id === user.id && (
+                        {room.creator_id === user?.id && (
                           <button 
                             onClick={() => deleteRoom(room.id, room.bet_amount)}
                             className="flex-1 sm:flex-none bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white px-4 py-2.5 rounded-xl font-black text-[9px] uppercase tracking-widest border border-red-500/20 transition-all"
@@ -2769,7 +2775,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                           onClick={() => joinRoom(room)}
                           className="flex-1 sm:flex-none bg-blue-600 hover:bg-blue-500 text-white px-6 py-2.5 rounded-xl font-black text-[9px] uppercase tracking-widest transition-all shadow-lg shadow-blue-900/20"
                         >
-                          {room.game_players?.some((p: any) => p.user_id === user.id) ? 'Entrar' : 'Unirse'}
+                          {room.game_players?.some((p: any) => p.user_id === user?.id) ? 'Entrar' : 'Unirse'}
                         </button>
                       </div>
                     </div>
@@ -2843,7 +2849,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
             </div>
 
             <div className="flex flex-col gap-6 items-center w-full max-w-md">
-              {activeRoom.creator_id === user.id && (
+              {activeRoom.creator_id === user?.id && (
                 <button 
                   onClick={triggerStart}
                   disabled={players.length < 2}
@@ -2853,7 +2859,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                 </button>
               )}
               
-              {activeRoom.creator_id === user.id && (
+              {activeRoom.creator_id === user?.id && (
                 <button 
                   onClick={() => deleteRoom(activeRoom.id, activeRoom.bet_amount)}
                   className="text-red-500/60 font-black uppercase text-[9px] tracking-widest hover:text-red-500 transition-colors"
@@ -2908,7 +2914,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                       })}
                     </div>
 
-                    <div className={`w-full p-3 rounded-xl border transition-all duration-300 ${p.user_id === user.id ? 'bg-orange-500/20 border-orange-500 shadow-[0_0_20px_rgba(249,115,22,0.2)]' : 'bg-slate-800/50 border-white/10'}`}>
+                    <div className={`w-full p-3 rounded-xl border transition-all duration-300 ${p.user_id === user?.id ? 'bg-orange-500/20 border-orange-500 shadow-[0_0_20px_rgba(249,115,22,0.2)]' : 'bg-slate-800/50 border-white/10'}`}>
                       <p className="text-[8px] font-black text-slate-400 uppercase truncate">{p.profiles?.full_name}</p>
                       <p className="text-xl font-black text-white">{p.score || 0} <span className="text-[10px] text-green-400">CORRECTAS</span></p>
                     </div>
@@ -2987,7 +2993,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                       })}
                     </div>
 
-                    <div className={`w-full p-3 rounded-xl border transition-all duration-300 ${p.user_id === user.id ? 'bg-orange-500/20 border-orange-500 shadow-[0_0_20px_rgba(249,115,22,0.2)]' : 'bg-slate-800/50 border-white/10'}`}>
+                    <div className={`w-full p-3 rounded-xl border transition-all duration-300 ${p.user_id === user?.id ? 'bg-orange-500/20 border-orange-500 shadow-[0_0_20px_rgba(249,115,22,0.2)]' : 'bg-slate-800/50 border-white/10'}`}>
                       <p className="text-[8px] font-black text-slate-400 uppercase truncate">{p.profiles?.full_name}</p>
                       <p className="text-xl font-black text-white">{p.score || 0} <span className="text-[10px] text-green-400">CORRECTAS</span></p>
                     </div>
