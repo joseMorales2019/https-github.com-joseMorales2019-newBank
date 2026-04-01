@@ -50,7 +50,7 @@ const PaymentRequests: React.FC<{ user: any }> = ({ user }) => {
 
     setSubmitting(true);
     try {
-      const totalAmount = profile.store_diamonds * PRICE_PER_DIAMOND;
+      const totalAmount = (profile.store_diamonds * PRICE_PER_DIAMOND) * 0.7; // 30% admin fee deduction
       const diamondsUsed = profile.store_diamonds;
 
       // 1. Create the request
@@ -91,8 +91,10 @@ const PaymentRequests: React.FC<{ user: any }> = ({ user }) => {
   };
 
   if (loading) return <div className="p-8 text-center font-black uppercase">Cargando...</div>;
-
-  const totalToReceive = (diamondsToExchange * PRICE_PER_DIAMOND).toFixed(2);
+  
+  const grossAmount = diamondsToExchange * PRICE_PER_DIAMOND;
+  const adminFee = grossAmount * 0.3;
+  const totalToReceive = (grossAmount - adminFee).toFixed(2);
   const currentDate = new Date().toLocaleString();
 
   return (
@@ -157,12 +159,19 @@ const PaymentRequests: React.FC<{ user: any }> = ({ user }) => {
                 <label className="text-[9px] font-black text-blue-600 uppercase tracking-widest block mb-1">Diamantes a Cambiar</label>
                 <div className="flex items-center gap-2">
                   <span className="text-2xl">💎</span>
-                  <span className="text-2xl font-black text-slate-900">{diamondsToExchange}</span>
+                  <div>
+                    <span className="text-2xl font-black text-slate-900">{diamondsToExchange}</span>
+                    <p className="text-[9px] font-bold text-green-600 uppercase tracking-widest">≈ ${(diamondsToExchange * PRICE_PER_DIAMOND).toFixed(2)} USD</p>
+                  </div>
                 </div>
               </div>
               <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
                 <label className="text-[9px] font-black text-blue-600 uppercase tracking-widest block mb-1">Precio por Diamante</label>
                 <div className="text-2xl font-black text-slate-900">${PRICE_PER_DIAMOND.toFixed(2)}</div>
+              </div>
+              <div className="bg-slate-100 p-4 rounded-2xl shadow-sm border border-slate-200">
+                <label className="text-[9px] font-black text-red-600 uppercase tracking-widest block mb-1">Gastos Administrativos (30%)</label>
+                <div className="text-2xl font-black text-red-600">-${adminFee.toFixed(2)}</div>
               </div>
               <div className="bg-blue-600 p-4 rounded-2xl shadow-lg border border-blue-500 text-white">
                 <label className="text-[9px] font-black text-blue-200 uppercase tracking-widest block mb-1">Total a Recibir</label>

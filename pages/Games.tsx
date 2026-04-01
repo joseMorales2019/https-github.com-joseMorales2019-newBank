@@ -2891,20 +2891,20 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
       setCurrentQuestionIndex(prev => prev + 1);
       setUserAnswer('');
     } else {
-      finishGame();
+      finishGame(isCorrect ? correctAnswers + 1 : correctAnswers, newResults);
     }
   };
 
-  const finishGame = async () => {
+  const finishGame = async (finalScore?: number, finalResults?: boolean[]) => {
     const endTime = Date.now();
     setGameEndTime(endTime);
     const totalTime = (endTime - gameStartTime) / 1000;
     setGameState('results');
 
     await supabase.from('game_players').update({
-      score: correctAnswers,
+      score: finalScore !== undefined ? finalScore : correctAnswers,
       time_taken: totalTime,
-      results: results,
+      results: finalResults !== undefined ? finalResults : results,
       finished: true
     }).eq('room_id', activeRoom.id).eq('user_id', user.id);
 
@@ -2946,7 +2946,11 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
 
   const handleWithdrawal = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (withdrawalForm.amount <= 0 || withdrawalForm.amount > (profile?.store_diamonds || 0)) {
+    if (withdrawalForm.amount < 40) {
+      alert("El monto mínimo para canjear es de 40 diamantes.");
+      return;
+    }
+    if (withdrawalForm.amount > (profile?.store_diamonds || 0)) {
       alert("Cantidad inválida.");
       return;
     }
@@ -3425,14 +3429,24 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                 ✕
               </button>
               
-              <div className="text-center mb-8">
-                <h2 className="text-2xl sm:text-3xl font-black text-white uppercase italic tracking-tighter mb-2">
-                  Retiro de Diamantes
-                </h2>
-                <p className="text-green-400 text-[10px] font-black uppercase tracking-[0.2em] opacity-80">
-                  Cambio: 1 💎 = $0.25 USD
-                </p>
-              </div>
+                <div className="text-center mb-8">
+                  <h2 className="text-2xl sm:text-3xl font-black text-white uppercase italic tracking-tighter mb-2">
+                    Retiro de Diamantes
+                  </h2>
+                  <div className="flex flex-col items-center gap-1">
+                    <p className="text-green-400 text-[10px] font-black uppercase tracking-[0.2em] opacity-80">
+                      Cambio: 1 💎 = $0.25 USD
+                    </p>
+                    <div className="bg-white/5 px-4 py-2 rounded-xl border border-white/10 mt-2">
+                      <p className="text-white font-black text-[10px] uppercase tracking-widest">
+                        Disponibles: <span className="text-orange-500">{profile?.store_diamonds || 0} 💎</span>
+                      </p>
+                      <p className="text-slate-400 font-bold text-[9px] uppercase tracking-widest">
+                        Equivalente: <span className="text-green-500">${((profile?.store_diamonds || 0) * 0.25).toFixed(2)} USD</span>
+                      </p>
+                    </div>
+                  </div>
+                </div>
 
               <form onSubmit={handleWithdrawal} className="space-y-6">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -3536,6 +3550,14 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                       <span className="text-[11px] text-green-500 font-black uppercase tracking-[0.2em]">Total a Recibir</span>
                       <span className="text-green-500 font-black text-xl tracking-tighter">${(withdrawalForm.amount * 0.25 * 0.70).toFixed(2)} USD</span>
                     </div>
+                    
+                    {profile?.store_diamonds < 40 && (
+                      <p className="text-center text-red-500 font-bold text-[10px] uppercase mt-4">
+                        {profile?.store_diamonds <= 0 
+                          ? "No tienes diamantes disponibles para canjear." 
+                          : `El monto mínimo para canjear es de 40 diamantes (Tienes ${profile?.store_diamonds}).`}
+                      </p>
+                    )}
                   </div>
                 </div>
 
