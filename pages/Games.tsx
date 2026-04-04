@@ -5,6 +5,7 @@ import { OrbitControls, Stars, PerspectiveCamera, Environment, Float, Text, Cont
 import * as THREE from 'three';
 import { io, Socket } from 'socket.io-client';
 import { supabase } from '../supabase';
+import { VideoChat } from '../components/VideoChat';
 
 const WompiWidget = React.memo(({ urlPago }: { urlPago: string }) => {
   const handlePay = () => {
@@ -2400,65 +2401,14 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
     setGameState('waiting');
   };
 
-  const joinDemoRoom = async (room: any) => {
-    let currentUser = user;
-    let currentProfile = profile;
-
-    if (!currentUser) {
-      const guestId = crypto.randomUUID();
-      const newGuestProfile = {
-        id: guestId,
-        full_name: 'Invitado ' + Math.floor(Math.random() * 1000),
-        email: `guest_${guestId}@demo.com`,
-        store_diamonds: 0
-      };
-      
-      const { error: profileError } = await supabase.from('profiles').insert([newGuestProfile]);
-      if (profileError) {
-        console.error('Error creating guest profile:', profileError);
-        setShowLoginModal(true);
-        return;
-      }
-      
-      currentUser = { id: guestId };
-      currentProfile = newGuestProfile;
-      setGuestUser(currentUser);
-      setGuestProfile(currentProfile);
-    }
-
-    if (room.game_players?.some((p: any) => p.user_id === currentUser.id)) {
-      setActiveRoom(room);
-      setGameState('waiting');
-      fetchPlayers();
-      return;
-    }
-
-    const { error: joinError } = await supabase
-      .from('game_players')
-      .insert([{
-        room_id: room.id,
-        user_id: currentUser.id,
-        bet_amount: 0
-      }]);
-
-    if (joinError) {
-      console.error(joinError);
-      return;
-    }
-
-    setActiveRoom(room);
-    setGameState('waiting');
-    fetchPlayers();
-  };
-
   const createRoom = async () => {
     if (!authUser) {
       setShowLoginModal(true);
       return;
     }
     if (!profile) return;
-    if (betAmount <= 0) {
-      alert("La apuesta debe ser mayor a 0 diamantes.");
+    if (betAmount < 0) {
+      alert("La apuesta no puede ser negativa.");
       return;
     }
     if ((profile?.store_diamonds || 0) < betAmount) {
@@ -2469,7 +2419,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
     const { data: room, error: roomError } = await supabase
       .from('game_rooms')
       .insert([{ 
-        creator_id: user.id, 
+        creator_id: authUser.id, 
         bet_amount: betAmount, 
         total_pot: betAmount,
         status: 'waiting' 
@@ -2484,16 +2434,18 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
 
     await supabase.from('game_players').insert([{
       room_id: room.id,
-      user_id: user.id,
+      user_id: authUser.id,
       bet_amount: betAmount
     }]);
 
-    const newDiamonds = profile.store_diamonds - betAmount;
-    setProfile({ ...profile, store_diamonds: newDiamonds });
-    await supabase.from('profiles').update({ store_diamonds: newDiamonds }).eq('id', user.id);
+    if (betAmount > 0) {
+      const newDiamonds = profile.store_diamonds - betAmount;
+      setProfile({ ...profile, store_diamonds: newDiamonds });
+      await supabase.from('profiles').update({ store_diamonds: newDiamonds }).eq('id', authUser.id);
+    }
 
     setActiveRoom(room);
-    setPlayers([{ user_id: user.id, profiles: { full_name: profile.full_name }, bet_amount: betAmount }]);
+    setPlayers([{ user_id: authUser.id, profiles: { full_name: profile.full_name }, bet_amount: betAmount }]);
     setGameState('waiting');
   };
 
@@ -2524,37 +2476,71 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
   };
 
   const joinRoom = async (room: any) => {
-    if (!authUser) {
-      setShowLoginModal(true);
-      return;
+    let currentUser = user;
+    let currentProfile = profile;
+
+    if (room.bet_amount === 0) {
+      if (!currentUser) {
+        const guestId = crypto.randomUUID();
+        const newGuestProfile = {
+          id: guestId,
+          full_name: 'Invitado ' + Math.floor(Math.random() * 1000),
+          email: `guest_${guestId}@demo.com`,
+          store_diamonds: 0
+        };
+        
+        const { error: profileError } = await supabase.from('profiles').insert([newGuestProfile]);
+        if (profileError) {
+          console.error('Error creating guest profile:', profileError);
+          setShowLoginModal(true);
+          return;
+        }
+        
+        currentUser = { id: guestId };
+        currentProfile = newGuestProfile;
+        setGuestUser(currentUser);
+        setGuestProfile(currentProfile);
+      }
+    } else {
+      if (!authUser) {
+        setShowLoginModal(true);
+        return;
+      }
+      currentUser = authUser;
+      currentProfile = profile;
     }
-    if (!profile) return;
-    if (room.game_players?.some((p: any) => p.user_id === user.id)) {
+
+    if (!currentProfile) return;
+
+    if (room.game_players?.some((p: any) => p.user_id === currentUser.id)) {
       setActiveRoom(room);
       setGameState('waiting');
       fetchPlayers();
       return;
     }
 
-    const betAmountStr = prompt(`¿Cuántos diamantes quieres apostar? (Tienes ${profile?.store_diamonds || 0} 💎)`, room.bet_amount.toString());
-    if (betAmountStr === null) return; // Usuario canceló
+    let betAmount = 0;
+    if (room.bet_amount > 0) {
+      const betAmountStr = prompt(`¿Cuántos diamantes quieres apostar? (Tienes ${currentProfile?.store_diamonds || 0} 💎)`, room.bet_amount.toString());
+      if (betAmountStr === null) return; // Usuario canceló
 
-    const betAmount = parseInt(betAmountStr);
-    if (isNaN(betAmount) || betAmount <= 0) {
-      alert("Por favor ingresa una cantidad válida.");
-      return;
-    }
+      betAmount = parseInt(betAmountStr);
+      if (isNaN(betAmount) || betAmount <= 0) {
+        alert("Por favor ingresa una cantidad válida.");
+        return;
+      }
 
-    if ((profile?.store_diamonds || 0) < betAmount) {
-      alert("No tienes suficientes diamantes para esta apuesta.");
-      return;
+      if ((currentProfile?.store_diamonds || 0) < betAmount) {
+        alert("No tienes suficientes diamantes para esta apuesta.");
+        return;
+      }
     }
 
     const { error: joinError } = await supabase
       .from('game_players')
       .insert([{
         room_id: room.id,
-        user_id: user.id,
+        user_id: currentUser.id,
         bet_amount: betAmount
       }]);
 
@@ -2563,14 +2549,18 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
       return;
     }
 
-    const newPot = room.total_pot + betAmount;
-    await supabase.from('game_rooms').update({ total_pot: newPot }).eq('id', room.id);
+    if (betAmount > 0) {
+      const newPot = room.total_pot + betAmount;
+      await supabase.from('game_rooms').update({ total_pot: newPot }).eq('id', room.id);
 
-    const newDiamonds = profile.store_diamonds - betAmount;
-    setProfile({ ...profile, store_diamonds: newDiamonds });
-    await supabase.from('profiles').update({ store_diamonds: newDiamonds }).eq('id', user.id);
+      const newDiamonds = currentProfile.store_diamonds - betAmount;
+      setProfile({ ...currentProfile, store_diamonds: newDiamonds });
+      await supabase.from('profiles').update({ store_diamonds: newDiamonds }).eq('id', currentUser.id);
+      setActiveRoom({ ...room, total_pot: newPot });
+    } else {
+      setActiveRoom(room);
+    }
 
-    setActiveRoom({ ...room, total_pot: newPot });
     setGameState('waiting');
     fetchPlayers();
   };
@@ -2890,7 +2880,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                           </button>
                         )}
                         <button 
-                          onClick={() => room.bet_amount === 0 ? joinDemoRoom(room) : joinRoom(room)}
+                          onClick={() => joinRoom(room)}
                           className="flex-1 sm:flex-none bg-blue-600 hover:bg-blue-500 text-white px-6 py-2.5 rounded-xl font-black text-[9px] uppercase tracking-widest transition-all shadow-lg shadow-blue-900/20"
                         >
                           {room.game_players?.some((p: any) => p.user_id === user?.id) ? 'Entrar' : 'Unirse'}
@@ -2927,6 +2917,10 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
               <h3 className="text-3xl sm:text-5xl font-black text-white uppercase italic tracking-tighter">Preparados</h3>
               <p className="text-orange-400 font-bold uppercase tracking-[0.3em] text-[9px] sm:text-[11px] opacity-80">Esperando el inicio del desafío</p>
             </div>
+
+            {user && activeRoom && (
+              <VideoChat roomId={activeRoom.id} userId={user.id} />
+            )}
 
             <div className="w-full max-w-md bg-white/5 p-6 sm:p-8 rounded-[2rem] border border-white/5 space-y-6">
               <div className="flex justify-between items-center border-b border-white/10 pb-5">
@@ -3000,6 +2994,10 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
 
         {gameState === 'playing' && (
           <div className="flex flex-col items-center gap-8 py-8 w-full">
+            {user && activeRoom && (
+              <VideoChat roomId={activeRoom.id} userId={user.id} />
+            )}
+            
             {/* Live Scoreboard */}
             <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
               {players.map((p, i) => {
@@ -3079,6 +3077,9 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
 
         {gameState === 'results' && (
           <div className="flex flex-col items-center gap-8 py-12 w-full">
+            {user && activeRoom && (
+              <VideoChat roomId={activeRoom.id} userId={user.id} />
+            )}
             {/* Final Scoreboard with Trophy */}
             <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
               {players.map((p, i) => {
