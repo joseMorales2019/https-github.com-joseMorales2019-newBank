@@ -2256,6 +2256,18 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
     amount: 0 
   });
   const [isSubmittingWithdrawal, setIsSubmittingWithdrawal] = useState(false);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowWithdrawal(false);
+      }
+    };
+    if (showWithdrawal) {
+      window.addEventListener('keydown', handleKeyDown);
+    }
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showWithdrawal]);
   const [fallingSums, setFallingSums] = useState<{ id: number; x: number; text: string; duration: number; size: number }[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [isIdCopied, setIsIdCopied] = useState(false);
@@ -3299,17 +3311,19 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/80 backdrop-blur-md p-4"
+            className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/80 backdrop-blur-md p-4 overflow-y-auto"
+            onClick={() => setShowWithdrawal(false)}
           >
             <motion.div 
               initial={{ scale: 0.9, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.9, y: 20 }}
-              className="bg-slate-900 border border-white/10 rounded-[2.5rem] p-6 sm:p-10 max-w-lg w-full relative overflow-hidden shadow-2xl"
+              className="bg-slate-900 border border-white/10 rounded-[2.5rem] p-6 sm:p-10 max-w-lg w-full relative shadow-2xl my-auto"
+              onClick={(e) => e.stopPropagation()}
             >
               <button 
                 onClick={() => setShowWithdrawal(false)}
-                className="absolute top-6 right-6 text-slate-500 hover:text-white w-10 h-10 rounded-full font-black text-xl transition-colors flex items-center justify-center bg-white/5"
+                className="absolute top-4 right-4 sm:top-6 sm:right-6 text-slate-500 hover:text-white w-8 h-8 sm:w-10 sm:h-10 rounded-full font-black text-lg sm:text-xl transition-colors flex items-center justify-center bg-white/5 z-10"
               >
                 ✕
               </button>

@@ -137,7 +137,7 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
 
   return (
     <>
-      <nav className="bg-white border-b border-slate-200 sticky top-0 z-40 h-16 flex items-center px-4 sm:px-6 lg:px-8">
+      <nav className={`bg-white border-b border-slate-200 sticky top-0 z-40 h-16 flex items-center px-4 sm:px-6 lg:px-8 ${location.pathname === '/games' ? 'hidden md:flex' : ''}`}>
         <div className="flex justify-between w-full max-w-7xl mx-auto items-center">
           <div className="flex items-center space-x-4">
             <Link to="/" className="flex items-center space-x-2 flex-shrink-0">
@@ -232,6 +232,20 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
           </button>
         </div>
       </nav>
+
+      {location.pathname === '/games' && (
+        <button 
+          onClick={() => setIsOpen(true)}
+          className="md:hidden fixed top-4 right-4 z-40 p-3 bg-white/10 backdrop-blur-md border border-white/20 shadow-lg rounded-xl transition-colors group"
+          aria-label="Abrir menú"
+        >
+          <div className="space-y-1.5">
+            <div className="w-6 h-0.5 bg-white group-hover:bg-blue-400 transition-all"></div>
+            <div className="w-4 h-0.5 bg-white group-hover:bg-blue-400 transition-all ml-auto"></div>
+            <div className="w-6 h-0.5 bg-white group-hover:bg-blue-400 transition-all"></div>
+          </div>
+        </button>
+      )}
 
       <div 
         className={`fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 transition-opacity duration-300 md:hidden ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
