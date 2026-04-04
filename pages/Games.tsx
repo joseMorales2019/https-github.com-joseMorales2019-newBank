@@ -3140,25 +3140,25 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
               })}
             </div>
 
-            <div className="w-full max-w-md bg-white/5 p-6 sm:p-10 rounded-[2.5rem] border-2 border-orange-500 shadow-[0_0_50px_rgba(249,115,22,0.15)] relative overflow-hidden">
+            <div className="w-full max-w-md bg-white/5 p-4 sm:p-6 rounded-[2rem] border-2 border-orange-500 shadow-[0_0_30px_rgba(249,115,22,0.15)] relative overflow-hidden">
               <div className="absolute top-0 left-0 w-full h-1.5 bg-orange-500" />
               
-              <div className="flex justify-between items-center mb-10">
+              <div className="flex justify-between items-center mb-4">
                 <span className="text-slate-500 font-black uppercase text-[9px] tracking-widest">Pregunta {currentQuestionIndex + 1}/10</span>
                 <span className="text-green-500 font-black uppercase text-[9px] tracking-widest">Aciertos: {correctAnswers}</span>
               </div>
 
-              <div className="text-center space-y-10">
-                <div className="text-5xl sm:text-7xl font-black text-white tabular-nums tracking-tighter">
+              <div className="text-center space-y-4">
+                <div className="text-4xl sm:text-6xl font-black text-white tabular-nums tracking-tighter">
                   {questions[currentQuestionIndex]?.a} <span className="text-orange-500">+</span> {questions[currentQuestionIndex]?.b}
                 </div>
                 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="flex flex-row-reverse justify-center gap-2">
                   {questions[currentQuestionIndex]?.options?.map((option: number, idx: number) => (
                     <button
                       key={idx}
                       onClick={() => handleOptionClick(option)}
-                      className="bg-white/5 hover:bg-white/10 text-white py-6 rounded-2xl font-black text-3xl transition-colors border border-white/10 hover:border-orange-500/50 shadow-lg"
+                      className="flex-1 max-w-[80px] bg-white/5 hover:bg-white/10 text-white py-2 rounded-xl font-bold text-lg sm:text-xl transition-colors border border-white/10 hover:border-orange-500/50 shadow-sm"
                     >
                       {option}
                     </button>
