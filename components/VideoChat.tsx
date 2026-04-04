@@ -31,17 +31,42 @@ export const VideoChat: React.FC<VideoChatProps> = ({ roomId, userId }) => {
           if (senderId === userId) return;
 
           if (type === 'join') {
-            // New peer joined, create offer
-            const pc = createPeerConnection(senderId);
-            const offer = await pc.createOffer();
-            await pc.setLocalDescription(offer);
-            channel.current.send({
-              type: 'broadcast',
-              event: 'webrtc',
-              payload: { type: 'offer', senderId: userId, targetId: senderId, data: offer }
-            });
+            if (userId > senderId) {
+              if (!peerConnections.current[senderId]) {
+                const pc = createPeerConnection(senderId);
+                const offer = await pc.createOffer();
+                await pc.setLocalDescription(offer);
+                channel.current.send({
+                  type: 'broadcast',
+                  event: 'webrtc',
+                  payload: { type: 'offer', senderId: userId, targetId: senderId, data: offer }
+                });
+              }
+            } else {
+              channel.current.send({
+                type: 'broadcast',
+                event: 'webrtc',
+                payload: { type: 'presence', senderId: userId, targetId: senderId }
+              });
+            }
+          } else if (type === 'presence' && payload.payload.targetId === userId) {
+            if (userId > senderId) {
+              if (!peerConnections.current[senderId]) {
+                const pc = createPeerConnection(senderId);
+                const offer = await pc.createOffer();
+                await pc.setLocalDescription(offer);
+                channel.current.send({
+                  type: 'broadcast',
+                  event: 'webrtc',
+                  payload: { type: 'offer', senderId: userId, targetId: senderId, data: offer }
+                });
+              }
+            }
           } else if (type === 'offer' && payload.payload.targetId === userId) {
-            const pc = createPeerConnection(senderId);
+            let pc = peerConnections.current[senderId];
+            if (!pc) {
+              pc = createPeerConnection(senderId);
+            }
             await pc.setRemoteDescription(new RTCSessionDescription(data));
             const answer = await pc.createAnswer();
             await pc.setLocalDescription(answer);

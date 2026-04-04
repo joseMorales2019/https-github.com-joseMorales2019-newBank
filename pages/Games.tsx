@@ -2309,6 +2309,11 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
         .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'game_rooms', filter: `id=eq.${activeRoom.id}` }, (payload) => {
           if (payload.new.status === 'playing' && gameState !== 'playing') {
             setPreGameCountdown(3);
+          } else if (payload.new.status === 'finished' && gameState !== 'results') {
+            setGameState('results');
+            if (gameEndTime === 0) setGameEndTime(Date.now());
+            setNotification({ msg: "¡Un jugador ha terminado la partida!", type: 'success' });
+            checkWinner();
           }
         })
         .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'game_rooms', filter: `id=eq.${activeRoom.id}` }, () => {
@@ -2647,44 +2652,46 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
       finished: true
     }).eq('room_id', activeRoom.id).eq('user_id', user.id);
 
-    checkWinner();
+    // Immediately mark room as finished to notify others
+    await supabase.from('game_rooms').update({ status: 'finished' }).eq('id', activeRoom.id);
   };
 
   const checkWinner = async () => {
-    // Wait a bit for other players to finish
-    setTimeout(async () => {
-      const { data: allPlayers } = await supabase
-        .from('game_players')
-        .select('*, profiles(full_name)')
-        .eq('room_id', activeRoom.id);
+    const { data: allPlayers } = await supabase
+      .from('game_players')
+      .select('*, profiles(full_name)')
+      .eq('room_id', activeRoom.id);
 
-      if (!allPlayers) return;
+    if (!allPlayers) return;
 
-      const sorted = [...allPlayers].sort((a, b) => {
-        if (b.score !== a.score) return b.score - a.score;
-        return a.time_taken - b.time_taken;
-      });
+    const sorted = [...allPlayers].sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      const timeA = a.time_taken || Infinity;
+      const timeB = b.time_taken || Infinity;
+      return timeA - timeB;
+    });
 
-      const winner = sorted[0];
-      setWinnerName(winner.profiles.full_name);
-      if (winner.user_id === user?.id) {
-        const winAmount = activeRoom.total_pot;
-        const newDiamonds = (profile?.store_diamonds || 0) + winAmount;
-        setProfile({ ...profile, store_diamonds: newDiamonds });
+    const winner = sorted[0];
+    setWinnerName(winner.profiles.full_name);
+    if (winner.user_id === user?.id) {
+      const winAmount = activeRoom.total_pot;
+      const newDiamonds = (profile?.store_diamonds || 0) + winAmount;
+      setProfile({ ...profile, store_diamonds: newDiamonds });
+      
+      // Only update diamonds if it's not a demo room
+      if (winAmount > 0) {
         await supabase.from('profiles').update({ 
           store_diamonds: newDiamonds,
           sums_wins: (profile?.sums_wins || 0) + 1
         }).eq('id', user.id);
-        
-        if (winAmount === 0) {
-          alert(`¡FELICIDADES! Ganaste la partida DEMO`);
-        } else {
-          alert(`¡FELICIDADES! Ganaste el pozo de ${winAmount} 💎`);
-        }
+        alert(`¡FELICIDADES! Ganaste el pozo de ${winAmount} 💎`);
+      } else {
+        await supabase.from('profiles').update({ 
+          sums_wins: (profile?.sums_wins || 0) + 1
+        }).eq('id', user.id);
+        alert(`¡FELICIDADES! Ganaste la partida DEMO`);
       }
-
-      await supabase.from('game_rooms').update({ status: 'finished' }).eq('id', activeRoom.id);
-    }, 5000);
+    }
   };
 
   const handleWithdrawal = async (e: React.FormEvent) => {
@@ -2911,16 +2918,18 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
           </div>
         )}
 
+        {gameState !== 'lobby' && user && activeRoom && (
+          <div className="w-full flex justify-center mb-4">
+            <VideoChat roomId={activeRoom.id} userId={user.id} />
+          </div>
+        )}
+
         {gameState === 'waiting' && (
           <div className="flex flex-col items-center gap-8 py-8 sm:py-12 w-full">
             <div className="text-center space-y-3">
               <h3 className="text-3xl sm:text-5xl font-black text-white uppercase italic tracking-tighter">Preparados</h3>
               <p className="text-orange-400 font-bold uppercase tracking-[0.3em] text-[9px] sm:text-[11px] opacity-80">Esperando el inicio del desafío</p>
             </div>
-
-            {user && activeRoom && (
-              <VideoChat roomId={activeRoom.id} userId={user.id} />
-            )}
 
             <div className="w-full max-w-md bg-white/5 p-6 sm:p-8 rounded-[2rem] border border-white/5 space-y-6">
               <div className="flex justify-between items-center border-b border-white/10 pb-5">
@@ -2994,10 +3003,6 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
 
         {gameState === 'playing' && (
           <div className="flex flex-col items-center gap-8 py-8 w-full">
-            {user && activeRoom && (
-              <VideoChat roomId={activeRoom.id} userId={user.id} />
-            )}
-            
             {/* Live Scoreboard */}
             <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
               {players.map((p, i) => {
@@ -3077,9 +3082,6 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
 
         {gameState === 'results' && (
           <div className="flex flex-col items-center gap-8 py-12 w-full">
-            {user && activeRoom && (
-              <VideoChat roomId={activeRoom.id} userId={user.id} />
-            )}
             {/* Final Scoreboard with Trophy */}
             <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
               {players.map((p, i) => {
