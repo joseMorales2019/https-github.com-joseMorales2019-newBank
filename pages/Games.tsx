@@ -2235,9 +2235,8 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
   const [gameState, setGameState] = useState<'lobby' | 'waiting' | 'playing' | 'results'>('lobby');
   const [betAmount, setBetAmount] = useState(10);
   const [countdown, setCountdown] = useState(10);
-  const [questions, setQuestions] = useState<{ a: number; b: number; answer: number }[]>([]);
+  const [questions, setQuestions] = useState<{ a: number; b: number; answer: number; options?: number[] }[]>([]);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
-  const [userAnswer, setUserAnswer] = useState('');
   const [correctAnswers, setCorrectAnswers] = useState(0);
   const [incorrectAnswers, setIncorrectAnswers] = useState(0);
   const [results, setResults] = useState<boolean[]>([]);
@@ -2623,7 +2622,15 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
     const newQuestions = Array.from({ length: 10 }, () => {
       const a = Math.floor(Math.random() * 50) + 1;
       const b = Math.floor(Math.random() * 50) + 1;
-      return { a, b, answer: a + b };
+      const answer = a + b;
+      
+      let wrong1 = answer + Math.floor(Math.random() * 10) + 1;
+      let wrong2 = answer - Math.floor(Math.random() * 10) - 1;
+      if (wrong2 <= 0) wrong2 = answer + Math.floor(Math.random() * 10) + 11;
+      
+      const options = [answer, wrong1, wrong2].sort(() => Math.random() - 0.5);
+
+      return { a, b, answer, options };
     });
     setQuestions(newQuestions);
     setGameState('playing');
@@ -2633,7 +2640,6 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
     setResults([]);
     setWinnerName(null);
     setGameStartTime(Date.now());
-    setUserAnswer('');
   };
 
   const handleShare = async () => {
@@ -2655,11 +2661,10 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
     }
   };
 
-  const handleAnswerSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleOptionClick = async (selectedAnswer: number) => {
     const currentQuestion = questions[currentQuestionIndex];
     let isCorrect = false;
-    if (parseInt(userAnswer) === currentQuestion.answer) {
+    if (selectedAnswer === currentQuestion.answer) {
       setCorrectAnswers(prev => prev + 1);
       isCorrect = true;
     } else {
@@ -2677,7 +2682,6 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
 
     if (currentQuestionIndex < 9) {
       setCurrentQuestionIndex(prev => prev + 1);
-      setUserAnswer('');
     } else {
       finishGame(isCorrect ? correctAnswers + 1 : correctAnswers, newResults);
     }
@@ -3149,48 +3153,17 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                   {questions[currentQuestionIndex]?.a} <span className="text-orange-500">+</span> {questions[currentQuestionIndex]?.b}
                 </div>
                 
-                <form onSubmit={handleAnswerSubmit} className="space-y-5">
-                  <input 
-                    autoFocus
-                    type="number"
-                    value={userAnswer}
-                    onChange={(e) => setUserAnswer(e.target.value)}
-                    className="w-full bg-slate-950 border border-white/10 rounded-2xl px-6 py-5 text-4xl text-center text-white font-black focus:border-orange-500/50 transition-all outline-none shadow-inner"
-                    placeholder="?"
-                  />
-                  <div className="grid grid-cols-3 gap-2">
-                    {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(num => (
-                      <button 
-                        key={num}
-                        type="button"
-                        onClick={() => setUserAnswer(prev => prev + num)}
-                        className="bg-white/5 hover:bg-white/10 text-white py-4 rounded-xl font-black text-2xl transition-colors"
-                      >
-                        {num}
-                      </button>
-                    ))}
-                    <button 
-                      type="button"
-                      onClick={() => setUserAnswer('')}
-                      className="bg-red-500/20 hover:bg-red-500/30 text-red-400 py-4 rounded-xl font-black text-xl transition-colors"
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  {questions[currentQuestionIndex]?.options?.map((option: number, idx: number) => (
+                    <button
+                      key={idx}
+                      onClick={() => handleOptionClick(option)}
+                      className="bg-white/5 hover:bg-white/10 text-white py-6 rounded-2xl font-black text-3xl transition-colors border border-white/10 hover:border-orange-500/50 shadow-lg"
                     >
-                      C
+                      {option}
                     </button>
-                    <button 
-                      type="button"
-                      onClick={() => setUserAnswer(prev => prev + '0')}
-                      className="bg-white/5 hover:bg-white/10 text-white py-4 rounded-xl font-black text-2xl transition-colors"
-                    >
-                      0
-                    </button>
-                    <button 
-                      type="submit"
-                      className="bg-orange-600 hover:bg-orange-500 text-white py-4 rounded-xl font-black text-xl uppercase tracking-wider transition-colors shadow-lg shadow-orange-900/20"
-                    >
-                      Enter
-                    </button>
-                  </div>
-                </form>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
