@@ -2304,7 +2304,16 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
     if (activeRoom) {
       const playersSubscription = supabase
         .channel(`room_players_${activeRoom.id}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'game_players', filter: `room_id=eq.${activeRoom.id}` }, fetchPlayers)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'game_players', filter: `room_id=eq.${activeRoom.id}` }, (payload) => {
+          if (payload.eventType === 'INSERT' && payload.new.user_id !== user?.id) {
+            if ('Notification' in window && Notification.permission === 'granted') {
+              new Notification("¡Nuevo Jugador!", {
+                body: "Un nuevo jugador se ha unido a la sala de Sumas Pro.",
+              });
+            }
+          }
+          fetchPlayers();
+        })
         .subscribe();
 
       const roomStateSubscription = supabase
@@ -2382,6 +2391,10 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
     }
     if (!profile) return;
 
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+
     const { data: room, error: roomError } = await supabase
       .from('game_rooms')
       .insert([{ 
@@ -2423,6 +2436,10 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
       return;
     }
     if (!profile) return;
+
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
     if (betAmount < 0) {
       alert("La apuesta no puede ser negativa.");
       return;
@@ -2494,6 +2511,10 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
   const joinRoom = async (room: any) => {
     let currentUser = user;
     let currentProfile = profile;
+
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
 
     if (room.bet_amount === 0) {
       if (!currentUser) {
