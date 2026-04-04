@@ -2338,6 +2338,23 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
             if (gameEndTime === 0) setGameEndTime(Date.now());
             setNotification({ msg: "¡Un jugador ha terminado la partida!", type: 'success' });
             checkWinner();
+          } else if (payload.new.status === 'waiting' && gameState === 'results') {
+            setGameState('waiting');
+            setResults([]);
+            setCorrectAnswers(0);
+            setIncorrectAnswers(0);
+            setCurrentQuestionIndex(0);
+            setWinnerName(null);
+            setGameEndTime(0);
+            if (activeBotLevel) {
+              setBotState({ score: 0, results: [], finished: false, timeTaken: 0 });
+            }
+            supabase.from('game_players').update({
+              score: 0,
+              time_taken: 0,
+              results: [],
+              finished: false
+            }).eq('room_id', activeRoom.id).eq('user_id', user?.id).then();
           }
         })
         .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'game_rooms', filter: `id=eq.${activeRoom.id}` }, () => {
@@ -3274,17 +3291,29 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
               </div>
             </div>
 
-            <button 
-              onClick={() => {
-                setGameState('lobby');
-                setActiveRoom(null);
-                setActiveBotLevel(null);
-                setBotState(null);
-              }}
-              className="bg-white/10 hover:bg-white/20 text-white px-10 py-4 rounded-2xl font-black uppercase tracking-[0.2em] text-xs transition-all border border-white/10 active:scale-95"
-            >
-              Volver al Lobby
-            </button>
+            <div className="flex flex-col sm:flex-row gap-4">
+              {activeRoom?.creator_id === user?.id && (
+                <button 
+                  onClick={async () => {
+                    await supabase.from('game_rooms').update({ status: 'waiting' }).eq('id', activeRoom.id);
+                  }}
+                  className="bg-blue-600 hover:bg-blue-700 text-white px-10 py-4 rounded-2xl font-black uppercase tracking-[0.2em] text-xs transition-all border border-blue-500 active:scale-95 shadow-[0_0_20px_rgba(37,99,235,0.4)]"
+                >
+                  Jugar de Nuevo
+                </button>
+              )}
+              <button 
+                onClick={() => {
+                  setGameState('lobby');
+                  setActiveRoom(null);
+                  setActiveBotLevel(null);
+                  setBotState(null);
+                }}
+                className="bg-white/10 hover:bg-white/20 text-white px-10 py-4 rounded-2xl font-black uppercase tracking-[0.2em] text-xs transition-all border border-white/10 active:scale-95"
+              >
+                Volver al Lobby
+              </button>
+            </div>
           </div>
         )}
         {preGameCountdown !== null && (

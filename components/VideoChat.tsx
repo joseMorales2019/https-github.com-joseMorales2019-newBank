@@ -17,6 +17,7 @@ export const VideoChat: React.FC<VideoChatProps> = ({ roomId, userId }) => {
   const [isVideoEnabled, setIsVideoEnabled] = useState(true);
   const [isAudioEnabled, setIsAudioEnabled] = useState(true);
   const [remoteVolume, setRemoteVolume] = useState(1);
+  const [isEnlarged, setIsEnlarged] = useState(false);
 
   const toggleVideo = () => {
     if (localStream.current) {
@@ -212,8 +213,8 @@ export const VideoChat: React.FC<VideoChatProps> = ({ roomId, userId }) => {
 
   return (
     <div className="flex flex-col items-center gap-4 mt-4 w-full">
-      <div className="flex flex-wrap gap-4 justify-center">
-        <div className="relative w-24 h-24 sm:w-32 sm:h-32 rounded-2xl overflow-hidden border-2 border-orange-500/50 bg-black">
+      <div className="flex flex-wrap gap-4 justify-center transition-all duration-300">
+        <div className={`relative rounded-2xl overflow-hidden border-2 border-orange-500/50 bg-black transition-all duration-300 ${isEnlarged ? 'w-40 h-40 sm:w-56 sm:h-56' : 'w-24 h-24 sm:w-32 sm:h-32'}`}>
           <video ref={localVideoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
           <div className="absolute bottom-1 left-1 bg-black/50 px-1.5 py-0.5 rounded text-[8px] text-white font-bold">Tú</div>
           {!isVideoEnabled && (
@@ -228,7 +229,7 @@ export const VideoChat: React.FC<VideoChatProps> = ({ roomId, userId }) => {
           )}
         </div>
         {Object.entries(peers).map(([peerId, stream]) => (
-          <VideoPeer key={peerId} stream={stream} peerId={peerId} volume={remoteVolume} />
+          <VideoPeer key={peerId} stream={stream} peerId={peerId} volume={remoteVolume} isEnlarged={isEnlarged} />
         ))}
       </div>
       
@@ -245,6 +246,12 @@ export const VideoChat: React.FC<VideoChatProps> = ({ roomId, userId }) => {
         >
           {isAudioEnabled ? '🎤 On' : '🎤 Off'}
         </button>
+        <button 
+          onClick={() => setIsEnlarged(!isEnlarged)} 
+          className="px-3 py-2 rounded-xl text-xs font-black transition-colors bg-white/10 text-white hover:bg-white/20"
+        >
+          {isEnlarged ? '🔍 Reducir' : '🔍 Ampliar'}
+        </button>
         <div className="flex items-center gap-2 px-3 py-2 bg-black/20 rounded-xl">
           <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Volumen</span>
           <input 
@@ -260,7 +267,7 @@ export const VideoChat: React.FC<VideoChatProps> = ({ roomId, userId }) => {
   );
 };
 
-const VideoPeer = ({ stream, peerId, volume }: { stream: MediaStream, peerId: string, volume: number }) => {
+const VideoPeer = ({ stream, peerId, volume, isEnlarged }: { stream: MediaStream, peerId: string, volume: number, isEnlarged: boolean }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -276,7 +283,7 @@ const VideoPeer = ({ stream, peerId, volume }: { stream: MediaStream, peerId: st
   }, [volume]);
 
   return (
-    <div className="relative w-24 h-24 sm:w-32 sm:h-32 rounded-2xl overflow-hidden border-2 border-white/20 bg-black">
+    <div className={`relative rounded-2xl overflow-hidden border-2 border-white/20 bg-black transition-all duration-300 ${isEnlarged ? 'w-40 h-40 sm:w-56 sm:h-56' : 'w-24 h-24 sm:w-32 sm:h-32'}`}>
       <video ref={videoRef} autoPlay playsInline className="w-full h-full object-cover" />
       <div className="absolute bottom-1 left-1 bg-black/50 px-1.5 py-0.5 rounded text-[8px] text-white font-bold">Oponente</div>
     </div>
