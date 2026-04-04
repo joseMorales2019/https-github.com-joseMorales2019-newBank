@@ -14,6 +14,29 @@ export const VideoChat: React.FC<VideoChatProps> = ({ roomId, userId }) => {
   const channel = useRef<any>(null);
 
   const [error, setError] = useState<string | null>(null);
+  const [isVideoEnabled, setIsVideoEnabled] = useState(true);
+  const [isAudioEnabled, setIsAudioEnabled] = useState(true);
+  const [remoteVolume, setRemoteVolume] = useState(1);
+
+  const toggleVideo = () => {
+    if (localStream.current) {
+      const track = localStream.current.getVideoTracks()[0];
+      if (track) {
+        track.enabled = !track.enabled;
+        setIsVideoEnabled(track.enabled);
+      }
+    }
+  };
+
+  const toggleAudio = () => {
+    if (localStream.current) {
+      const track = localStream.current.getAudioTracks()[0];
+      if (track) {
+        track.enabled = !track.enabled;
+        setIsAudioEnabled(track.enabled);
+      }
+    }
+  };
 
   useEffect(() => {
     const initWebRTC = async () => {
@@ -188,19 +211,56 @@ export const VideoChat: React.FC<VideoChatProps> = ({ roomId, userId }) => {
   }
 
   return (
-    <div className="flex flex-wrap gap-4 justify-center mt-4">
-      <div className="relative w-24 h-24 sm:w-32 sm:h-32 rounded-2xl overflow-hidden border-2 border-orange-500/50 bg-black">
-        <video ref={localVideoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
-        <div className="absolute bottom-1 left-1 bg-black/50 px-1.5 py-0.5 rounded text-[8px] text-white font-bold">Tú</div>
+    <div className="flex flex-col items-center gap-4 mt-4 w-full">
+      <div className="flex flex-wrap gap-4 justify-center">
+        <div className="relative w-24 h-24 sm:w-32 sm:h-32 rounded-2xl overflow-hidden border-2 border-orange-500/50 bg-black">
+          <video ref={localVideoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
+          <div className="absolute bottom-1 left-1 bg-black/50 px-1.5 py-0.5 rounded text-[8px] text-white font-bold">Tú</div>
+          {!isVideoEnabled && (
+            <div className="absolute inset-0 flex items-center justify-center bg-black/80 text-white text-[10px] font-bold text-center p-2">
+              Cámara Apagada
+            </div>
+          )}
+          {!isAudioEnabled && (
+            <div className="absolute top-1 right-1 bg-red-500/80 px-1.5 py-0.5 rounded text-[10px] text-white font-bold">
+              🔇
+            </div>
+          )}
+        </div>
+        {Object.entries(peers).map(([peerId, stream]) => (
+          <VideoPeer key={peerId} stream={stream} peerId={peerId} volume={remoteVolume} />
+        ))}
       </div>
-      {Object.entries(peers).map(([peerId, stream]) => (
-        <VideoPeer key={peerId} stream={stream} peerId={peerId} />
-      ))}
+      
+      <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4 bg-white/5 p-2 sm:p-3 rounded-2xl border border-white/10">
+        <button 
+          onClick={toggleVideo} 
+          className={`px-3 py-2 rounded-xl text-xs font-black transition-colors ${isVideoEnabled ? 'bg-blue-500/20 text-blue-400 hover:bg-blue-500/30' : 'bg-red-500/20 text-red-400 hover:bg-red-500/30'}`}
+        >
+          {isVideoEnabled ? '📷 On' : '📷 Off'}
+        </button>
+        <button 
+          onClick={toggleAudio} 
+          className={`px-3 py-2 rounded-xl text-xs font-black transition-colors ${isAudioEnabled ? 'bg-blue-500/20 text-blue-400 hover:bg-blue-500/30' : 'bg-red-500/20 text-red-400 hover:bg-red-500/30'}`}
+        >
+          {isAudioEnabled ? '🎤 On' : '🎤 Off'}
+        </button>
+        <div className="flex items-center gap-2 px-3 py-2 bg-black/20 rounded-xl">
+          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Volumen</span>
+          <input 
+            type="range" 
+            min="0" max="1" step="0.1" 
+            value={remoteVolume} 
+            onChange={(e) => setRemoteVolume(parseFloat(e.target.value))}
+            className="w-16 sm:w-24 accent-orange-500"
+          />
+        </div>
+      </div>
     </div>
   );
 };
 
-const VideoPeer = ({ stream, peerId }: { stream: MediaStream, peerId: string }) => {
+const VideoPeer = ({ stream, peerId, volume }: { stream: MediaStream, peerId: string, volume: number }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -208,6 +268,12 @@ const VideoPeer = ({ stream, peerId }: { stream: MediaStream, peerId: string }) 
       videoRef.current.srcObject = stream;
     }
   }, [stream]);
+
+  useEffect(() => {
+    if (videoRef.current) {
+      videoRef.current.volume = volume;
+    }
+  }, [volume]);
 
   return (
     <div className="relative w-24 h-24 sm:w-32 sm:h-32 rounded-2xl overflow-hidden border-2 border-white/20 bg-black">

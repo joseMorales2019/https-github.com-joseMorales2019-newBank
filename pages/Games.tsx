@@ -2260,6 +2260,10 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
   const [fallingSums, setFallingSums] = useState<{ id: number; x: number; text: string; duration: number; size: number }[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [isIdCopied, setIsIdCopied] = useState(false);
+  
+  const [createBotLevel, setCreateBotLevel] = useState<string | null>(null);
+  const [activeBotLevel, setActiveBotLevel] = useState<string | null>(null);
+  const [botState, setBotState] = useState<{ score: number, results: boolean[], finished: boolean, timeTaken: number } | null>(null);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -2404,6 +2408,14 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
     setActiveRoom(room);
     setPlayers([{ user_id: authUser.id, profiles: { full_name: profile.full_name }, bet_amount: 0 }]);
     setGameState('waiting');
+    
+    if (createBotLevel) {
+      setActiveBotLevel(createBotLevel);
+      setBotState({ score: 0, results: [], finished: false, timeTaken: 0 });
+    } else {
+      setActiveBotLevel(null);
+      setBotState(null);
+    }
   };
 
   const createRoom = async () => {
@@ -2575,6 +2587,38 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
     await supabase.from('game_rooms').update({ status: 'playing' }).eq('id', activeRoom.id);
   };
 
+  useEffect(() => {
+    if (gameState === 'playing' && activeBotLevel && botState && !botState.finished) {
+      const botConfig = {
+        easy: { delay: 5000, accuracy: 0.6 },
+        intermediate: { delay: 3000, accuracy: 0.8 },
+        advanced: { delay: 1500, accuracy: 0.95 }
+      }[activeBotLevel];
+
+      if (!botConfig) return;
+
+      const timer = setTimeout(() => {
+        const isCorrect = Math.random() < botConfig.accuracy;
+        const newResults = [...botState.results, isCorrect];
+        const newScore = isCorrect ? botState.score + 1 : botState.score;
+        const isFinished = newResults.length === 10;
+        
+        setBotState({
+          score: newScore,
+          results: newResults,
+          finished: isFinished,
+          timeTaken: isFinished ? (Date.now() - gameStartTime) / 1000 : 0
+        });
+
+        if (isFinished) {
+          supabase.from('game_rooms').update({ status: 'finished' }).eq('id', activeRoom?.id).then();
+        }
+      }, botConfig.delay + (Math.random() * 1000 - 500));
+
+      return () => clearTimeout(timer);
+    }
+  }, [gameState, activeBotLevel, botState, gameStartTime, activeRoom]);
+
   const startQuiz = () => {
     const newQuestions = Array.from({ length: 10 }, () => {
       const a = Math.floor(Math.random() * 50) + 1;
@@ -2664,7 +2708,18 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
 
     if (!allPlayers) return;
 
-    const sorted = [...allPlayers].sort((a, b) => {
+    let playersToCompare = [...allPlayers];
+
+    if (activeBotLevel && botState) {
+      playersToCompare.push({
+        user_id: 'bot',
+        score: botState.score,
+        time_taken: botState.timeTaken || ((Date.now() - gameStartTime) / 1000),
+        profiles: { full_name: `Bot ${activeBotLevel.charAt(0).toUpperCase() + activeBotLevel.slice(1)}` }
+      } as any);
+    }
+
+    const sorted = playersToCompare.sort((a, b) => {
       if (b.score !== a.score) return b.score - a.score;
       const timeA = a.time_taken || Infinity;
       const timeB = b.time_taken || Infinity;
@@ -2691,6 +2746,8 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
         }).eq('id', user.id);
         alert(`¡FELICIDADES! Ganaste la partida DEMO`);
       }
+    } else if (winner.user_id === 'bot') {
+      alert(`¡El Bot ha ganado la partida!`);
     }
   };
 
@@ -2745,6 +2802,17 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
       setIsSubmittingWithdrawal(false);
     }
   };
+
+  const allDisplayPlayers = [...players];
+  if (activeBotLevel && botState) {
+    allDisplayPlayers.push({
+      user_id: 'bot',
+      score: botState.score,
+      results: botState.results,
+      bet_amount: 0,
+      profiles: { full_name: `Bot ${activeBotLevel.charAt(0).toUpperCase() + activeBotLevel.slice(1)}` }
+    } as any);
+  }
 
   return (
     <div className="w-full max-w-4xl mx-auto space-y-6 p-4 relative overflow-hidden">
@@ -2829,12 +2897,34 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                 >
                   Crear Sala
                 </button>
-                <button 
-                  onClick={createDemoRoom}
-                  className="bg-blue-600 hover:bg-blue-500 text-white px-10 py-4 rounded-2xl font-black uppercase tracking-[0.15em] transition-all shadow-lg shadow-blue-900/20 active:scale-95"
-                >
-                  Crear Demo
-                </button>
+                <div className="flex flex-col gap-2">
+                  <button 
+                    onClick={createDemoRoom}
+                    className="bg-blue-600 hover:bg-blue-500 text-white px-10 py-4 rounded-2xl font-black uppercase tracking-[0.15em] transition-all shadow-lg shadow-blue-900/20 active:scale-95"
+                  >
+                    Crear Demo
+                  </button>
+                  <div className="flex gap-1 justify-center">
+                    <button 
+                      onClick={() => setCreateBotLevel(createBotLevel === 'easy' ? null : 'easy')}
+                      className={`px-2 py-1 rounded text-[8px] font-black uppercase transition-colors ${createBotLevel === 'easy' ? 'bg-green-500 text-white' : 'bg-white/10 text-slate-400 hover:bg-white/20'}`}
+                    >
+                      Bot Fácil
+                    </button>
+                    <button 
+                      onClick={() => setCreateBotLevel(createBotLevel === 'intermediate' ? null : 'intermediate')}
+                      className={`px-2 py-1 rounded text-[8px] font-black uppercase transition-colors ${createBotLevel === 'intermediate' ? 'bg-yellow-500 text-white' : 'bg-white/10 text-slate-400 hover:bg-white/20'}`}
+                    >
+                      Bot Medio
+                    </button>
+                    <button 
+                      onClick={() => setCreateBotLevel(createBotLevel === 'advanced' ? null : 'advanced')}
+                      className={`px-2 py-1 rounded text-[8px] font-black uppercase transition-colors ${createBotLevel === 'advanced' ? 'bg-red-500 text-white' : 'bg-white/10 text-slate-400 hover:bg-white/20'}`}
+                    >
+                      Bot Difícil
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -2975,8 +3065,8 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
               {activeRoom.creator_id === user?.id && (
                 <button 
                   onClick={triggerStart}
-                  disabled={players.length < 2}
-                  className={`w-full bg-green-600 hover:bg-green-500 text-white py-5 rounded-2xl font-black text-xl uppercase tracking-[0.15em] shadow-xl shadow-green-900/20 transition-all active:scale-95 ${players.length >= 2 ? 'animate-pulse' : 'opacity-40 cursor-not-allowed'}`}
+                  disabled={allDisplayPlayers.length < 2}
+                  className={`w-full bg-green-600 hover:bg-green-500 text-white py-5 rounded-2xl font-black text-xl uppercase tracking-[0.15em] shadow-xl shadow-green-900/20 transition-all active:scale-95 ${allDisplayPlayers.length >= 2 ? 'animate-pulse' : 'opacity-40 cursor-not-allowed'}`}
                 >
                   ¡Comenzar!
                 </button>
@@ -2991,7 +3081,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                 </button>
               )}
 
-              {players.length < 2 && (
+              {allDisplayPlayers.length < 2 && (
                 <div className="flex flex-col items-center gap-4 mt-4">
                   <div className="w-10 h-10 border-2 border-orange-500/30 border-t-orange-500 rounded-full animate-spin" />
                   <p className="text-slate-500 font-black uppercase text-[9px] tracking-[0.2em]">Buscando oponentes</p>
@@ -3005,7 +3095,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
           <div className="flex flex-col items-center gap-8 py-8 w-full">
             {/* Live Scoreboard */}
             <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
-              {players.map((p, i) => {
+              {allDisplayPlayers.map((p, i) => {
                 const isWinner = winnerName === p.profiles?.full_name;
                 return (
                   <div key={i} className="flex flex-col items-center">
@@ -3068,12 +3158,38 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                     className="w-full bg-slate-950 border border-white/10 rounded-2xl px-6 py-5 text-4xl text-center text-white font-black focus:border-orange-500/50 transition-all outline-none shadow-inner"
                     placeholder="?"
                   />
-                  <button 
-                    type="submit"
-                    className="w-full bg-orange-600 hover:bg-orange-500 text-white py-5 rounded-2xl font-black text-xl uppercase tracking-[0.2em] transition-all shadow-xl shadow-orange-900/20 active:scale-95"
-                  >
-                    Responder
-                  </button>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(num => (
+                      <button 
+                        key={num}
+                        type="button"
+                        onClick={() => setUserAnswer(prev => prev + num)}
+                        className="bg-white/5 hover:bg-white/10 text-white py-4 rounded-xl font-black text-2xl transition-colors"
+                      >
+                        {num}
+                      </button>
+                    ))}
+                    <button 
+                      type="button"
+                      onClick={() => setUserAnswer('')}
+                      className="bg-red-500/20 hover:bg-red-500/30 text-red-400 py-4 rounded-xl font-black text-xl transition-colors"
+                    >
+                      C
+                    </button>
+                    <button 
+                      type="button"
+                      onClick={() => setUserAnswer(prev => prev + '0')}
+                      className="bg-white/5 hover:bg-white/10 text-white py-4 rounded-xl font-black text-2xl transition-colors"
+                    >
+                      0
+                    </button>
+                    <button 
+                      type="submit"
+                      className="bg-orange-600 hover:bg-orange-500 text-white py-4 rounded-xl font-black text-xl uppercase tracking-wider transition-colors shadow-lg shadow-orange-900/20"
+                    >
+                      Enter
+                    </button>
+                  </div>
                 </form>
               </div>
             </div>
@@ -3084,7 +3200,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
           <div className="flex flex-col items-center gap-8 py-12 w-full">
             {/* Final Scoreboard with Trophy */}
             <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
-              {players.map((p, i) => {
+              {allDisplayPlayers.map((p, i) => {
                 const isWinner = winnerName === p.profiles?.full_name;
                 return (
                   <div key={i} className="flex flex-col items-center">
@@ -3156,6 +3272,8 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
               onClick={() => {
                 setGameState('lobby');
                 setActiveRoom(null);
+                setActiveBotLevel(null);
+                setBotState(null);
               }}
               className="bg-white/10 hover:bg-white/20 text-white px-10 py-4 rounded-2xl font-black uppercase tracking-[0.2em] text-xs transition-all border border-white/10 active:scale-95"
             >
