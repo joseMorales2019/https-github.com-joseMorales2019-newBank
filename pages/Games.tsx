@@ -2633,6 +2633,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
 
   const triggerStart = async () => {
     if (!activeRoom) return;
+    setPreGameCountdown(3);
     await supabase.from('game_rooms').update({ status: 'playing' }).eq('id', activeRoom.id);
   };
 
@@ -3126,7 +3127,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                 <button 
                   onClick={triggerStart}
                   disabled={allDisplayPlayers.length < 2}
-                  className={`w-full bg-green-600 hover:bg-green-500 text-white py-5 rounded-2xl font-black text-xl uppercase tracking-[0.15em] shadow-xl shadow-green-900/20 transition-all active:scale-95 ${allDisplayPlayers.length >= 2 ? 'animate-pulse' : 'opacity-40 cursor-not-allowed'}`}
+                  className={`w-full bg-green-600 hover:bg-green-500 text-white py-5 rounded-2xl font-black text-xl uppercase tracking-[0.15em] shadow-xl shadow-green-900/20 transition-all active:scale-95 touch-manipulation ${allDisplayPlayers.length >= 2 ? 'animate-pulse' : 'opacity-40 cursor-not-allowed'}`}
                 >
                   ¡Comenzar!
                 </button>
