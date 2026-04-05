@@ -3232,103 +3232,109 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
       )}
 
         {gameState === 'results' && (
-          <div className="flex flex-col items-center gap-8 py-12 w-full bg-slate-900/90 backdrop-blur-xl rounded-[2rem] border border-white/10 hover:shadow-2xl transition-all duration-300">
-            <div className="text-center">
-              <span className="text-slate-500 font-black uppercase text-[9px] tracking-[0.4em] opacity-40">Área: Podio y Resultados</span>
-            </div>
-            {/* Final Scoreboard with Trophy */}
-            <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
-              {allDisplayPlayers.map((p, i) => {
-                const isWinner = winnerName === p.profiles?.full_name;
-                return (
-                  <div key={i} className="flex flex-col items-center">
-                    {/* Progress Column */}
-                    <div className="w-full max-w-[60px] flex flex-col-reverse gap-1 mb-3 relative">
-                      {isWinner && (
-                        <motion.div 
-                          initial={{ y: 20, opacity: 0 }}
-                          animate={{ y: 0, opacity: 1 }}
-                          className="absolute -top-10 left-1/2 -translate-x-1/2 text-3xl z-20"
-                        >
-                          🏆
-                        </motion.div>
-                      )}
-                      {[...Array(10)].map((_, idx) => {
-                        const res = p.results?.[idx];
-                        return (
-                          <div 
-                            key={idx}
-                            className={`w-full h-4 rounded-md border border-white/5 flex items-center justify-center text-[8px] font-black transition-all duration-500 ${
-                              res === true ? 'bg-green-500 shadow-[0_0_15px_rgba(34,197,94,0.4)] text-white' :
-                              res === false ? 'bg-red-500 shadow-[0_0_15px_rgba(239,68,68,0.4)] text-white' :
-                              'bg-slate-900/90 text-slate-700'
-                            }`}
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="flex flex-col items-center gap-8 py-12 w-full max-w-md bg-slate-900/90 backdrop-blur-xl rounded-[2rem] border border-white/10 hover:shadow-2xl transition-all duration-300"
+            >
+              <div className="text-center">
+                <span className="text-slate-500 font-black uppercase text-[9px] tracking-[0.4em] opacity-40">Área: Podio y Resultados</span>
+              </div>
+              {/* Final Scoreboard with Trophy */}
+              <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
+                {allDisplayPlayers.map((p, i) => {
+                  const isWinner = winnerName === p.profiles?.full_name;
+                  return (
+                    <div key={i} className="flex flex-col items-center">
+                      {/* Progress Column */}
+                      <div className="w-full max-w-[60px] flex flex-col-reverse gap-1 mb-3 relative">
+                        {isWinner && (
+                          <motion.div 
+                            initial={{ y: 20, opacity: 0 }}
+                            animate={{ y: 0, opacity: 1 }}
+                            className="absolute -top-10 left-1/2 -translate-x-1/2 text-3xl z-20"
                           >
-                            {idx + 1}
-                          </div>
-                        );
-                      })}
+                            🏆
+                          </motion.div>
+                        )}
+                        {[...Array(10)].map((_, idx) => {
+                          const res = p.results?.[idx];
+                          return (
+                            <div 
+                              key={idx}
+                              className={`w-full h-4 rounded-md border border-white/5 flex items-center justify-center text-[8px] font-black transition-all duration-500 ${
+                                res === true ? 'bg-green-500 shadow-[0_0_15px_rgba(34,197,94,0.4)] text-white' :
+                                res === false ? 'bg-red-500 shadow-[0_0_15px_rgba(239,68,68,0.4)] text-white' :
+                                'bg-slate-900/90 text-slate-700'
+                              }`}
+                            >
+                              {idx + 1}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div className={`w-full p-3 rounded-xl border transition-all duration-300 ${p.user_id === user?.id ? 'bg-orange-500/20 border-orange-500 shadow-[0_0_20px_rgba(249,115,22,0.2)]' : 'bg-slate-800/50 border-white/10'}`}>
+                        <p className="text-[8px] font-black text-slate-400 uppercase truncate">{p.profiles?.full_name}</p>
+                        <p className="text-xl font-black text-white">{p.score || 0} <span className="text-[10px] text-green-400">CORRECTAS</span></p>
+                      </div>
                     </div>
-
-                    <div className={`w-full p-3 rounded-xl border transition-all duration-300 ${p.user_id === user?.id ? 'bg-orange-500/20 border-orange-500 shadow-[0_0_20px_rgba(249,115,22,0.2)]' : 'bg-slate-800/50 border-white/10'}`}>
-                      <p className="text-[8px] font-black text-slate-400 uppercase truncate">{p.profiles?.full_name}</p>
-                      <p className="text-xl font-black text-white">{p.score || 0} <span className="text-[10px] text-green-400">CORRECTAS</span></p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {winnerName && (
-              <motion.div 
-                initial={{ scale: 0.5, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                className="bg-yellow-400 p-6 rounded-3xl border-4 border-white shadow-[0_0_50px_rgba(250,204,21,0.5)] text-center mb-4"
-              >
-                <span className="text-4xl mb-2 block">🏆</span>
-                <h3 className="text-2xl font-black text-slate-900 uppercase italic">¡GANADOR!</h3>
-                <p className="text-3xl font-black text-slate-900 uppercase tracking-tighter">{winnerName}</p>
-              </motion.div>
-            )}
-            <div className="text-center space-y-2">
-              <h3 className="text-5xl font-black text-white uppercase italic">¡Tiempo!</h3>
-              <p className="text-orange-400 font-bold uppercase tracking-widest text-sm">Calculando resultados finales...</p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4 sm:gap-8 w-full max-w-md">
-              <div className="bg-white/5 p-6 rounded-2xl border border-white/5 text-center">
-                <span className="text-slate-500 font-black uppercase text-[9px] tracking-widest block mb-2">Correctas</span>
-                <span className="text-4xl font-black text-white tracking-tighter">{correctAnswers}</span>
+                  );
+                })}
               </div>
-              <div className="bg-white/5 p-6 rounded-2xl border border-white/5 text-center">
-                <span className="text-slate-500 font-black uppercase text-[9px] tracking-widest block mb-2">Tiempo</span>
-                <span className="text-4xl font-black text-white tracking-tighter">{((gameEndTime - gameStartTime) / 1000).toFixed(1)}s</span>
-              </div>
-            </div>
 
-            <div className="flex flex-col sm:flex-row gap-4">
-              {activeRoom?.creator_id === user?.id && (
-                <button 
-                  onClick={async () => {
-                    await supabase.from('game_rooms').update({ status: 'waiting' }).eq('id', activeRoom.id);
-                  }}
-                  className="bg-blue-600 hover:bg-blue-700 text-white px-10 py-4 rounded-2xl font-black uppercase tracking-[0.2em] text-xs transition-all border border-blue-500 active:scale-95 shadow-[0_0_20px_rgba(37,99,235,0.4)]"
+              {winnerName && (
+                <motion.div 
+                  initial={{ scale: 0.5, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  className="bg-yellow-400 p-6 rounded-3xl border-4 border-white shadow-[0_0_50px_rgba(250,204,21,0.5)] text-center mb-4"
                 >
-                  Jugar de Nuevo
-                </button>
+                  <span className="text-4xl mb-2 block">🏆</span>
+                  <h3 className="text-2xl font-black text-slate-900 uppercase italic">¡GANADOR!</h3>
+                  <p className="text-3xl font-black text-slate-900 uppercase tracking-tighter">{winnerName}</p>
+                </motion.div>
               )}
-              <button 
-                onClick={() => {
-                  setGameState('lobby');
-                  setActiveRoom(null);
-                  setActiveBotLevel(null);
-                  setBotState(null);
-                }}
-                className="bg-white/10 hover:bg-white/20 text-white px-10 py-4 rounded-2xl font-black uppercase tracking-[0.2em] text-xs transition-all border border-white/10 active:scale-95"
-              >
-                Volver al Lobby
-              </button>
-            </div>
+              <div className="text-center space-y-2">
+                <h3 className="text-5xl font-black text-white uppercase italic">¡Tiempo!</h3>
+                <p className="text-orange-400 font-bold uppercase tracking-widest text-sm">Calculando resultados finales...</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 sm:gap-8 w-full max-w-md">
+                <div className="bg-white/5 p-6 rounded-2xl border border-white/5 text-center">
+                  <span className="text-slate-500 font-black uppercase text-[9px] tracking-widest block mb-2">Correctas</span>
+                  <span className="text-4xl font-black text-white tracking-tighter">{correctAnswers}</span>
+                </div>
+                <div className="bg-white/5 p-6 rounded-2xl border border-white/5 text-center">
+                  <span className="text-slate-500 font-black uppercase text-[9px] tracking-widest block mb-2">Tiempo</span>
+                  <span className="text-4xl font-black text-white tracking-tighter">{((gameEndTime - gameStartTime) / 1000).toFixed(1)}s</span>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-4">
+                {activeRoom?.creator_id === user?.id && (
+                  <button 
+                    onClick={async () => {
+                      await supabase.from('game_rooms').update({ status: 'waiting' }).eq('id', activeRoom.id);
+                    }}
+                    className="bg-blue-600 hover:bg-blue-700 text-white px-10 py-4 rounded-2xl font-black uppercase tracking-[0.2em] text-xs transition-all border border-blue-500 active:scale-95 shadow-[0_0_20px_rgba(37,99,235,0.4)]"
+                  >
+                    Jugar de Nuevo
+                  </button>
+                )}
+                <button 
+                  onClick={() => {
+                    setGameState('lobby');
+                    setActiveRoom(null);
+                    setActiveBotLevel(null);
+                    setBotState(null);
+                  }}
+                  className="bg-white/10 hover:bg-white/20 text-white px-10 py-4 rounded-2xl font-black uppercase tracking-[0.2em] text-xs transition-all border border-white/10 active:scale-95"
+                >
+                  Volver al Lobby
+                </button>
+              </div>
+            </motion.div>
           </div>
         )}
         {preGameCountdown !== null && (
