@@ -3160,7 +3160,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                 <span className="text-slate-500 font-black uppercase text-[9px] tracking-[0.4em] opacity-40">Área: Campo de Batalla Mental</span>
               </div>
               {/* Live Scoreboard */}
-            <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
+            <div className="w-full grid grid-cols-1 sm:grid-cols-4 gap-4 mb-4">
               {allDisplayPlayers.map((p, i) => {
                 const isWinner = winnerName === p.profiles?.full_name;
                 return (
