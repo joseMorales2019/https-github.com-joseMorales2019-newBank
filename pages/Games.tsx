@@ -802,9 +802,9 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
       {/* Background rays */}
       <div className="absolute inset-0 opacity-10 pointer-events-none" style={{ background: 'repeating-conic-gradient(from 0deg, transparent 0deg 15deg, #1e40af 15deg 30deg)' }}></div>
 
-      <div className="w-full max-w-5xl relative z-10 flex flex-col gap-2 sm:gap-4">
+      <div className="w-full max-w-5xl relative z-10 flex flex-col gap-0 sm:gap-4">
         {/* Game Selector */}
-        <div className="flex flex-wrap justify-center gap-2 mb-4 relative z-50 px-2">
+        <div className="flex flex-wrap justify-center gap-2 mb-0 sm:mb-4 relative z-50 px-2">
           <button 
             onClick={() => setCurrentGame('competitive-sums')}
             className={`flex-1 sm:flex-none min-w-[100px] px-4 py-2 rounded-xl font-bold uppercase tracking-wider transition-all text-[10px] sm:text-xs ${currentGame === 'competitive-sums' ? 'bg-orange-500 text-white shadow-lg' : 'bg-blue-900/40 text-blue-300 hover:bg-blue-800/40'}`}
@@ -2900,7 +2900,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
       </div>
 
       <div className="bg-slate-900/80 backdrop-blur-xl p-4 sm:p-8 rounded-[2rem] sm:rounded-[3rem] border border-orange-500/20 shadow-2xl relative z-10">
-        <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-8">
+        <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-2 sm:mb-8">
           <div className="text-center sm:text-left">
             <h2 className="text-2xl sm:text-4xl font-black text-white uppercase italic tracking-tighter">Sumas Pro</h2>
             <p className="text-orange-400 font-bold uppercase tracking-[0.2em] text-[8px] sm:text-[10px] opacity-80">Agilidad mental competitiva</p>
@@ -3232,7 +3232,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
       )}
 
         {gameState === 'results' && (
-          <div className="flex flex-col items-center gap-8 py-12 w-full">
+          <div className="flex flex-col items-center gap-8 py-12 w-full bg-slate-900/90 backdrop-blur-xl rounded-[2rem] border border-white/10 hover:shadow-2xl transition-all duration-300">
             <div className="text-center">
               <span className="text-slate-500 font-black uppercase text-[9px] tracking-[0.4em] opacity-40">Área: Podio y Resultados</span>
             </div>

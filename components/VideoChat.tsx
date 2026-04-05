@@ -222,7 +222,7 @@ export const VideoChat: React.FC<VideoChatProps> = ({ roomId, userId, isBackgrou
 
   if (isBackground) {
     return (
-      <div className="absolute inset-0 z-0 overflow-hidden rounded-[2rem] sm:rounded-[3rem] opacity-20 pointer-events-none">
+      <div className="absolute inset-0 z-0 overflow-hidden rounded-[2rem] sm:rounded-[3rem] pointer-events-none">
         {currentStream && (
           <div className="w-full h-full relative">
             {currentStream.isLocal ? (
