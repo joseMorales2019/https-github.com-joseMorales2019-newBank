@@ -1704,7 +1704,6 @@ const DiamondBattleRoyale: React.FC<{ user: any; profile: any; setProfile: any; 
   const [kills, setKills] = useState(0);
   const [survivalTime, setSurvivalTime] = useState(0);
   const [roomUrl, setRoomUrl] = useState('');
-  const [players, setPlayers] = useState<any[]>([]);
   const [isCopied, setIsCopied] = useState(false);
   const [showInstructions, setShowInstructions] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
