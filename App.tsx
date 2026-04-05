@@ -21,8 +21,6 @@ import Games from './pages/Games';
 import PaymentRequests from './pages/PaymentRequests';
 import HelpRequests from './pages/HelpRequests';
 
-import SharkEasterEgg from './SharkEasterEgg';
-
 const CommunityScoreIndicator: React.FC = () => {
   const [score, setScore] = useState(0);
 
@@ -495,7 +493,6 @@ const App: React.FC = () => {
   return (
     <HashRouter>
       <div className="min-h-screen bg-slate-50 flex flex-col relative pb-20">
-        <SharkEasterEgg />
         <NotificationHandler user={userProfile} />
         <GlobalAudioPlayer user={userProfile} />
         <SmartSlideMenu user={userProfile} onSignOut={handleSignOut} />

@@ -2933,6 +2933,9 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
 
         {gameState === 'lobby' && (
           <div className="space-y-8">
+            <div className="text-center mb-2">
+              <span className="text-slate-500 font-black uppercase text-[9px] tracking-[0.4em] opacity-40">Área: Lobby y Selección de Sala</span>
+            </div>
             <div className="bg-white/5 p-5 sm:p-8 rounded-3xl border border-white/5">
               <h3 className="text-white font-black uppercase text-xs sm:text-sm mb-6 tracking-widest opacity-60">Crear Nueva Sala</h3>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-4">
@@ -3062,7 +3065,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
           </div>
         )}
 
-        {gameState !== 'lobby' && user && activeRoom && (
+        {gameState !== 'lobby' && gameState !== 'playing' && user && activeRoom && (
           <div className="w-full flex justify-center mb-4">
             <VideoChat roomId={activeRoom.id} userId={user.id} />
           </div>
@@ -3070,6 +3073,9 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
 
         {gameState === 'waiting' && (
           <div className="flex flex-col items-center gap-8 py-8 sm:py-12 w-full">
+            <div className="text-center">
+              <span className="text-slate-500 font-black uppercase text-[9px] tracking-[0.4em] opacity-40">Área: Sala de Espera y Preparación</span>
+            </div>
             <div className="text-center space-y-3">
               <h3 className="text-3xl sm:text-5xl font-black text-white uppercase italic tracking-tighter">Preparados</h3>
               <p className="text-orange-400 font-bold uppercase tracking-[0.3em] text-[9px] sm:text-[11px] opacity-80">Esperando el inicio del desafío</p>
@@ -3146,8 +3152,13 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
         )}
 
         {gameState === 'playing' && (
-          <div className="flex flex-col items-center gap-8 py-8 w-full">
-            {/* Live Scoreboard */}
+          <div className="flex flex-col items-center gap-8 py-8 w-full relative">
+            <VideoChat roomId={activeRoom.id} userId={user.id} isBackground={true} />
+            <div className="relative z-10 flex flex-col items-center gap-8 w-full">
+              <div className="text-center">
+                <span className="text-slate-500 font-black uppercase text-[9px] tracking-[0.4em] opacity-40">Área: Campo de Batalla Mental</span>
+              </div>
+              {/* Live Scoreboard */}
             <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
               {allDisplayPlayers.map((p, i) => {
                 const isWinner = winnerName === p.profiles?.full_name;
@@ -3217,10 +3228,14 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
               </div>
             </div>
           </div>
-        )}
+        </div>
+      )}
 
         {gameState === 'results' && (
           <div className="flex flex-col items-center gap-8 py-12 w-full">
+            <div className="text-center">
+              <span className="text-slate-500 font-black uppercase text-[9px] tracking-[0.4em] opacity-40">Área: Podio y Resultados</span>
+            </div>
             {/* Final Scoreboard with Trophy */}
             <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
               {allDisplayPlayers.map((p, i) => {

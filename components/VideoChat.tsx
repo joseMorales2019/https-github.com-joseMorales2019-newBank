@@ -4,9 +4,10 @@ import { supabase } from '../supabase';
 interface VideoChatProps {
   roomId: string;
   userId: string;
+  isBackground?: boolean;
 }
 
-export const VideoChat: React.FC<VideoChatProps> = ({ roomId, userId }) => {
+export const VideoChat: React.FC<VideoChatProps> = ({ roomId, userId, isBackground }) => {
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const [peers, setPeers] = useState<{ [key: string]: MediaStream }>({});
   const peerConnections = useRef<{ [key: string]: RTCPeerConnection }>({});
@@ -18,6 +19,14 @@ export const VideoChat: React.FC<VideoChatProps> = ({ roomId, userId }) => {
   const [isAudioEnabled, setIsAudioEnabled] = useState(true);
   const [remoteVolume, setRemoteVolume] = useState(1);
   const [isEnlarged, setIsEnlarged] = useState(false);
+  const [focusedStreamIndex, setFocusedStreamIndex] = useState(0);
+
+  const allStreams = [
+    { id: userId, stream: localStream.current, isLocal: true },
+    ...Object.entries(peers).map(([id, stream]) => ({ id, stream, isLocal: false }))
+  ].filter(s => s.stream);
+
+  const currentStream = allStreams[focusedStreamIndex % allStreams.length];
 
   const toggleVideo = () => {
     if (localStream.current) {
@@ -211,6 +220,45 @@ export const VideoChat: React.FC<VideoChatProps> = ({ roomId, userId }) => {
     );
   }
 
+  if (isBackground) {
+    return (
+      <div className="absolute inset-0 z-0 overflow-hidden rounded-[2rem] sm:rounded-[3rem] opacity-20 pointer-events-none">
+        {currentStream && (
+          <div className="w-full h-full relative">
+            {currentStream.isLocal ? (
+              <video ref={localVideoRef} autoPlay playsInline muted className="w-full h-full object-cover scale-x-[-1]" />
+            ) : (
+              <VideoPeer stream={currentStream.stream} peerId={currentStream.id} volume={remoteVolume} isEnlarged={true} isBackground={true} />
+            )}
+            <div className="absolute bottom-4 left-4 bg-black/50 px-3 py-1 rounded-full text-[8px] text-white font-black uppercase tracking-widest">
+              Cámara: {currentStream.isLocal ? 'Tú' : 'Oponente'}
+            </div>
+          </div>
+        )}
+        <div className="absolute bottom-4 right-4 flex gap-2 pointer-events-auto">
+          <button 
+            onClick={() => setFocusedStreamIndex(prev => prev + 1)}
+            className="bg-orange-600 hover:bg-orange-500 text-white px-3 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all shadow-lg active:scale-95"
+          >
+            🔄 Intercambiar
+          </button>
+          <button 
+            onClick={toggleVideo} 
+            className={`px-3 py-2 rounded-xl text-[9px] font-black transition-colors ${isVideoEnabled ? 'bg-blue-500/20 text-blue-400 hover:bg-blue-500/30' : 'bg-red-500/20 text-red-400 hover:bg-red-500/30'}`}
+          >
+            {isVideoEnabled ? '📷 On' : '📷 Off'}
+          </button>
+          <button 
+            onClick={toggleAudio} 
+            className={`px-3 py-2 rounded-xl text-[9px] font-black transition-colors ${isAudioEnabled ? 'bg-blue-500/20 text-blue-400 hover:bg-blue-500/30' : 'bg-red-500/20 text-red-400 hover:bg-red-500/30'}`}
+          >
+            {isAudioEnabled ? '🎤 On' : '🎤 Off'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col items-center gap-4 mt-4 w-full">
       <div className="flex flex-wrap gap-4 justify-center transition-all duration-300">
@@ -267,7 +315,7 @@ export const VideoChat: React.FC<VideoChatProps> = ({ roomId, userId }) => {
   );
 };
 
-const VideoPeer = ({ stream, peerId, volume, isEnlarged }: { stream: MediaStream, peerId: string, volume: number, isEnlarged: boolean }) => {
+const VideoPeer = ({ stream, peerId, volume, isEnlarged, isBackground }: { stream: MediaStream, peerId: string, volume: number, isEnlarged: boolean, isBackground?: boolean }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -283,9 +331,9 @@ const VideoPeer = ({ stream, peerId, volume, isEnlarged }: { stream: MediaStream
   }, [volume]);
 
   return (
-    <div className={`relative rounded-2xl overflow-hidden border-2 border-white/20 bg-black transition-all duration-300 ${isEnlarged ? 'w-40 h-40 sm:w-56 sm:h-56' : 'w-24 h-24 sm:w-32 sm:h-32'}`}>
+    <div className={isBackground ? "w-full h-full" : `relative rounded-2xl overflow-hidden border-2 border-white/20 bg-black transition-all duration-300 ${isEnlarged ? 'w-40 h-40 sm:w-56 sm:h-56' : 'w-24 h-24 sm:w-32 sm:h-32'}`}>
       <video ref={videoRef} autoPlay playsInline className="w-full h-full object-cover" />
-      <div className="absolute bottom-1 left-1 bg-black/50 px-1.5 py-0.5 rounded text-[8px] text-white font-bold">Oponente</div>
+      {!isBackground && <div className="absolute bottom-1 left-1 bg-black/50 px-1.5 py-0.5 rounded text-[8px] text-white font-bold">Oponente</div>}
     </div>
   );
 };
