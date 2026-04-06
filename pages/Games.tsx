@@ -2217,6 +2217,19 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
   const [guestUser, setGuestUser] = useState<any>(null);
   const [guestProfile, setGuestProfile] = useState<any>(null);
 
+  useEffect(() => {
+    const savedUser = localStorage.getItem('sums_pro_guest_user');
+    const savedProfile = localStorage.getItem('sums_pro_guest_profile');
+    if (savedUser && savedProfile) {
+      try {
+        setGuestUser(JSON.parse(savedUser));
+        setGuestProfile(JSON.parse(savedProfile));
+      } catch (e) {
+        console.error('Error parsing guest profile from localStorage:', e);
+      }
+    }
+  }, []);
+
   const user = authUser || guestUser;
   const profile = authProfile || guestProfile;
 
@@ -2565,6 +2578,8 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
         currentProfile = newGuestProfile;
         setGuestUser(currentUser);
         setGuestProfile(currentProfile);
+        localStorage.setItem('sums_pro_guest_user', JSON.stringify(currentUser));
+        localStorage.setItem('sums_pro_guest_profile', JSON.stringify(currentProfile));
       }
     } else {
       if (!authUser) {
@@ -2600,6 +2615,9 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
         return;
       }
     }
+
+    // Delete existing player record for this user in this room to avoid duplicates
+    await supabase.from('game_players').delete().eq('room_id', room.id).eq('user_id', currentUser.id);
 
     const { error: joinError } = await supabase
       .from('game_players')
