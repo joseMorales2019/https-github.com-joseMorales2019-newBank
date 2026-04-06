@@ -100,22 +100,26 @@ export const VideoChat: React.FC<VideoChatProps> = ({ roomId, userId, isBackgrou
             if (!pc) {
               pc = createPeerConnection(senderId);
             }
-            await pc.setRemoteDescription(new RTCSessionDescription(data));
-            const answer = await pc.createAnswer();
-            if (pc.signalingState === 'have-remote-offer' || pc.signalingState === 'have-local-pranswer') {
-              await pc.setLocalDescription(answer);
-              channel.current.send({
-                type: 'broadcast',
-                event: 'webrtc',
-                payload: { type: 'answer', senderId: userId, targetId: senderId, data: answer }
-              });
+            if (pc.signalingState === 'stable' || pc.signalingState === 'have-remote-offer') {
+              await pc.setRemoteDescription(new RTCSessionDescription(data));
+              const answer = await pc.createAnswer();
+              if (['have-remote-offer', 'have-local-pranswer'].includes(pc.signalingState)) {
+                await pc.setLocalDescription(answer);
+                channel.current.send({
+                  type: 'broadcast',
+                  event: 'webrtc',
+                  payload: { type: 'answer', senderId: userId, targetId: senderId, data: answer }
+                });
+              } else {
+                console.warn('Skipping setLocalDescription due to signaling state:', pc.signalingState);
+              }
             } else {
-              console.warn('Skipping setLocalDescription due to signaling state:', pc.signalingState);
+              console.warn('Skipping setRemoteDescription (offer) due to signaling state:', pc.signalingState);
             }
           } else if (type === 'answer' && payload.payload.targetId === userId) {
             const pc = peerConnections.current[senderId];
             if (pc) {
-              if (pc.signalingState === 'have-local-offer' || pc.signalingState === 'have-local-pranswer') {
+              if (pc.signalingState === 'have-local-offer') {
                 await pc.setRemoteDescription(new RTCSessionDescription(data));
               } else {
                 console.warn('Skipping setRemoteDescription (answer) due to signaling state:', pc.signalingState);
