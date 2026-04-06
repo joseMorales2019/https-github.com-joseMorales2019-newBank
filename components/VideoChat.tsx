@@ -115,7 +115,11 @@ export const VideoChat: React.FC<VideoChatProps> = ({ roomId, userId, isBackgrou
           } else if (type === 'answer' && payload.payload.targetId === userId) {
             const pc = peerConnections.current[senderId];
             if (pc) {
-              await pc.setRemoteDescription(new RTCSessionDescription(data));
+              if (pc.signalingState === 'have-local-offer' || pc.signalingState === 'have-local-pranswer') {
+                await pc.setRemoteDescription(new RTCSessionDescription(data));
+              } else {
+                console.warn('Skipping setRemoteDescription (answer) due to signaling state:', pc.signalingState);
+              }
             }
           } else if (type === 'ice-candidate' && payload.payload.targetId === userId) {
             const pc = peerConnections.current[senderId];
