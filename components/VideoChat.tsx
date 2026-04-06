@@ -239,20 +239,22 @@ export const VideoChat: React.FC<VideoChatProps> = ({ roomId, userId, isBackgrou
 
   if (isBackground) {
     return (
-      <div className="absolute inset-0 z-0 overflow-hidden rounded-[2rem] sm:rounded-[3rem] pointer-events-none">
-        {currentStream && (
-          <div className="w-full h-full relative">
-            {currentStream.isLocal ? (
-              <video ref={localVideoRef} autoPlay playsInline muted className="w-full h-full object-cover scale-x-[-1]" />
-            ) : (
-              <VideoPeer stream={currentStream.stream} peerId={currentStream.id} volume={remoteVolume} isEnlarged={true} isBackground={true} />
-            )}
-            <div className="absolute bottom-4 left-4 bg-black/50 px-3 py-1 rounded-full text-[8px] text-white font-black uppercase tracking-widest">
-              Cámara: {currentStream.isLocal ? 'Tú' : 'Oponente'}
+      <>
+        <div className="absolute inset-0 z-0 overflow-hidden rounded-[2rem] sm:rounded-[3rem] pointer-events-none">
+          {currentStream && (
+            <div className="w-full h-full relative">
+              {currentStream.isLocal ? (
+                <video ref={localVideoRef} autoPlay playsInline muted className="w-full h-full object-cover scale-x-[-1]" />
+              ) : (
+                <VideoPeer stream={currentStream.stream} peerId={currentStream.id} volume={remoteVolume} isEnlarged={true} isBackground={true} />
+              )}
+              <div className="absolute bottom-4 left-4 bg-black/50 px-3 py-1 rounded-full text-[8px] text-white font-black uppercase tracking-widest">
+                Cámara: {currentStream.isLocal ? 'Tú' : 'Oponente'}
+              </div>
             </div>
-          </div>
-        )}
-        <div className="absolute bottom-4 right-4 flex gap-2 pointer-events-auto">
+          )}
+        </div>
+        <div className="absolute bottom-4 right-4 flex gap-2 pointer-events-auto z-50">
           <button 
             onClick={() => setFocusedStreamIndex(prev => prev + 1)}
             className="bg-orange-600 hover:bg-orange-500 text-white px-3 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all shadow-lg active:scale-95"
@@ -272,7 +274,7 @@ export const VideoChat: React.FC<VideoChatProps> = ({ roomId, userId, isBackgrou
             {isAudioEnabled ? '🎤 On' : '🎤 Off'}
           </button>
         </div>
-      </div>
+      </>
     );
   }
 

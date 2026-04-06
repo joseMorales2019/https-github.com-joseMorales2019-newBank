@@ -2627,6 +2627,88 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
     }
   };
 
+  const leaveRoom = async () => {
+    if (!activeRoom || !user || !profile) return;
+
+    if (activeRoom.creator_id === user.id) {
+      // If creator, delete the room (refunds creator)
+      await deleteRoom(activeRoom.id, activeRoom.bet_amount);
+      return;
+    }
+
+    try {
+      // Find the player's bet to refund
+      const { data: playerData, error: fetchError } = await supabase
+        .from('game_players')
+        .select('bet_amount')
+        .eq('room_id', activeRoom.id)
+        .eq('user_id', user.id)
+        .single();
+
+      if (fetchError) throw fetchError;
+
+      const betToRefund = playerData.bet_amount;
+
+      // Remove player from room
+      const { error: deleteError } = await supabase
+        .from('game_players')
+        .delete()
+        .eq('room_id', activeRoom.id)
+        .eq('user_id', user.id);
+
+      if (deleteError) throw deleteError;
+
+      // Update room total pot
+      const newPot = Math.max(0, activeRoom.total_pot - betToRefund);
+      await supabase.from('game_rooms').update({ total_pot: newPot }).eq('id', activeRoom.id);
+
+      // Refund player
+      if (betToRefund > 0) {
+        const newDiamonds = profile.store_diamonds + betToRefund;
+        setProfile({ ...profile, store_diamonds: newDiamonds });
+        await supabase.from('profiles').update({ store_diamonds: newDiamonds }).eq('id', user.id);
+      }
+
+      setActiveRoom(null);
+      setGameState('lobby');
+      fetchRooms();
+      setNotification({ msg: "Has salido de la sala", type: 'success' });
+    } catch (err) {
+      console.error(err);
+      setNotification({ msg: "Error al salir de la sala", type: 'error' });
+    }
+  };
+
+  const restartGame = async () => {
+    if (!activeRoom || activeRoom.creator_id !== user?.id) return;
+    
+    try {
+      // Reset all players in the room
+      await supabase.from('game_players').update({
+        score: 0,
+        results: [],
+        time_taken: 0,
+        finished: false
+      }).eq('room_id', activeRoom.id);
+
+      // Reset room status
+      await supabase.from('game_rooms').update({ status: 'waiting' }).eq('id', activeRoom.id);
+      
+      setGameState('waiting');
+      setCorrectAnswers(0);
+      setIncorrectAnswers(0);
+      setCurrentQuestionIndex(0);
+      setResults([]);
+      setGameStartTime(0);
+      setGameEndTime(0);
+      setWinnerName(null);
+      setNotification({ msg: "Juego reiniciado", type: 'success' });
+    } catch (err) {
+      console.error(err);
+      setNotification({ msg: "Error al reiniciar el juego", type: 'error' });
+    }
+  };
+
   const joinRoom = async (room: any) => {
     let currentUser = user;
     let currentProfile = profile;
@@ -2967,7 +3049,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
   return (
     <div className="w-full max-w-4xl mx-auto space-y-4 sm:space-y-6 p-3 sm:p-4 relative overflow-hidden">
       {/* Falling Sums Animation Overlay */}
-      <div className="absolute inset-0 pointer-events-none z-50">
+      <div className="absolute inset-0 pointer-events-none z-0">
         <AnimatePresence>
           {fallingSums.map((sum) => (
             <motion.div
@@ -3228,12 +3310,19 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                 </button>
               )}
               
-              {activeRoom.creator_id === user?.id && (
+              {activeRoom.creator_id === user?.id ? (
                 <button 
                   onClick={() => deleteRoom(activeRoom.id, activeRoom.bet_amount)}
                   className="text-red-500/60 font-black uppercase text-[8px] sm:text-[9px] tracking-widest hover:text-red-500 transition-colors"
                 >
                   Cancelar Sala
+                </button>
+              ) : (
+                <button 
+                  onClick={leaveRoom}
+                  className="w-full bg-red-600/20 hover:bg-red-600/30 text-red-500 py-4 sm:py-5 rounded-xl sm:rounded-2xl font-black text-lg sm:text-xl uppercase tracking-[0.15em] transition-all active:scale-95 touch-manipulation"
+                >
+                  Salir de la Sala
                 </button>
               )}
 
@@ -3321,6 +3410,14 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                 </div>
               </div>
             </div>
+            <div className="mt-4">
+              <button 
+                onClick={leaveRoom}
+                className="text-red-500/60 font-black uppercase text-[8px] sm:text-[9px] tracking-widest hover:text-red-500 transition-colors"
+              >
+                Salir de la Sala
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -3370,24 +3467,28 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                           setGameState('waiting');
                           setBotState({ score: 0, results: [], finished: false, timeTaken: 0 });
                         } else if (activeRoom) {
-                          await supabase.from('game_rooms').update({ status: 'waiting' }).eq('id', activeRoom.id);
+                          await restartGame();
                         }
                       }}
                       className="w-full bg-orange-500 hover:bg-orange-600 text-white py-3 rounded-xl font-black uppercase tracking-[0.2em] text-[9px] sm:text-[10px] transition-all active:scale-[0.98]"
                     >
-                      Jugar de Nuevo
+                      Reiniciar Juego
                     </button>
                   )}
                   <button 
-                    onClick={() => {
-                      setGameState('lobby');
-                      setActiveRoom(null);
-                      setActiveBotLevel(null);
-                      setBotState(null);
+                    onClick={async () => {
+                      if (activeRoom) {
+                        await leaveRoom();
+                      } else {
+                        setGameState('lobby');
+                        setActiveRoom(null);
+                        setActiveBotLevel(null);
+                        setBotState(null);
+                      }
                     }}
                     className="w-full bg-white/5 hover:bg-white/10 text-white py-3 rounded-xl font-black uppercase tracking-[0.2em] text-[9px] sm:text-[10px] transition-all border border-white/5 active:scale-[0.98]"
                   >
-                    Ir a Salas Disponibles
+                    Salir de la Sala
                   </button>
                 </div>
               </div>
