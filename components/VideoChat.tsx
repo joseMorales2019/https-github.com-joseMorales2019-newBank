@@ -102,12 +102,16 @@ export const VideoChat: React.FC<VideoChatProps> = ({ roomId, userId, isBackgrou
             }
             await pc.setRemoteDescription(new RTCSessionDescription(data));
             const answer = await pc.createAnswer();
-            await pc.setLocalDescription(answer);
-            channel.current.send({
-              type: 'broadcast',
-              event: 'webrtc',
-              payload: { type: 'answer', senderId: userId, targetId: senderId, data: answer }
-            });
+            if (pc.signalingState === 'have-remote-offer' || pc.signalingState === 'have-local-pranswer') {
+              await pc.setLocalDescription(answer);
+              channel.current.send({
+                type: 'broadcast',
+                event: 'webrtc',
+                payload: { type: 'answer', senderId: userId, targetId: senderId, data: answer }
+              });
+            } else {
+              console.warn('Skipping setLocalDescription due to signaling state:', pc.signalingState);
+            }
           } else if (type === 'answer' && payload.payload.targetId === userId) {
             const pc = peerConnections.current[senderId];
             if (pc) {
