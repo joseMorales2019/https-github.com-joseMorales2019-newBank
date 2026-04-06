@@ -2270,6 +2270,83 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
   const [isSubmittingWithdrawal, setIsSubmittingWithdrawal] = useState(false);
 
   useEffect(() => {
+    const savedRoom = localStorage.getItem('sums_pro_active_room');
+    const savedState = localStorage.getItem('sums_pro_game_state');
+    if (savedRoom && savedState && user?.id) {
+      try {
+        const room = JSON.parse(savedRoom);
+        // Verify room still exists and user is in it
+        supabase.from('game_rooms').select('*').eq('id', room.id).single().then(({ data: roomData }) => {
+          if (roomData) {
+            supabase.from('game_players').select('*').eq('room_id', room.id).eq('user_id', user.id).single().then(({ data: playerData }) => {
+              if (playerData) {
+                setActiveRoom(roomData);
+                setGameState(savedState as any);
+                
+                // Restore game progress if playing
+                if (savedState === 'playing') {
+                  const savedQuestions = localStorage.getItem('sums_pro_questions');
+                  const savedIndex = localStorage.getItem('sums_pro_current_index');
+                  const savedCorrect = localStorage.getItem('sums_pro_correct');
+                  const savedIncorrect = localStorage.getItem('sums_pro_incorrect');
+                  const savedResults = localStorage.getItem('sums_pro_results');
+                  const savedStartTime = localStorage.getItem('sums_pro_start_time');
+                  
+                  if (savedQuestions) setQuestions(JSON.parse(savedQuestions));
+                  if (savedIndex) setCurrentQuestionIndex(parseInt(savedIndex));
+                  if (savedCorrect) setCorrectAnswers(parseInt(savedCorrect));
+                  if (savedIncorrect) setIncorrectAnswers(parseInt(savedIncorrect));
+                  if (savedResults) setResults(JSON.parse(savedResults));
+                  if (savedStartTime) setGameStartTime(parseInt(savedStartTime));
+                }
+              } else {
+                localStorage.removeItem('sums_pro_active_room');
+                localStorage.removeItem('sums_pro_game_state');
+              }
+            });
+          } else {
+            localStorage.removeItem('sums_pro_active_room');
+            localStorage.removeItem('sums_pro_game_state');
+          }
+        });
+      } catch (e) {
+        console.error('Error restoring game state:', e);
+      }
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (activeRoom) {
+      localStorage.setItem('sums_pro_active_room', JSON.stringify(activeRoom));
+    } else {
+      localStorage.removeItem('sums_pro_active_room');
+    }
+  }, [activeRoom]);
+
+  useEffect(() => {
+    localStorage.setItem('sums_pro_game_state', gameState);
+    if (gameState !== 'playing') {
+      localStorage.removeItem('sums_pro_questions');
+      localStorage.removeItem('sums_pro_current_index');
+      localStorage.removeItem('sums_pro_correct');
+      localStorage.removeItem('sums_pro_incorrect');
+      localStorage.removeItem('sums_pro_results');
+      localStorage.removeItem('sums_pro_start_time');
+    }
+  }, [gameState]);
+
+  useEffect(() => {
+    if (gameState === 'playing') {
+      localStorage.setItem('sums_pro_questions', JSON.stringify(questions));
+      localStorage.setItem('sums_pro_current_index', currentQuestionIndex.toString());
+      localStorage.setItem('sums_pro_correct', correctAnswers.toString());
+      localStorage.setItem('sums_pro_incorrect', incorrectAnswers.toString());
+      localStorage.setItem('sums_pro_results', JSON.stringify(results));
+      localStorage.setItem('sums_pro_start_time', gameStartTime.toString());
+    }
+  }, [gameState, questions, currentQuestionIndex, correctAnswers, incorrectAnswers, results, gameStartTime]);
+
+  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setShowWithdrawal(false);
@@ -2326,6 +2403,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
 
   useEffect(() => {
     if (activeRoom) {
+      fetchPlayers();
       const playersSubscription = supabase
         .channel(`room_players_${activeRoom.id}`)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'game_players', filter: `room_id=eq.${activeRoom.id}` }, (payload) => {
@@ -2887,7 +2965,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
   }
 
   return (
-    <div className="w-full max-w-4xl mx-auto space-y-6 p-4 relative overflow-hidden">
+    <div className="w-full max-w-4xl mx-auto space-y-4 sm:space-y-6 p-3 sm:p-4 relative overflow-hidden">
       {/* Falling Sums Animation Overlay */}
       <div className="absolute inset-0 pointer-events-none z-50">
         <AnimatePresence>
@@ -2917,22 +2995,22 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
         </AnimatePresence>
       </div>
 
-      <div className="bg-slate-900/80 backdrop-blur-xl p-4 sm:p-8 rounded-[2rem] sm:rounded-[3rem] border border-orange-500/20 shadow-2xl relative z-10">
-        <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-2 sm:mb-8">
+      <div className="bg-slate-900/80 backdrop-blur-xl p-4 sm:p-8 rounded-[1.5rem] sm:rounded-[3rem] border border-orange-500/20 shadow-2xl relative z-10">
+        <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-4 sm:mb-8">
           <div className="text-center sm:text-left">
-            <h2 className="text-2xl sm:text-4xl font-black text-white uppercase italic tracking-tighter">Sumas Pro</h2>
-            <p className="text-orange-400 font-bold uppercase tracking-[0.2em] text-[8px] sm:text-[10px] opacity-80">Agilidad mental competitiva</p>
+            <h2 className="text-xl sm:text-4xl font-black text-white uppercase italic tracking-tighter">Sumas Pro</h2>
+            <p className="text-orange-400 font-bold uppercase tracking-[0.2em] text-[7px] sm:text-[10px] opacity-80">Agilidad mental competitiva</p>
             <div className="mt-1 flex flex-col sm:flex-row sm:gap-3 items-center sm:items-start">
-              <p className="text-white font-black text-[10px] uppercase tracking-widest">Tus Diamantes: <span className="text-orange-500">{profile?.store_diamonds || 0} 💎</span></p>
-              <p className="text-slate-400 font-bold text-[9px] uppercase tracking-widest">Equivalente: <span className="text-green-500">${((profile?.store_diamonds || 0) * 0.25).toFixed(2)} USD</span></p>
+              <p className="text-white font-black text-[9px] sm:text-[10px] uppercase tracking-widest">Tus Diamantes: <span className="text-orange-500">{profile?.store_diamonds || 0} 💎</span></p>
+              <p className="text-slate-400 font-bold text-[8px] sm:text-[9px] uppercase tracking-widest">Equivalente: <span className="text-green-500">${((profile?.store_diamonds || 0) * 0.25).toFixed(2)} USD</span></p>
             </div>
           </div>
           <div className="flex gap-2 w-full sm:w-auto">
             <button 
               onClick={handleShare}
-              className="flex-1 sm:flex-none bg-blue-600/20 hover:bg-blue-600 text-blue-400 hover:text-white px-4 py-2.5 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all border border-blue-600/30 flex items-center justify-center gap-2"
+              className="flex-1 sm:flex-none bg-blue-600/20 hover:bg-blue-600 text-blue-400 hover:text-white px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl font-black text-[9px] sm:text-[10px] uppercase tracking-widest transition-all border border-blue-600/30 flex items-center justify-center gap-2"
             >
-              <span>🔗</span> <span className="hidden xs:inline">Compartir</span>
+              <span>🔗</span> <span className="xs:inline">Compartir</span>
             </button>
             <button 
               onClick={() => {
@@ -2942,59 +3020,59 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                   setShowWithdrawal(true);
                 }
               }}
-              className="flex-1 sm:flex-none bg-green-600/20 hover:bg-green-600 text-green-400 hover:text-white px-4 py-2.5 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all border border-green-600/30 flex items-center justify-center gap-2"
+              className="flex-1 sm:flex-none bg-green-600/20 hover:bg-green-600 text-green-400 hover:text-white px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl font-black text-[9px] sm:text-[10px] uppercase tracking-widest transition-all border border-green-600/30 flex items-center justify-center gap-2"
             >
-              <span>💸</span> <span className="hidden xs:inline">Retirar</span>
+              <span>💸</span> <span className="xs:inline">Retirar</span>
             </button>
           </div>
         </div>
 
         {gameState === 'lobby' && (
-          <div className="space-y-8">
-            <div className="text-center mb-2">
-              <span className="text-slate-500 font-black uppercase text-[9px] tracking-[0.4em] opacity-40">Área: Lobby y Selección de Sala</span>
+          <div className="space-y-6 sm:space-y-8">
+            <div className="text-center mb-1 sm:mb-2">
+              <span className="text-slate-500 font-black uppercase text-[8px] sm:text-[9px] tracking-[0.4em] opacity-40">Área: Lobby y Selección de Sala</span>
             </div>
-            <div className="bg-white/5 p-5 sm:p-8 rounded-3xl border border-white/5">
-              <h3 className="text-white font-black uppercase text-xs sm:text-sm mb-6 tracking-widest opacity-60">Crear Nueva Sala</h3>
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-4">
+            <div className="bg-white/5 p-4 sm:p-8 rounded-2xl sm:rounded-3xl border border-white/5">
+              <h3 className="text-white font-black uppercase text-[10px] sm:text-sm mb-4 sm:mb-6 tracking-widest opacity-60">Crear Nueva Sala</h3>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3 sm:gap-4">
                 <div className="flex-grow">
-                  <label className="text-[9px] font-black text-slate-500 uppercase block mb-2 ml-1">Apuesta (Diamantes)</label>
+                  <label className="text-[8px] sm:text-[9px] font-black text-slate-500 uppercase block mb-1.5 sm:mb-2 ml-1">Apuesta (Diamantes)</label>
                   <input 
                     type="number" 
                     value={betAmount}
                     onChange={(e) => setBetAmount(parseInt(e.target.value))}
-                    className="w-full bg-slate-950 border border-white/10 rounded-2xl px-5 py-3.5 text-white font-black text-lg focus:border-orange-500/50 transition-all outline-none"
+                    className="w-full bg-slate-950 border border-white/10 rounded-xl sm:rounded-2xl px-4 sm:px-5 py-2.5 sm:py-3.5 text-white font-black text-base sm:text-lg focus:border-orange-500/50 transition-all outline-none"
                   />
                 </div>
                 <button 
                   onClick={createRoom}
-                  className="bg-orange-600 hover:bg-orange-500 text-white px-10 py-4 rounded-2xl font-black uppercase tracking-[0.15em] transition-all shadow-lg shadow-orange-900/20 active:scale-95"
+                  className="bg-orange-600 hover:bg-orange-500 text-white px-6 sm:px-10 py-3 sm:py-4 rounded-xl sm:rounded-2xl font-black uppercase tracking-[0.15em] transition-all shadow-lg shadow-orange-900/20 active:scale-95 text-xs sm:text-base"
                 >
                   Crear Sala
                 </button>
                 <div className="flex flex-col gap-2">
                   <button 
                     onClick={createDemoRoom}
-                    className="bg-blue-600 hover:bg-blue-500 text-white px-10 py-4 rounded-2xl font-black uppercase tracking-[0.15em] transition-all shadow-lg shadow-blue-900/20 active:scale-95"
+                    className="bg-blue-600 hover:bg-blue-500 text-white px-6 sm:px-10 py-3 sm:py-4 rounded-xl sm:rounded-2xl font-black uppercase tracking-[0.15em] transition-all shadow-lg shadow-blue-900/20 active:scale-95 text-xs sm:text-base"
                   >
                     Crear Demo
                   </button>
                   <div className="flex gap-1 justify-center">
                     <button 
                       onClick={() => setCreateBotLevel(createBotLevel === 'easy' ? null : 'easy')}
-                      className={`px-2 py-1 rounded text-[8px] font-black uppercase transition-colors ${createBotLevel === 'easy' ? 'bg-green-500 text-white' : 'bg-white/10 text-slate-400 hover:bg-white/20'}`}
+                      className={`px-2 py-1 rounded text-[7px] sm:text-[8px] font-black uppercase transition-colors ${createBotLevel === 'easy' ? 'bg-green-500 text-white' : 'bg-white/10 text-slate-400 hover:bg-white/20'}`}
                     >
                       Bot Fácil
                     </button>
                     <button 
                       onClick={() => setCreateBotLevel(createBotLevel === 'intermediate' ? null : 'intermediate')}
-                      className={`px-2 py-1 rounded text-[8px] font-black uppercase transition-colors ${createBotLevel === 'intermediate' ? 'bg-yellow-500 text-white' : 'bg-white/10 text-slate-400 hover:bg-white/20'}`}
+                      className={`px-2 py-1 rounded text-[7px] sm:text-[8px] font-black uppercase transition-colors ${createBotLevel === 'intermediate' ? 'bg-yellow-500 text-white' : 'bg-white/10 text-slate-400 hover:bg-white/20'}`}
                     >
                       Bot Medio
                     </button>
                     <button 
                       onClick={() => setCreateBotLevel(createBotLevel === 'advanced' ? null : 'advanced')}
-                      className={`px-2 py-1 rounded text-[8px] font-black uppercase transition-colors ${createBotLevel === 'advanced' ? 'bg-red-500 text-white' : 'bg-white/10 text-slate-400 hover:bg-white/20'}`}
+                      className={`px-2 py-1 rounded text-[7px] sm:text-[8px] font-black uppercase transition-colors ${createBotLevel === 'advanced' ? 'bg-red-500 text-white' : 'bg-white/10 text-slate-400 hover:bg-white/20'}`}
                     >
                       Bot Difícil
                     </button>
@@ -3003,40 +3081,40 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
               </div>
             </div>
 
-            <div className="space-y-6">
-              <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
-                <h3 className="text-white font-black uppercase text-xs sm:text-sm tracking-widest opacity-60 ml-1">Salas Disponibles</h3>
+            <div className="space-y-4 sm:space-y-6">
+              <div className="flex flex-col sm:flex-row justify-between items-center gap-3 sm:gap-4">
+                <h3 className="text-white font-black uppercase text-[10px] sm:text-sm tracking-widest opacity-60 ml-1">Salas Disponibles</h3>
                 <div className="relative w-full sm:w-64">
                   <input 
                     type="text"
                     placeholder="Buscar por ID de sala..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full bg-slate-950 border border-white/10 rounded-xl px-4 py-2 text-white font-bold text-[10px] focus:border-orange-500/50 outline-none transition-all"
+                    className="w-full bg-slate-950 border border-white/10 rounded-xl px-4 py-2 text-white font-bold text-[9px] sm:text-[10px] focus:border-orange-500/50 outline-none transition-all"
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 opacity-40">🔍</span>
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 opacity-40 text-xs">🔍</span>
                 </div>
               </div>
               {rooms.filter(r => r.id.toLowerCase().includes(searchTerm.toLowerCase())).length === 0 ? (
-                <div className="bg-white/5 rounded-3xl py-12 border border-dashed border-white/10">
-                  <p className="text-slate-500 text-center font-bold uppercase text-[10px] tracking-widest">No hay salas que coincidan</p>
+                <div className="bg-white/5 rounded-2xl sm:rounded-3xl py-8 sm:py-12 border border-dashed border-white/10">
+                  <p className="text-slate-500 text-center font-bold uppercase text-[9px] sm:text-[10px] tracking-widest">No hay salas que coincidan</p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
                   {rooms.filter(r => r.id.toLowerCase().includes(searchTerm.toLowerCase())).map(room => (
-                    <div key={room.id} className="bg-white/5 hover:bg-white/[0.08] p-5 rounded-3xl border border-white/5 flex flex-col sm:flex-row justify-between items-center gap-6 transition-all group">
+                    <div key={room.id} className="bg-white/5 hover:bg-white/[0.08] p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-white/5 flex flex-col sm:flex-row justify-between items-center gap-4 sm:gap-6 transition-all group">
                       <div className="flex-grow text-center sm:text-left">
-                        <div className="flex items-center justify-center sm:justify-start gap-3 mb-2">
-                          <p className="text-white font-black uppercase text-sm tracking-tight">{room.bet_amount === 0 ? 'DEMO' : `${room.bet_amount} 💎`}</p>
+                        <div className="flex items-center justify-center sm:justify-start gap-2 sm:gap-3 mb-1.5 sm:mb-2">
+                          <p className="text-white font-black uppercase text-xs sm:text-sm tracking-tight">{room.bet_amount === 0 ? 'DEMO' : `${room.bet_amount} 💎`}</p>
                           <span className="w-1 h-1 rounded-full bg-white/20" />
-                          <p className="text-orange-400 font-black text-xs uppercase">
+                          <p className="text-orange-400 font-black text-[10px] sm:text-xs uppercase">
                             {room.total_pot === 0 ? 'Pozo: DEMO' : `Pozo: ${room.total_pot} 💎`}
                             {room.total_pot > 0 && <span className="text-green-500 ml-1">≈ ${(room.total_pot * 0.25).toFixed(2)} USD</span>}
                           </p>
                         </div>
-                        <div className="flex flex-wrap justify-center sm:justify-start gap-1.5">
+                        <div className="flex flex-wrap justify-center sm:justify-start gap-1">
                           {room.game_players?.map((p: any, idx: number) => (
-                            <span key={idx} className="text-[7px] bg-white/10 px-2 py-1 rounded-lg text-slate-400 font-black uppercase tracking-tighter">
+                            <span key={idx} className="text-[6px] sm:text-[7px] bg-white/10 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg text-slate-400 font-black uppercase tracking-tighter">
                               {p.profiles?.full_name?.split(' ')[0]}
                             </span>
                           ))}
@@ -3046,14 +3124,14 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                         {room.creator_id === user?.id && (
                           <button 
                             onClick={() => deleteRoom(room.id, room.bet_amount)}
-                            className="flex-1 sm:flex-none bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white px-4 py-2.5 rounded-xl font-black text-[9px] uppercase tracking-widest border border-red-500/20 transition-all"
+                            className="flex-1 sm:flex-none bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl font-black text-[8px] sm:text-[9px] uppercase tracking-widest border border-red-500/20 transition-all"
                           >
                             Eliminar
                           </button>
                         )}
                         <button 
                           onClick={() => joinRoom(room)}
-                          className="flex-1 sm:flex-none bg-blue-600 hover:bg-blue-500 text-white px-6 py-2.5 rounded-xl font-black text-[9px] uppercase tracking-widest transition-all shadow-lg shadow-blue-900/20"
+                          className="flex-1 sm:flex-none bg-blue-600 hover:bg-blue-500 text-white px-4 sm:px-6 py-2 sm:py-2.5 rounded-xl font-black text-[8px] sm:text-[9px] uppercase tracking-widest transition-all shadow-lg shadow-blue-900/20"
                         >
                           {room.game_players?.some((p: any) => p.user_id === user?.id) ? 'Entrar' : 'Unirse'}
                         </button>
@@ -3064,18 +3142,18 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
               )}
             </div>
 
-            <div className="bg-white/5 p-6 sm:p-8 rounded-3xl border border-white/5">
-              <h3 className="text-yellow-400 font-black uppercase text-xs sm:text-sm mb-6 text-center tracking-[0.2em] opacity-80">🏆 Ranking Global</h3>
-              <div className="space-y-3">
+            <div className="bg-white/5 p-4 sm:p-8 rounded-2xl sm:rounded-3xl border border-white/5">
+              <h3 className="text-yellow-400 font-black uppercase text-[10px] sm:text-sm mb-4 sm:mb-6 text-center tracking-[0.2em] opacity-80">🏆 Ranking Global</h3>
+              <div className="space-y-2 sm:space-y-3">
                 {ranking.map((player, i) => (
-                  <div key={i} className="flex justify-between items-center bg-black/20 p-4 rounded-2xl border border-white/[0.02] hover:bg-black/30 transition-all">
-                    <div className="flex items-center gap-4">
-                      <span className={`w-8 h-8 flex items-center justify-center rounded-full font-black text-xs ${i === 0 ? 'bg-yellow-400 text-black' : i === 1 ? 'bg-slate-300 text-black' : i === 2 ? 'bg-orange-400 text-black' : 'text-slate-500'}`}>
+                  <div key={i} className="flex justify-between items-center bg-black/20 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-white/[0.02] hover:bg-black/30 transition-all">
+                    <div className="flex items-center gap-3 sm:gap-4">
+                      <span className={`w-6 h-6 sm:w-8 sm:h-8 flex items-center justify-center rounded-full font-black text-[10px] sm:text-xs ${i === 0 ? 'bg-yellow-400 text-black' : i === 1 ? 'bg-slate-300 text-black' : i === 2 ? 'bg-orange-400 text-black' : 'text-slate-500'}`}>
                         {i + 1}
                       </span>
-                      <span className="text-white font-black text-xs uppercase tracking-tight">{player.full_name}</span>
+                      <span className="text-white font-black text-[10px] sm:text-xs uppercase tracking-tight">{player.full_name}</span>
                     </div>
-                    <span className="text-yellow-400/80 font-black text-[10px] uppercase tracking-widest">{player.sums_wins} Wins</span>
+                    <span className="text-yellow-400/80 font-black text-[8px] sm:text-[10px] uppercase tracking-widest">{player.sums_wins} Wins</span>
                   </div>
                 ))}
               </div>
@@ -3090,61 +3168,61 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
         )}
 
         {gameState === 'waiting' && (
-          <div className="flex flex-col items-center gap-8 py-8 sm:py-12 w-full">
+          <div className="flex flex-col items-center gap-6 sm:gap-8 py-6 sm:py-12 w-full">
             <div className="text-center">
-              <span className="text-slate-500 font-black uppercase text-[9px] tracking-[0.4em] opacity-40">Área: Sala de Espera y Preparación</span>
+              <span className="text-slate-500 font-black uppercase text-[8px] sm:text-[9px] tracking-[0.4em] opacity-40">Área: Sala de Espera y Preparación</span>
             </div>
-            <div className="text-center space-y-3">
-              <h3 className="text-3xl sm:text-5xl font-black text-white uppercase italic tracking-tighter">Preparados</h3>
-              <p className="text-orange-400 font-bold uppercase tracking-[0.3em] text-[9px] sm:text-[11px] opacity-80">Esperando el inicio del desafío</p>
+            <div className="text-center space-y-2 sm:space-y-3">
+              <h3 className="text-2xl sm:text-5xl font-black text-white uppercase italic tracking-tighter">Preparados</h3>
+              <p className="text-orange-400 font-bold uppercase tracking-[0.3em] text-[8px] sm:text-[11px] opacity-80">Esperando el inicio del desafío</p>
             </div>
 
-            <div className="w-full max-w-md bg-white/5 p-6 sm:p-8 rounded-[2rem] border border-white/5 space-y-6">
-              <div className="flex justify-between items-center border-b border-white/10 pb-5">
+            <div className="w-full max-w-md bg-white/5 p-5 sm:p-8 rounded-[1.5rem] sm:rounded-[2rem] border border-white/5 space-y-4 sm:space-y-6">
+              <div className="flex justify-between items-center border-b border-white/10 pb-4 sm:pb-5">
                 <div className="flex flex-col">
-                  <span className="text-slate-500 font-black uppercase text-[9px] tracking-widest">ID de Sala</span>
+                  <span className="text-slate-500 font-black uppercase text-[8px] sm:text-[9px] tracking-widest">ID de Sala</span>
                   <div className="flex items-center gap-2">
-                    <span className="text-white font-mono text-[10px] opacity-60">{activeRoom?.id}</span>
+                    <span className="text-white font-mono text-[9px] sm:text-[10px] opacity-60">{activeRoom?.id}</span>
                     <button 
                       onClick={() => copyRoomId(activeRoom?.id)}
-                      className="text-orange-500 hover:text-orange-400 transition-colors text-[10px] font-black uppercase tracking-tighter"
+                      className="text-orange-500 hover:text-orange-400 transition-colors text-[9px] sm:text-[10px] font-black uppercase tracking-tighter"
                     >
                       {isIdCopied ? '¡Copiado!' : 'Copiar ID'}
                     </button>
                   </div>
                 </div>
                 <div className="flex flex-col items-end">
-                  <span className="text-slate-500 font-black uppercase text-[9px] tracking-widest">Jugadores</span>
-                  <span className="text-white font-black text-xl">{players.length}</span>
+                  <span className="text-slate-500 font-black uppercase text-[8px] sm:text-[9px] tracking-widest">Jugadores</span>
+                  <span className="text-white font-black text-lg sm:text-xl">{players.length}</span>
                 </div>
               </div>
-              <div className="space-y-3">
+              <div className="space-y-2 sm:space-y-3">
                 {players.map((p, i) => (
-                  <div key={i} className="flex justify-between items-center bg-white/5 p-4 rounded-2xl border border-white/[0.02]">
-                    <span className="text-white font-black text-xs uppercase tracking-tight">{p.profiles?.full_name}</span>
-                    <span className="text-orange-500 font-black text-xs">{p.bet_amount === 0 ? 'DEMO' : `${p.bet_amount} 💎`}</span>
+                  <div key={i} className="flex justify-between items-center bg-white/5 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-white/[0.02]">
+                    <span className="text-white font-black text-[10px] sm:text-xs uppercase tracking-tight">{p.profiles?.full_name}</span>
+                    <span className="text-orange-500 font-black text-[10px] sm:text-xs">{p.bet_amount === 0 ? 'DEMO' : `${p.bet_amount} 💎`}</span>
                   </div>
                 ))}
               </div>
-              <div className="pt-4 flex flex-col gap-1">
+              <div className="pt-3 sm:pt-4 flex flex-col gap-1">
                 <div className="flex justify-between items-center">
-                  <span className="text-yellow-400/80 font-black uppercase text-[10px] tracking-widest">Pozo Total</span>
-                  <span className="text-3xl font-black text-white tracking-tighter">{activeRoom?.total_pot === 0 ? 'DEMO' : `${activeRoom?.total_pot} 💎`}</span>
+                  <span className="text-yellow-400/80 font-black uppercase text-[9px] sm:text-[10px] tracking-widest">Pozo Total</span>
+                  <span className="text-2xl sm:text-3xl font-black text-white tracking-tighter">{activeRoom?.total_pot === 0 ? 'DEMO' : `${activeRoom?.total_pot} 💎`}</span>
                 </div>
                 {activeRoom?.total_pot > 0 && (
                   <div className="flex justify-end">
-                    <span className="text-green-500 font-black text-xs tracking-widest uppercase">≈ ${((activeRoom?.total_pot || 0) * 0.25).toFixed(2)} USD</span>
+                    <span className="text-green-500 font-black text-[10px] sm:text-xs tracking-widest uppercase">≈ ${((activeRoom?.total_pot || 0) * 0.25).toFixed(2)} USD</span>
                   </div>
                 )}
               </div>
             </div>
 
-            <div className="flex flex-col gap-6 items-center w-full max-w-md">
+            <div className="flex flex-col gap-4 sm:gap-6 items-center w-full max-w-md">
               {activeRoom.creator_id === user?.id && (
                 <button 
                   onClick={triggerStart}
                   disabled={allDisplayPlayers.length < 2}
-                  className={`w-full bg-green-600 hover:bg-green-500 text-white py-5 rounded-2xl font-black text-xl uppercase tracking-[0.15em] shadow-xl shadow-green-900/20 transition-all active:scale-95 touch-manipulation ${allDisplayPlayers.length >= 2 ? 'animate-pulse' : 'opacity-40 cursor-not-allowed'}`}
+                  className={`w-full bg-green-600 hover:bg-green-500 text-white py-4 sm:py-5 rounded-xl sm:rounded-2xl font-black text-lg sm:text-xl uppercase tracking-[0.15em] shadow-xl shadow-green-900/20 transition-all active:scale-95 touch-manipulation ${allDisplayPlayers.length >= 2 ? 'animate-pulse' : 'opacity-40 cursor-not-allowed'}`}
                 >
                   ¡Comenzar!
                 </button>
@@ -3153,16 +3231,16 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
               {activeRoom.creator_id === user?.id && (
                 <button 
                   onClick={() => deleteRoom(activeRoom.id, activeRoom.bet_amount)}
-                  className="text-red-500/60 font-black uppercase text-[9px] tracking-widest hover:text-red-500 transition-colors"
+                  className="text-red-500/60 font-black uppercase text-[8px] sm:text-[9px] tracking-widest hover:text-red-500 transition-colors"
                 >
                   Cancelar Sala
                 </button>
               )}
 
               {allDisplayPlayers.length < 2 && (
-                <div className="flex flex-col items-center gap-4 mt-4">
-                  <div className="w-10 h-10 border-2 border-orange-500/30 border-t-orange-500 rounded-full animate-spin" />
-                  <p className="text-slate-500 font-black uppercase text-[9px] tracking-[0.2em]">Buscando oponentes</p>
+                <div className="flex flex-col items-center gap-3 sm:gap-4 mt-2 sm:mt-4">
+                  <div className="w-8 h-8 sm:w-10 sm:h-10 border-2 border-orange-500/30 border-t-orange-500 rounded-full animate-spin" />
+                  <p className="text-slate-500 font-black uppercase text-[8px] sm:text-[9px] tracking-[0.2em]">Buscando oponentes</p>
                 </div>
               )}
             </div>
@@ -3170,25 +3248,25 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
         )}
 
         {gameState === 'playing' && (
-          <div className="flex flex-col items-center gap-8 py-8 w-full relative">
+          <div className="flex flex-col items-center gap-6 sm:gap-8 py-4 sm:py-8 w-full relative">
             <VideoChat roomId={activeRoom.id} userId={user.id} isBackground={true} />
-            <div className="relative z-10 flex flex-col items-center gap-8 w-full">
+            <div className="relative z-10 flex flex-col items-center gap-4 sm:gap-8 w-full">
               <div className="text-center">
-                <span className="text-slate-500 font-black uppercase text-[9px] tracking-[0.4em] opacity-40">Área: Campo de Batalla Mental</span>
+                <span className="text-slate-500 font-black uppercase text-[8px] sm:text-[9px] tracking-[0.4em] opacity-40">Área: Campo de Batalla Mental</span>
               </div>
               {/* Live Scoreboard */}
-            <div className="w-full grid grid-cols-1 sm:grid-cols-4 gap-4 mb-4">
+            <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4 mb-2 sm:mb-4">
               {allDisplayPlayers.map((p, i) => {
                 const isWinner = winnerName === p.profiles?.full_name;
                 return (
                   <div key={i} className="flex flex-col items-center">
                     {/* Progress Column */}
-                    <div className="w-full max-w-[60px] flex flex-col-reverse gap-1 mb-3 relative">
+                    <div className="w-full max-w-[40px] sm:max-w-[60px] flex flex-col-reverse gap-0.5 sm:gap-1 mb-2 sm:mb-3 relative">
                       {isWinner && (
                         <motion.div 
                           initial={{ y: 20, opacity: 0 }}
                           animate={{ y: 0, opacity: 1 }}
-                          className="absolute -top-10 left-1/2 -translate-x-1/2 text-3xl z-20"
+                          className="absolute -top-8 sm:-top-10 left-1/2 -translate-x-1/2 text-2xl sm:text-3xl z-20"
                         >
                           🏆
                         </motion.div>
@@ -3198,9 +3276,9 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                         return (
                           <div 
                             key={idx}
-                            className={`w-full h-4 rounded-md border border-white/5 flex items-center justify-center text-[8px] font-black transition-all duration-500 ${
-                              res === true ? 'bg-green-500 shadow-[0_0_15px_rgba(34,197,94,0.4)] text-white' :
-                              res === false ? 'bg-red-500 shadow-[0_0_15px_rgba(239,68,68,0.4)] text-white' :
+                            className={`w-full h-3 sm:h-4 rounded-sm sm:rounded-md border border-white/5 flex items-center justify-center text-[6px] sm:text-[8px] font-black transition-all duration-500 ${
+                              res === true ? 'bg-green-500 shadow-[0_0_10px_rgba(34,197,94,0.4)] text-white' :
+                              res === false ? 'bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.4)] text-white' :
                               'bg-slate-900/90 text-slate-700'
                             }`}
                           >
@@ -3210,32 +3288,32 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                       })}
                     </div>
 
-                    <div className={`w-full p-3 rounded-xl border transition-all duration-300 ${p.user_id === user?.id ? 'bg-orange-500/20 border-orange-500 shadow-[0_0_20px_rgba(249,115,22,0.2)]' : 'bg-slate-800/50 border-white/10'}`}>
-                      <p className="text-[8px] font-black text-slate-400 uppercase truncate">{p.profiles?.full_name}</p>
-                      <p className="text-xl font-black text-white">{p.score || 0} <span className="text-[10px] text-green-400">CORRECTAS</span></p>
+                    <div className={`w-full p-2 sm:p-3 rounded-lg sm:rounded-xl border transition-all duration-300 ${p.user_id === user?.id ? 'bg-orange-500/20 border-orange-500 shadow-[0_0_15px_rgba(249,115,22,0.2)]' : 'bg-slate-800/50 border-white/10'}`}>
+                      <p className="text-[7px] sm:text-[8px] font-black text-slate-400 uppercase truncate">{p.profiles?.full_name}</p>
+                      <p className="text-base sm:text-xl font-black text-white tabular-nums">{p.score || 0} <span className="text-[8px] sm:text-[10px] text-green-400">CORRECTAS</span></p>
                     </div>
                   </div>
                 );
               })}
             </div>
 
-            <div className="w-full max-w-md bg-white/5 p-4 sm:p-6 rounded-[2rem] shadow-[0_0_30px_rgba(249,115,22,0.15)] relative overflow-hidden">
-              <div className="flex justify-between items-center mb-4">
-                <span className="text-slate-500 font-black uppercase text-[9px] tracking-widest">Pregunta {currentQuestionIndex + 1}/10</span>
-                <span className="text-green-500 font-black uppercase text-[9px] tracking-widest">Aciertos: {correctAnswers}</span>
+            <div className="w-full max-w-md bg-white/5 p-4 sm:p-6 rounded-[1.5rem] sm:rounded-[2rem] shadow-[0_0_30px_rgba(249,115,22,0.15)] relative overflow-hidden">
+              <div className="flex justify-between items-center mb-3 sm:mb-4">
+                <span className="text-slate-500 font-black uppercase text-[8px] sm:text-[9px] tracking-widest">Pregunta {currentQuestionIndex + 1}/10</span>
+                <span className="text-green-500 font-black uppercase text-[8px] sm:text-[9px] tracking-widest">Aciertos: {correctAnswers}</span>
               </div>
 
-              <div className="text-center space-y-4">
+              <div className="text-center space-y-4 sm:space-y-6">
                 <div className="text-4xl sm:text-6xl font-black text-white tabular-nums tracking-tighter">
                   {questions[currentQuestionIndex]?.a} <span className="text-orange-500">+</span> {questions[currentQuestionIndex]?.b}
                 </div>
                 
-                <div className="flex flex-row-reverse justify-center gap-2">
+                <div className="flex flex-row-reverse justify-center gap-2 sm:gap-3">
                   {questions[currentQuestionIndex]?.options?.map((option: number, idx: number) => (
                     <button
                       key={idx}
                       onClick={() => handleOptionClick(option)}
-                      className="flex-1 max-w-[80px] bg-white/5 hover:bg-white/10 text-white py-2 rounded-xl font-bold text-lg sm:text-xl transition-colors border border-white/10 hover:border-orange-500/50 shadow-sm"
+                      className="flex-1 max-w-[70px] sm:max-w-[100px] bg-white/5 hover:bg-white/10 text-white py-3 sm:py-4 rounded-xl sm:rounded-2xl font-black text-xl sm:text-2xl transition-all border border-white/10 hover:border-orange-500/50 shadow-sm active:scale-95 touch-manipulation"
                     >
                       {option}
                     </button>
@@ -3252,10 +3330,10 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
             <motion.div 
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="flex flex-col items-center gap-6 py-10 w-full max-w-sm bg-slate-900/95 backdrop-blur-xl rounded-[2rem] border border-orange-500/20 shadow-2xl relative overflow-hidden"
+              className="flex flex-col items-center gap-4 sm:gap-6 py-8 sm:py-10 w-full max-w-sm bg-slate-900/95 backdrop-blur-xl rounded-[1.5rem] sm:rounded-[2rem] border border-orange-500/20 shadow-2xl relative overflow-hidden"
             >
               <div className="text-center">
-                <span className="text-slate-500 font-black uppercase text-[8px] tracking-[0.4em] opacity-40">Resultados Finales</span>
+                <span className="text-slate-500 font-black uppercase text-[7px] sm:text-[8px] tracking-[0.4em] opacity-40">Resultados Finales</span>
               </div>
 
               {winnerName && (
@@ -3264,23 +3342,23 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                   animate={{ y: 0, opacity: 1 }}
                   className="text-center"
                 >
-                  <div className="inline-flex items-center justify-center w-16 h-16 bg-yellow-400/10 rounded-full border border-yellow-400/20 mb-3">
-                    <span className="text-3xl">🏆</span>
+                  <div className="inline-flex items-center justify-center w-12 h-12 sm:w-16 sm:h-16 bg-yellow-400/10 rounded-full border border-yellow-400/20 mb-2 sm:mb-3">
+                    <span className="text-2xl sm:text-3xl">🏆</span>
                   </div>
-                  <h3 className="text-xs font-black text-yellow-400 uppercase tracking-[0.3em] mb-1">¡GANADOR!</h3>
-                  <p className="text-xl font-black text-white uppercase tracking-tight">{winnerName}</p>
+                  <h3 className="text-[10px] font-black text-yellow-400 uppercase tracking-[0.3em] mb-1">¡GANADOR!</h3>
+                  <p className="text-lg sm:text-xl font-black text-white uppercase tracking-tight">{winnerName}</p>
                 </motion.div>
               )}
 
-              <div className="w-full px-8 space-y-4">
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="bg-white/5 p-4 rounded-xl border border-white/5 text-center">
-                    <span className="text-slate-500 font-bold uppercase text-[7px] tracking-widest block mb-1">Aciertos</span>
-                    <span className="text-2xl font-black text-white">{correctAnswers}</span>
+              <div className="w-full px-6 sm:px-8 space-y-3 sm:space-y-4">
+                <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                  <div className="bg-white/5 p-3 sm:p-4 rounded-xl border border-white/5 text-center">
+                    <span className="text-slate-500 font-bold uppercase text-[6px] sm:text-[7px] tracking-widest block mb-1">Aciertos</span>
+                    <span className="text-xl sm:text-2xl font-black text-white">{correctAnswers}</span>
                   </div>
-                  <div className="bg-white/5 p-4 rounded-xl border border-white/5 text-center">
-                    <span className="text-slate-500 font-bold uppercase text-[7px] tracking-widest block mb-1">Tiempo</span>
-                    <span className="text-2xl font-black text-white">{((gameEndTime - gameStartTime) / 1000).toFixed(1)}s</span>
+                  <div className="bg-white/5 p-3 sm:p-4 rounded-xl border border-white/5 text-center">
+                    <span className="text-slate-500 font-bold uppercase text-[6px] sm:text-[7px] tracking-widest block mb-1">Tiempo</span>
+                    <span className="text-xl sm:text-2xl font-black text-white">{((gameEndTime - gameStartTime) / 1000).toFixed(1)}s</span>
                   </div>
                 </div>
 
@@ -3295,7 +3373,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                           await supabase.from('game_rooms').update({ status: 'waiting' }).eq('id', activeRoom.id);
                         }
                       }}
-                      className="w-full bg-orange-500 hover:bg-orange-600 text-white py-3 rounded-xl font-black uppercase tracking-[0.2em] text-[10px] transition-all active:scale-[0.98]"
+                      className="w-full bg-orange-500 hover:bg-orange-600 text-white py-3 rounded-xl font-black uppercase tracking-[0.2em] text-[9px] sm:text-[10px] transition-all active:scale-[0.98]"
                     >
                       Jugar de Nuevo
                     </button>
@@ -3307,7 +3385,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                       setActiveBotLevel(null);
                       setBotState(null);
                     }}
-                    className="w-full bg-white/5 hover:bg-white/10 text-white py-3 rounded-xl font-black uppercase tracking-[0.2em] text-[10px] transition-all border border-white/5 active:scale-[0.98]"
+                    className="w-full bg-white/5 hover:bg-white/10 text-white py-3 rounded-xl font-black uppercase tracking-[0.2em] text-[9px] sm:text-[10px] transition-all border border-white/5 active:scale-[0.98]"
                   >
                     Ir a Salas Disponibles
                   </button>
@@ -3325,7 +3403,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
               exit={{ scale: 0, opacity: 0 }}
               className="text-center"
             >
-              <span className="text-[12rem] font-black text-orange-500 italic drop-shadow-[0_0_50px_rgba(249,115,22,0.5)]">
+              <span className="text-[8rem] sm:text-[12rem] font-black text-orange-500 italic drop-shadow-[0_0_50px_rgba(249,115,22,0.5)]">
                 {preGameCountdown === 0 ? '¡LISTO!' : preGameCountdown}
               </span>
             </motion.div>
@@ -3347,29 +3425,29 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
               initial={{ scale: 0.9, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.9, y: 20 }}
-              className="bg-slate-900 border border-white/10 rounded-[2.5rem] p-6 sm:p-10 max-w-lg w-full relative shadow-2xl my-auto"
+              className="bg-slate-900 border border-white/10 rounded-[1.5rem] sm:rounded-[2.5rem] p-5 sm:p-10 max-w-lg w-full relative shadow-2xl my-auto"
               onClick={(e) => e.stopPropagation()}
             >
               <button 
                 onClick={() => setShowWithdrawal(false)}
-                className="absolute top-4 right-4 sm:top-6 sm:right-6 text-slate-500 hover:text-white w-8 h-8 sm:w-10 sm:h-10 rounded-full font-black text-lg sm:text-xl transition-colors flex items-center justify-center bg-white/5 z-10"
+                className="absolute top-3 right-3 sm:top-6 sm:right-6 text-slate-500 hover:text-white w-8 h-8 sm:w-10 sm:h-10 rounded-full font-black text-base sm:text-xl transition-colors flex items-center justify-center bg-white/5 z-10"
               >
                 ✕
               </button>
               
-                <div className="text-center mb-8">
-                  <h2 className="text-2xl sm:text-3xl font-black text-white uppercase italic tracking-tighter mb-2">
+                <div className="text-center mb-6 sm:mb-8">
+                  <h2 className="text-xl sm:text-3xl font-black text-white uppercase italic tracking-tighter mb-1 sm:mb-2">
                     Retiro de Diamantes
                   </h2>
                   <div className="flex flex-col items-center gap-1">
-                    <p className="text-green-400 text-[10px] font-black uppercase tracking-[0.2em] opacity-80">
+                    <p className="text-green-400 text-[8px] sm:text-[10px] font-black uppercase tracking-[0.2em] opacity-80">
                       Cambio: 1 💎 = $0.25 USD
                     </p>
-                    <div className="bg-white/5 px-4 py-2 rounded-xl border border-white/10 mt-2">
-                      <p className="text-white font-black text-[10px] uppercase tracking-widest">
+                    <div className="bg-white/5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl border border-white/10 mt-1 sm:mt-2">
+                      <p className="text-white font-black text-[8px] sm:text-[10px] uppercase tracking-widest">
                         Disponibles: <span className="text-orange-500">{profile?.store_diamonds || 0} 💎</span>
                       </p>
-                      <p className="text-slate-400 font-bold text-[9px] uppercase tracking-widest">
+                      <p className="text-slate-400 font-bold text-[7px] sm:text-[9px] uppercase tracking-widest">
                         Equivalente: <span className="text-green-500">${((profile?.store_diamonds || 0) * 0.25).toFixed(2)} USD</span>
                       </p>
                     </div>
