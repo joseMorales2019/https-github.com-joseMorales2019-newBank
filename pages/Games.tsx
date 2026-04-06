@@ -1265,7 +1265,7 @@ const AINeuralNexus: React.FC<{ user: any; profile: any; setProfile: any; onLogi
 
             <button 
               onClick={startGame}
-              className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 px-8 py-3 rounded-xl font-black text-base sm:text-xl uppercase tracking-tight transition-all shadow-md w-full sm:w-auto"
+              className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 px-8 py-3 rounded-xl font-black text-base sm:text-xl uppercase tracking-tight transition-all shadow-md w-full sm:w-auto touch-manipulation"
             >
               Iniciar Nexus
             </button>
@@ -1293,7 +1293,7 @@ const AINeuralNexus: React.FC<{ user: any; profile: any; setProfile: any; onLogi
 
             <button 
               onClick={startGame}
-              className="bg-white text-slate-950 px-16 py-5 rounded-2xl font-black text-2xl uppercase tracking-tighter hover:bg-cyan-400 transition-all hover:scale-105 active:scale-95"
+              className="bg-white text-slate-950 px-16 py-5 rounded-2xl font-black text-2xl uppercase tracking-tighter hover:bg-cyan-400 transition-all hover:scale-105 active:scale-95 touch-manipulation"
             >
               Reiniciar Nexus (15 💎)
             </button>
@@ -2068,7 +2068,7 @@ const DiamondBattleRoyale: React.FC<{ user: any; profile: any; setProfile: any; 
             </div>
             <button 
               onClick={startGame}
-              className="bg-green-500 text-white px-8 py-3 rounded-xl font-black text-lg sm:text-2xl border border-green-300 shadow-md hover:bg-green-400 active:translate-y-0.5 transition-all w-full sm:w-auto"
+              className="bg-green-500 text-white px-8 py-3 rounded-xl font-black text-lg sm:text-2xl border border-green-300 shadow-md hover:bg-green-400 active:translate-y-0.5 transition-all w-full sm:w-auto touch-manipulation"
             >
               ENTRAR A LA BATALLA
             </button>
@@ -2089,7 +2089,7 @@ const DiamondBattleRoyale: React.FC<{ user: any; profile: any; setProfile: any; 
             </div>
             <button 
               onClick={startGame}
-              className="bg-gradient-to-b from-blue-400 to-blue-600 text-white px-12 py-4 rounded-full font-black text-3xl border-4 border-blue-200 shadow-[0_8px_0_#1e40af] hover:scale-105 active:translate-y-1 active:shadow-none transition-all"
+              className="bg-gradient-to-b from-blue-400 to-blue-600 text-white px-12 py-4 rounded-full font-black text-3xl border-4 border-blue-200 shadow-[0_8px_0_#1e40af] hover:scale-105 active:translate-y-1 active:shadow-none transition-all touch-manipulation"
             >
               REINTENTAR (10 💎)
             </button>
