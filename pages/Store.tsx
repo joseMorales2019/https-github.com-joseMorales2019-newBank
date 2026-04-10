@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../supabase';
 import html2canvas from 'html2canvas';
 
@@ -106,6 +108,52 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
   const hoverTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
   const [purchaseQuantity, setPurchaseQuantity] = useState(1);
   const [cardQuantities, setCardQuantities] = useState<Record<string, number>>({});
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showLoginBanner, setShowLoginBanner] = useState(false);
+  const [showHelpBanner, setShowHelpBanner] = useState(false);
+  const [showSectionInfo, setShowSectionInfo] = useState(true);
+
+  useEffect(() => {
+    if (!user) {
+      const timer = setTimeout(() => setShowLoginBanner(true), 1000);
+      const hideTimer = setTimeout(() => setShowLoginBanner(false), 6000);
+      return () => {
+        clearTimeout(timer);
+        clearTimeout(hideTimer);
+      };
+    }
+  }, [user]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setShowHelpBanner(true), 2000);
+    const hideTimer = setTimeout(() => setShowHelpBanner(false), 7000);
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(hideTimer);
+    };
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setShowSectionInfo(false), 5000);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const triggerBanner = () => {
+    if (!user) {
+      setShowLoginBanner(true);
+      setTimeout(() => setShowLoginBanner(false), 5000);
+    }
+  };
+
+  const triggerHelpBanner = () => {
+    setShowHelpBanner(true);
+    setTimeout(() => setShowHelpBanner(false), 5000);
+  };
+
+  const filteredProducts = products.filter(product => 
+    product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    product.description.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   const handleWhatsAppShare = async (product: any, qty: number) => {
     const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
@@ -451,6 +499,44 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
       onContextMenu={(e) => e.preventDefault()}
       onDragStart={(e) => e.preventDefault()}
     >
+      <AnimatePresence>
+        {!user && showLoginBanner && (
+          <motion.div 
+            initial={{ y: -150 }}
+            animate={{ y: 64 }}
+            exit={{ y: -150 }}
+            transition={{ type: 'spring', damping: 25, stiffness: 120 }}
+            className="fixed top-0 left-0 w-full z-30 bg-gradient-to-r from-blue-600 to-indigo-700 p-4 sm:p-6 shadow-2xl border-b border-white/20 flex flex-col md:flex-row items-center justify-center gap-4 text-center md:text-left"
+          >
+            <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10 pointer-events-none"></div>
+            <div className="relative z-10">
+              <h3 className="text-xs sm:text-sm font-bold text-white mb-0.5">
+                ¡Hola! Para poder comprar o guardar productos en tu lista de deseos, solo necesitas crear una cuenta o iniciar sesión como INVITADO
+              </h3>
+              <p className="text-blue-100 text-[8px] font-black uppercase tracking-widest opacity-80">
+                Haz clic aquí y en segundos estarás listo:
+              </p>
+            </div>
+            <Link 
+              to="/register?type=invitado" 
+              className="relative z-10 whitespace-nowrap bg-white text-blue-600 px-5 py-2 rounded-xl font-black uppercase text-[9px] tracking-widest shadow-xl hover:bg-blue-50 transition-all transform active:scale-95"
+            >
+              Crear cuenta o iniciar sesión
+            </Link>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Trigger invisible en la esquina inferior del menú (top-16) */}
+      {!user && (
+        <div 
+          onClick={triggerBanner}
+          className="fixed top-12 left-0 w-16 h-8 z-[45] cursor-pointer pointer-events-auto"
+          title="Ayuda de inicio de sesión"
+        >
+        </div>
+      )}
+
       {notification && (
         <div className={`fixed top-20 left-1/2 -translate-x-1/2 z-[100] w-full max-w-md p-4 rounded-2xl shadow-2xl border animate-bounce-short ${notification.type === 'success' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
           <div className="flex items-center gap-3">
@@ -684,11 +770,7 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
                 {hoveredProduct.description}
               </p>
 
-              <div className="grid grid-cols-2 gap-3 mb-4">
-                <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
-                  <span className="block text-[7px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Disponibilidad</span>
-                  <span className="text-xs font-bold text-slate-700">{hoveredProduct.stock} Unidades</span>
-                </div>
+              <div className="grid grid-cols-1 gap-3 mb-4">
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
                   <span className="block text-[7px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Estado</span>
                   <span className={`text-xs font-bold ${hoveredProduct.stock > 0 ? 'text-green-600' : 'text-red-600'}`}>
@@ -734,28 +816,92 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
       {/* SECCIÓN DE PRODUCTOS PROPIOS */}
       <div className="mt-12">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-          <h2 className="text-2xl font-black text-slate-900 uppercase italic tracking-tighter flex items-center gap-2">
-            🛒 Nuevos Productos
-          </h2>
-          <div className="flex flex-col items-end gap-2">
-            <div className="flex items-center gap-3 bg-blue-50 p-3 rounded-xl border border-blue-100">
-              <p className="text-[10px] sm:text-xs font-bold text-blue-800 leading-tight">
-                Si tienes problemas para pagar en linea puedes escribirme a mi WhatsApp para brindarte asistencia.
-              </p>
-              <button 
-                onClick={() => window.open('https://wa.me/50370914941?text=Hola,%20necesito%20asistencia%20con%20mi%20pago%20en%20linea.', '_blank')}
-                className="whitespace-nowrap px-3 py-1.5 bg-green-500 text-white text-[9px] font-black uppercase tracking-widest rounded-lg hover:bg-green-600 transition-colors shadow-sm"
+          <AnimatePresence>
+            {showSectionInfo && (
+              <motion.h2 
+                initial={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0, marginBottom: 0, overflow: 'hidden' }}
+                transition={{ duration: 0.5 }}
+                className="text-2xl font-black text-slate-900 uppercase italic tracking-tighter flex items-center gap-2"
               >
-                Clic aqui para ayuda
-              </button>
+                🛒 Nuevos Productos
+              </motion.h2>
+            )}
+          </AnimatePresence>
+          
+          {/* Buscador Interactivo */}
+          <div className="relative w-full md:w-72 group">
+            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+              <svg className="w-4 h-4 text-slate-400 group-focus-within:text-blue-500 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
             </div>
-            <p className="text-[9px] sm:text-[10px] font-black text-slate-500 uppercase tracking-widest italic">
-              Los productos se entregan personalmente en menos de 15 días, ademas contamos con facilidades de pago.
-            </p>
+            <input 
+              type="text"
+              placeholder="Buscar productos..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full bg-white border-2 border-slate-100 rounded-2xl py-2.5 pl-11 pr-4 text-xs font-bold text-slate-700 outline-none focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/5 transition-all shadow-sm placeholder:text-slate-400"
+            />
+            {searchQuery && (
+              <button 
+                onClick={() => setSearchQuery('')}
+                className="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-400 hover:text-slate-600"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-col items-end gap-2 relative">
+            <AnimatePresence>
+              {showHelpBanner && (
+                <motion.div 
+                  initial={{ opacity: 0, x: -20, scale: 0.95 }}
+                  animate={{ opacity: 1, x: 0, scale: 1 }}
+                  exit={{ opacity: 0, x: -20, scale: 0.95 }}
+                  className="flex items-center gap-3 bg-blue-50 p-3 rounded-xl border border-blue-100 shadow-lg z-10"
+                >
+                  <p className="text-[10px] sm:text-xs font-bold text-blue-800 leading-tight">
+                    Si tienes problemas para pagar en linea puedes escribirme a mi WhatsApp para brindarte asistencia.
+                  </p>
+                  <button 
+                    onClick={() => window.open('https://wa.me/50370914941?text=Hola,%20necesito%20asistencia%20con%20mi%20pago%20en%20linea.', '_blank')}
+                    className="whitespace-nowrap px-3 py-1.5 bg-green-500 text-white text-[9px] font-black uppercase tracking-widest rounded-lg hover:bg-green-600 transition-colors shadow-sm"
+                  >
+                    Clic aqui para ayuda
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {!showHelpBanner && (
+              <div 
+                onClick={triggerHelpBanner}
+                className="absolute top-0 right-0 w-12 h-12 cursor-pointer z-20"
+                title="Ayuda de pago"
+              >
+              </div>
+            )}
+            
+            <AnimatePresence>
+              {showSectionInfo && (
+                <motion.p 
+                  initial={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0, overflow: 'hidden' }}
+                  transition={{ duration: 0.5 }}
+                  className="text-[9px] sm:text-[10px] font-black text-slate-500 uppercase tracking-widest italic"
+                >
+                  Los productos se entregan personalmente en menos de 15 días, ademas contamos con facilidades de pago.
+                </motion.p>
+              )}
+            </AnimatePresence>
           </div>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
-          {products.map(product => (
+          {filteredProducts.map(product => (
             <div 
               key={product.id} 
               id={`product-card-${product.id}`}
@@ -785,7 +931,6 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
                 
                 <div className="mt-auto pt-2 border-t border-slate-50">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-[8px] font-bold uppercase text-slate-300 tracking-wider">Stock: {product.stock}</span>
                   </div>
 
                   {product.stock > 0 ? (

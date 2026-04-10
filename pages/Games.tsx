@@ -813,7 +813,9 @@ const Games: React.FC<{ user: any }> = ({ user }) => {
           </button>
         </div>
 
-        <CompetitiveSumsGame user={user} profile={profile} setProfile={setProfile} setNotification={setNotification} setShowLoginModal={setShowLoginModal} />
+        {currentGame === 'competitive-sums' && (
+          <CompetitiveSumsGame user={user} profile={profile} setProfile={setProfile} setNotification={setNotification} setShowLoginModal={setShowLoginModal} />
+        )}
       </div>
 
       {/* Login Required Modal */}

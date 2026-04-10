@@ -44,9 +44,9 @@ async function startServer() {
 
   app.use(hpp());
 
-  // SQL Injection Detection Middleware
+  // SQL Injection Detection Middleware - Refined to prevent false positives
   const sqlInjectionDetector = (req: express.Request, res: express.Response, next: express.NextFunction) => {
-    const sqlPattern = /(([^\w\s])|(\b(select|update|and|or|delete|insert|trancate|char|into|substr|ascii|declare|exec|count|master|into|drop|execute)\b))/i;
+    const sqlPattern = /\b(drop\s+table|truncate\s+table|delete\s+from|insert\s+into|shutdown|xp_cmdshell)\b/i;
     const check = (value: any): boolean => {
       if (typeof value === 'string') {
         return sqlPattern.test(value);
