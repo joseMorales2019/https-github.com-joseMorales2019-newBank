@@ -791,7 +791,8 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
                     <button 
                       onClick={() => {
                         const message = encodeURIComponent(`Hola, me interesa el producto: ${hoveredProduct.name} (Cantidad: ${purchaseQuantity})`);
-                        window.open(`https://wa.me/50370914941?text=${message}`, '_blank');
+                        const waNumber = hoveredProduct.whatsapp_number || '50370914941';
+                        window.open(`https://wa.me/${waNumber}?text=${message}`, '_blank');
                       }}
                       className="w-full py-3 bg-green-500 text-white rounded-xl font-black uppercase text-[10px] tracking-[0.15em] shadow-lg shadow-green-100 hover:bg-green-600 transition-all flex items-center justify-center gap-2"
                     >

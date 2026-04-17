@@ -101,6 +101,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
     stock: 0,
     price: 0,
     wompi_link: '',
+    whatsapp_number: '50370914941',
     is_visible: true,
     image_urls: ['', '', '', '']
   });
@@ -553,7 +554,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
       if (error) throw error;
       alert("Producto creado exitosamente.");
       setNewProduct({
-        name: '', description: '', stock: 0, price: 0, wompi_link: '', is_visible: true, image_urls: ['', '', '', '']
+        name: '', description: '', stock: 0, price: 0, wompi_link: '', whatsapp_number: '50370914941', is_visible: true, image_urls: ['', '', '', '']
       });
       fetchAdminData();
     } catch (err) {
@@ -1436,6 +1437,17 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                     className="w-full p-3 rounded-xl border font-bold text-xs"
                     value={editingProduct ? editingProduct.wompi_link : newProduct.wompi_link}
                     onChange={e => editingProduct ? setEditingProduct({...editingProduct, wompi_link: e.target.value}) : setNewProduct({...newProduct, wompi_link: e.target.value})}
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 mb-1 block">WhatsApp de Consulta</label>
+                  <input 
+                    type="text" 
+                    placeholder="50370914941"
+                    className="w-full p-3 rounded-xl border font-bold text-xs"
+                    value={editingProduct ? (editingProduct.whatsapp_number || '50370914941') : newProduct.whatsapp_number}
+                    onChange={e => editingProduct ? setEditingProduct({...editingProduct, whatsapp_number: e.target.value}) : setNewProduct({...newProduct, whatsapp_number: e.target.value})}
                   />
                 </div>
 
