@@ -108,20 +108,20 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
 
   // Definición de enlaces con lógica de roles basada en el prompt
   const navLinks = [
-    { to: "/", label: "Inicio", icon: "🏠", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE'] },
-    { to: "/gallery", label: "Galería", icon: "🖼️", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE'] },
+    { to: "/", label: "Inicio", icon: "🏠", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'aliado'] },
+    { to: "/gallery", label: "Galería", icon: "🖼️", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE', 'aliado'] },
     { to: "/feedback-requests", label: "Feedback", icon: "📝", roles: ['admin', 'especialista'] },
     { to: "/help-requests", label: "Ayúdame", icon: "📄", roles: ['admin', 'ayudame', 'especialista'] },
-    { to: "/store", label: "Tienda", icon: "💎", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'ayudame'] },
-    { to: "/games", label: "Juegos", icon: "🎰", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'ayudame', 'creditos'] },
+    { to: "/store", label: "Tienda", icon: "💎", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'ayudame', 'aliado'] },
+    { to: "/games", label: "Juegos", icon: "🎰", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'ayudame', 'creditos', 'aliado'] },
     { to: "/morosos", label: "Lista pública", icon: "📋", roles: ['admin'] },
-    { to: "/comunidad", label: "Validaciones", icon: "🤝", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE'] },
+    { to: "/comunidad", label: "Validaciones", icon: "🤝", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE', 'aliado'] },
     { to: "/projects", label: "mis proyectos", icon: "🚀", roles: ['admin', 'estudiante'] },
     { to: "/apply", label: "Pedido", icon: "💸", roles: ['admin', 'creditos'] },
     { to: "/ahorros", label: "Mis Ahorros", icon: "💰", roles: ['admin', 'MYPE', 'creditos'] },
     { to: "/payments", label: "Mis Pagos", icon: "💳", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE', 'creditos'] },
-    { to: "/profile", label: "Mi Perfil", icon: "👤", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'creditos'] },
-    { to: "/payment-requests", label: "Cobros", icon: "💸", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE', 'jugador'] },
+    { to: "/profile", label: "Mi Perfil", icon: "👤", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'creditos', 'aliado'] },
+    { to: "/payment-requests", label: "Cobros", icon: "💸", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE', 'jugador', 'aliado'] },
     { to: "/admin", label: "Admin", icon: "⚙️", roles: ['admin'] }
   ].filter(link => {
     if (!user) return link.to === "/" || link.to === "/games";

@@ -19,7 +19,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
   const [searchParams] = useSearchParams();
   
   // Perfil y Selección
-  const [profileType, setProfileType] = useState<'invitado' | 'estudiante' | 'especialista' | 'inversionista' | 'jugador' | 'ayudame' | 'creditos' | null>(
+  const [profileType, setProfileType] = useState<'invitado' | 'estudiante' | 'especialista' | 'inversionista' | 'jugador' | 'aliado' | 'ayudame' | 'creditos' | null>(
     (searchParams.get('type') as any) || 'invitado'
   );
   const [hoveredType, setHoveredType] = useState<string | null>(null);
@@ -30,6 +30,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
     especialista: " Registrate como especialista si buscas generar ingresos corrigiendo trabajos y brindando tus conocimientos a otras personas",
     inversionista: "Registrate como inversionista si buscas talento salvadoreña y quieres apoyar sus proyectos",
     jugador: "Registrate como jugador si te sientes con suerte y quieres ganar dinero",
+    aliado: "Regístrate como Aliado si quieres colaborar con NewBank y fortalecer nuestra comunidad",
     ayudame: "Clic aquí si quieres que nuestro equipo te ayude en trabajos específicos",
     creditos: "Regístrate aquí si buscas financiamiento y microcréditos para tus proyectos"
   };
@@ -108,7 +109,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
     validateFullName(formData.fullName) &&
     validateEmail(formData.email) &&
     formData.password.length >= 4 &&
-    ((profileType === 'invitado' || profileType === 'jugador' || profileType === 'ayudame')
+    ((profileType === 'invitado' || profileType === 'jugador' || profileType === 'aliado' || profileType === 'ayudame')
       ? true
       : (validatePhone(formData.phone) &&
          (profileType === 'especialista' ? specialistData.professional_title.trim().length > 0 : true))
@@ -116,7 +117,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
 
   useEffect(() => {
     let score = 0;
-    if ((profileType === 'invitado' || profileType === 'jugador' || profileType === 'ayudame') && validateFullName(formData.fullName) && validateEmail(formData.email) && formData.password.length >= 4) {
+    if ((profileType === 'invitado' || profileType === 'jugador' || profileType === 'aliado' || profileType === 'ayudame') && validateFullName(formData.fullName) && validateEmail(formData.email) && formData.password.length >= 4) {
       score = 300;
     } else {
       if (step > 4) {
@@ -254,7 +255,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
       let duiUrl = null;
       let profileImageUrl = null;
 
-      if (profileType !== 'invitado' && profileType !== 'jugador' && profileType !== 'ayudame') {
+      if (profileType !== 'invitado' && profileType !== 'jugador' && profileType !== 'aliado' && profileType !== 'ayudame') {
         const selfiePath = `${formData.email}_perfil.webp`;
         await supabase.storage.from('newBankImagesPerfil').upload(selfiePath, base64ToBlob(files.selfie!, 'image/webp'), { upsert: true });
         profileImageUrl = supabase.storage.from('newBankImagesPerfil').getPublicUrl(selfiePath).data.publicUrl;
@@ -274,7 +275,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
       }).select().single();
       if (profErr) throw profErr;
 
-      if (profileType !== 'invitado' && profileType !== 'jugador' && profileType !== 'ayudame') {
+      if (profileType !== 'invitado' && profileType !== 'jugador' && profileType !== 'aliado' && profileType !== 'ayudame') {
         const refsToInsert = foundRefs.filter(ref => ref && !ref.is_invalid).map(ref => ({
           applicant_id: newProfile.id, referrer_id: ref.id, is_trustworthy: false, comments: null 
         }));
@@ -318,9 +319,10 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="space-y-3 mb-6">
                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block ml-1">Selecciona tu perfil:</label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-7 gap-2">
-                  {['invitado', 'estudiante', 'especialista', 'inversionista', 'jugador', 'ayudame', 'creditos'].map(type => {
+                <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-8 gap-2">
+                  {['invitado', 'estudiante', 'especialista', 'inversionista', 'jugador', 'aliado', 'ayudame', 'creditos'].map(type => {
                     const isJugador = type === 'jugador';
+                    const isAliado = type === 'aliado';
                     const isAyudame = type === 'ayudame';
                     const isCreditos = type === 'creditos';
                     const isComingSoon = isAyudame || isCreditos;
@@ -347,6 +349,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                       >
                         <div className={`flex flex-col items-center gap-1 ${isComingSoon ? 'blur-[2px]' : ''}`}>
                           {isJugador && <span className="text-sm">🎮</span>}
+                          {isAliado && <span className="text-sm">🤝</span>}
                           {isAyudame && <span className="text-sm">📄</span>}
                           {isCreditos && <span className="text-sm">💳</span>}
                           <span>{type === 'ayudame' ? 'ayúdame' : type === 'estudiante' ? 'emprendedor' : type}</span>
@@ -399,9 +402,10 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                   {/* Selección de Tipo de Perfil */}
                   <div className="space-y-3">
                     <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block ml-1">Selecciona tu perfil:</label>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-7 gap-2">
-                      {['invitado', 'estudiante', 'especialista', 'inversionista', 'jugador', 'ayudame', 'creditos'].map(type => {
+                    <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-8 gap-2">
+                      {['invitado', 'estudiante', 'especialista', 'inversionista', 'jugador', 'aliado', 'ayudame', 'creditos'].map(type => {
                         const isJugador = type === 'jugador';
+                        const isAliado = type === 'aliado';
                         const isAyudame = type === 'ayudame';
                         const isCreditos = type === 'creditos';
                         const isActive = profileType === type;
@@ -416,7 +420,7 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                               setError('');
                             }}
                             className={`py-3 rounded-xl font-black uppercase text-[10px] border-2 transition-all duration-300 relative overflow-hidden ${
-                              isJugador || isAyudame || isCreditos
+                              isJugador || isAliado || isAyudame || isCreditos
                                 ? isActive
                                   ? 'bg-gradient-to-br from-purple-600 via-blue-600 to-indigo-600 border-transparent text-white shadow-[0_0_25px_rgba(147,51,234,0.6)] scale-105 ring-2 ring-purple-400 ring-offset-2 animate-[pulse_2s_infinite]'
                                   : 'bg-white border-purple-200 text-purple-600 hover:border-purple-400 hover:bg-purple-50 shadow-sm'
@@ -425,11 +429,12 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
                                   : 'bg-slate-50 border-slate-200 text-slate-400 hover:border-blue-400'
                             }`}
                           >
-                            {(isJugador || isAyudame || isCreditos) && (
+                            {(isJugador || isAliado || isAyudame || isCreditos) && (
                               <span className="absolute -top-1 -right-1 bg-yellow-400 text-[8px] px-1 rounded-full animate-pulse text-black">NEW</span>
                             )}
                             <div className="flex flex-col items-center gap-1">
                               {isJugador && <span className="text-sm">🎮</span>}
+                              {isAliado && <span className="text-sm">🤝</span>}
                               {isAyudame && <span className="text-sm">📄</span>}
                               {isCreditos && <span className="text-sm">💳</span>}
                               <span>{type === 'ayudame' ? 'ayúdame' : type}</span>
@@ -643,10 +648,10 @@ const Register: React.FC<RegisterProps> = ({ onRegistered }) => {
 
                   <button 
                     disabled={!isStep1Valid || loading} 
-                    onClick={(profileType === 'invitado' || profileType === 'jugador' || profileType === 'ayudame') ? finalRegister : handleNextStep1} 
+                    onClick={(profileType === 'invitado' || profileType === 'jugador' || profileType === 'aliado' || profileType === 'ayudame') ? finalRegister : handleNextStep1} 
                     className={`w-full py-5 rounded-2xl font-black uppercase text-sm shadow-xl transition active:scale-[0.98] ${isStep1Valid && !loading ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-400'}`}
                   >
-                    {loading ? 'Procesando...' : ((profileType === 'invitado' || profileType === 'jugador' || profileType === 'ayudame') ? 'Crear Usuario' : 'Siguiente: Ubicación')}
+                    {loading ? 'Procesando...' : ((profileType === 'invitado' || profileType === 'jugador' || profileType === 'aliado' || profileType === 'ayudame') ? 'Crear Usuario' : 'Siguiente: Ubicación')}
                   </button>
                 </div>
               )}
