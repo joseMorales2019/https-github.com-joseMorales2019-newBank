@@ -143,14 +143,16 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
               console.error('Error al copiar al portapapeles:', err);
             }
             const message = encodeURIComponent(`Hola, me interesa el producto: ${product.name} (Cantidad: ${qty})`);
-            window.open(`https://wa.me/50370914941?text=${message}`, '_blank');
+            const waNumber = product.whatsapp_number || '50370914941';
+            window.open(`https://wa.me/${waNumber}?text=${message}`, '_blank');
           }
         }, 'image/png');
       }
     } catch (error) {
       console.error('Error capturando la imagen:', error);
       const message = encodeURIComponent(`Hola, me interesa el producto: ${product.name} (Cantidad: ${qty})`);
-      window.open(`https://wa.me/50370914941?text=${message}`, '_blank');
+      const waNumber = product.whatsapp_number || '50370914941';
+      window.open(`https://wa.me/${waNumber}?text=${message}`, '_blank');
     }
   };
 
@@ -287,6 +289,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
   };
 
   const [hoveredProduct, setHoveredProduct] = useState<any>(null);
+  const [isDescExpanded, setIsDescExpanded] = useState(false);
   const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const [purchaseQuantity, setPurchaseQuantity] = useState(1);
   const [cardQuantities, setCardQuantities] = useState<Record<string, number>>({});
@@ -384,6 +387,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
   const handleMouseLeave = () => {
     if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
     setHoveredProduct(null);
+    setIsDescExpanded(false);
   };
 
   useEffect(() => {
@@ -543,9 +547,29 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
                 </button>
               </div>
               
-              <p className="text-slate-600 text-xs sm:text-sm leading-relaxed mb-4 font-medium line-clamp-4">
-                {hoveredProduct.description}
-              </p>
+              <div className="mb-4 overflow-hidden">
+                <motion.div
+                  initial={false}
+                  animate={{ height: isDescExpanded ? '200px' : '80px' }}
+                  className="overflow-y-auto pr-2 elegant-scrollbar transition-all duration-300"
+                >
+                  <p className="text-slate-600 text-xs sm:text-sm leading-relaxed font-medium">
+                    {hoveredProduct.description}
+                  </p>
+                </motion.div>
+                {hoveredProduct.description?.length > 100 && (
+                  <button 
+                    onClick={() => setIsDescExpanded(!isDescExpanded)}
+                    className="text-blue-600 font-black text-[8px] uppercase tracking-widest mt-2 hover:underline flex items-center gap-1"
+                  >
+                    {isDescExpanded ? (
+                      <><span>▲</span> Ver menos (scroll activo)</>
+                    ) : (
+                      <><span>▼</span> Ver más detalles</>
+                    )}
+                  </button>
+                )}
+              </div>
 
               <div className="grid grid-cols-1 gap-3 mb-4">
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
@@ -559,12 +583,20 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
               <div className="mt-auto space-y-2">
                 {hoveredProduct.stock > 0 ? (
                   <>
-                    <button 
-                      onClick={() => handlePurchase(hoveredProduct, purchaseQuantity)}
-                      className="w-full py-3 bg-blue-600 text-white rounded-xl font-black uppercase text-[10px] tracking-[0.15em] shadow-lg shadow-blue-200 hover:bg-blue-700 transition-all flex items-center justify-center gap-2"
-                    >
-                      <span>🛒</span> Comprar Ahora
-                    </button>
+                    {hoveredProduct.wompi_link?.toLowerCase() === 'n/a' ? (
+                      <div className="bg-orange-50 p-3 rounded-xl border border-orange-100 animate-pulse">
+                        <p className="text-[9px] font-black text-orange-700 uppercase tracking-widest text-center">
+                          actualmente solo disponible para solicitar por WhatsApp
+                        </p>
+                      </div>
+                    ) : (
+                      <button 
+                        onClick={() => handlePurchase(hoveredProduct, purchaseQuantity)}
+                        className="w-full py-3 bg-blue-600 text-white rounded-xl font-black uppercase text-[10px] tracking-[0.15em] shadow-lg shadow-blue-200 hover:bg-blue-700 transition-all flex items-center justify-center gap-2"
+                      >
+                        <span>🛒</span> Comprar Ahora
+                      </button>
+                    )}
                     <button 
                       onClick={() => {
                         const message = encodeURIComponent(`Hola, me interesa el producto: ${hoveredProduct.name} (Cantidad: ${purchaseQuantity})`);
