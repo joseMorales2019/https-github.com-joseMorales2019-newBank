@@ -7,6 +7,8 @@ import { io, Socket } from 'socket.io-client';
 import { supabase } from '../supabase';
 import { VideoChat } from '../components/VideoChat';
 
+const safeJSONParse = (str: any, fallback: any = null) => { try { return safeJSONParse(str); } catch(e) { return fallback; } };
+
 const WompiWidget = React.memo(({ urlPago }: { urlPago: string }) => {
   const handlePay = () => {
     const width = 600;
@@ -2224,8 +2226,8 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
     const savedProfile = localStorage.getItem('sums_pro_guest_profile');
     if (savedUser && savedProfile) {
       try {
-        setGuestUser(JSON.parse(savedUser));
-        setGuestProfile(JSON.parse(savedProfile));
+        setGuestUser(safeJSONParse(savedUser));
+        setGuestProfile(safeJSONParse(savedProfile));
       } catch (e) {
         console.error('Error parsing guest profile from localStorage:', e);
       }
@@ -2276,7 +2278,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
     const savedState = localStorage.getItem('sums_pro_game_state');
     if (savedRoom && savedState && user?.id) {
       try {
-        const room = JSON.parse(savedRoom);
+        const room = safeJSONParse(savedRoom);
         // Verify room still exists and user is in it
         supabase.from('game_rooms').select('*').eq('id', room.id).single().then(({ data: roomData }) => {
           if (roomData) {
@@ -2294,11 +2296,11 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                   const savedResults = localStorage.getItem('sums_pro_results');
                   const savedStartTime = localStorage.getItem('sums_pro_start_time');
                   
-                  if (savedQuestions) setQuestions(JSON.parse(savedQuestions));
+                  if (savedQuestions) setQuestions(safeJSONParse(savedQuestions));
                   if (savedIndex) setCurrentQuestionIndex(parseInt(savedIndex));
                   if (savedCorrect) setCorrectAnswers(parseInt(savedCorrect));
                   if (savedIncorrect) setIncorrectAnswers(parseInt(savedIncorrect));
-                  if (savedResults) setResults(JSON.parse(savedResults));
+                  if (savedResults) setResults(safeJSONParse(savedResults));
                   if (savedStartTime) setGameStartTime(parseInt(savedStartTime));
                 }
               } else {
@@ -3124,7 +3126,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                   <input 
                     type="number" 
                     value={betAmount}
-                    onChange={(e) => setBetAmount(parseInt(e.target.value))}
+                    onChange={(e) => setBetAmount((e.target.value === '' ? '' as any : parseInt(e.target.value)))}
                     className="w-full bg-slate-950 border border-white/10 rounded-xl sm:rounded-2xl px-4 sm:px-5 py-2.5 sm:py-3.5 text-white font-black text-base sm:text-lg focus:border-orange-500/50 transition-all outline-none"
                   />
                 </div>
@@ -3640,7 +3642,7 @@ const CompetitiveSumsGame: React.FC<{ user: any; profile: any; setProfile: any; 
                       required
                       type="number" 
                       value={withdrawalForm.amount}
-                      onChange={(e) => setWithdrawalForm({ ...withdrawalForm, amount: parseInt(e.target.value) })}
+                      onChange={(e) => setWithdrawalForm({ ...withdrawalForm, amount: (e.target.value === '' ? '' as any : parseInt(e.target.value)) })}
                       className="w-full bg-slate-950 border border-white/5 rounded-2xl px-6 py-4 text-white font-black text-2xl focus:border-green-500/50 transition-all outline-none"
                       max={profile?.store_diamonds || 0}
                     />

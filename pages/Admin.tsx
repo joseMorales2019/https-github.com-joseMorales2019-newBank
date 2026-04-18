@@ -973,8 +973,8 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                           <input 
                             type="number" 
                             className="bg-white/10 w-full p-3 rounded-xl border border-white/20 text-white font-black text-xl outline-none"
-                            value={selectedProject.summary_amount} 
-                            onChange={e => setSelectedProject({...selectedProject, summary_amount: parseFloat(e.target.value)})}
+                            value={Number.isNaN(selectedProject.summary_amount as any) ? '' : selectedProject.summary_amount} 
+                            onChange={e => setSelectedProject({...selectedProject, summary_amount: (e.target.value === '' ? '' as any : parseFloat(e.target.value))})}
                           />
                         ) : (
                           <div className="text-3xl font-black text-blue-400">${selectedProject.summary_amount?.toLocaleString()}</div>
@@ -987,8 +987,8 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                             <input 
                               type="number" 
                               className="bg-white/10 w-full p-2 rounded-lg border border-white/20 text-white font-bold text-xs"
-                              value={selectedProject.model_equity} 
-                              onChange={e => setSelectedProject({...selectedProject, model_equity: parseFloat(e.target.value)})}
+                              value={Number.isNaN(selectedProject.model_equity as any) ? '' : selectedProject.model_equity} 
+                              onChange={e => setSelectedProject({...selectedProject, model_equity: (e.target.value === '' ? '' as any : parseFloat(e.target.value))})}
                             />
                           ) : (
                             <div className="text-lg font-black">{selectedProject.model_equity}%</div>
@@ -1080,7 +1080,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                             type="number"
                             className="w-full p-2.5 rounded-xl border text-xs font-bold bg-white" 
                             value={selectedProject[item.field] || 0} 
-                            onChange={e => setSelectedProject({...selectedProject, [item.field]: parseFloat(e.target.value)})}
+                            onChange={e => setSelectedProject({...selectedProject, [item.field]: (e.target.value === '' ? '' as any : parseFloat(e.target.value))})}
                           />
                         ) : (
                           <div className="text-xs font-bold text-slate-800">${selectedProject[item.field]?.toLocaleString() || '0'}</div>
@@ -1147,7 +1147,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                         <textarea placeholder="Qué problema resuelve" className="p-3 rounded-xl border text-xs" rows={2} value={newProject.summary_problem} onChange={e => setNewProject({...newProject, summary_problem: e.target.value})} />
                         <textarea placeholder="Solución propuesta" className="p-3 rounded-xl border text-xs" rows={2} value={newProject.summary_solution} onChange={e => setNewProject({...newProject, summary_solution: e.target.value})} />
                         <textarea placeholder="Modelo de negocio" className="p-3 rounded-xl border text-xs" rows={2} value={newProject.summary_business_model} onChange={e => setNewProject({...newProject, summary_business_model: e.target.value})} />
-                        <input type="number" placeholder="Monto a recaudar" className="p-3 rounded-xl border font-bold text-xs" value={newProject.summary_amount} onChange={e => setNewProject({...newProject, summary_amount: parseFloat(e.target.value)})} />
+                        <input type="number" placeholder="Monto a recaudar" className="p-3 rounded-xl border font-bold text-xs" value={Number.isNaN(newProject.summary_amount as any) ? '' : newProject.summary_amount} onChange={e => setNewProject({...newProject, summary_amount: (e.target.value === '' ? '' as any : parseFloat(e.target.value))})} />
                         <textarea placeholder="Uso de fondos" className="p-3 rounded-xl border text-xs" rows={2} value={newProject.summary_use_of_funds} onChange={e => setNewProject({...newProject, summary_use_of_funds: e.target.value})} />
                         <textarea placeholder="Proyecciones clave (ROI)" className="p-3 rounded-xl border text-xs" rows={2} value={newProject.summary_roi} onChange={e => setNewProject({...newProject, summary_roi: e.target.value})} />
                       </div>
@@ -1237,9 +1237,9 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                     {openAccordion === 'negocio' && (
                       <div className="p-6 bg-white grid grid-cols-1 md:grid-cols-4 gap-4 border-t border-slate-50 animate-fade-in">
                         <textarea placeholder="Cómo genera ingresos" className="p-3 rounded-xl border text-xs" value={newProject.model_revenue} onChange={e => setNewProject({...newProject, model_revenue: e.target.value})} />
-                        <input type="number" placeholder="% Acciones ofrecidas" className="p-3 rounded-xl border text-xs" value={newProject.model_equity} onChange={e => setNewProject({...newProject, model_equity: parseFloat(e.target.value)})} />
-                        <input type="number" placeholder="Valoración pre-money" className="p-3 rounded-xl border text-xs" value={newProject.model_pre_money} onChange={e => setNewProject({...newProject, model_pre_money: parseFloat(e.target.value)})} />
-                        <input type="number" placeholder="Valoración post-money" className="p-3 rounded-xl border text-xs" value={newProject.model_post_money} onChange={e => setNewProject({...newProject, model_post_money: parseFloat(e.target.value)})} />
+                        <input type="number" placeholder="% Acciones ofrecidas" className="p-3 rounded-xl border text-xs" value={Number.isNaN(newProject.model_equity as any) ? '' : newProject.model_equity} onChange={e => setNewProject({...newProject, model_equity: (e.target.value === '' ? '' as any : parseFloat(e.target.value))})} />
+                        <input type="number" placeholder="Valoración pre-money" className="p-3 rounded-xl border text-xs" value={Number.isNaN(newProject.model_pre_money as any) ? '' : newProject.model_pre_money} onChange={e => setNewProject({...newProject, model_pre_money: (e.target.value === '' ? '' as any : parseFloat(e.target.value))})} />
+                        <input type="number" placeholder="Valoración post-money" className="p-3 rounded-xl border text-xs" value={Number.isNaN(newProject.model_post_money as any) ? '' : newProject.model_post_money} onChange={e => setNewProject({...newProject, model_post_money: (e.target.value === '' ? '' as any : parseFloat(e.target.value))})} />
                         <textarea placeholder="Derechos (Voto, dividendos, salida)" className="p-3 rounded-xl border text-xs" value={newProject.model_rights} onChange={e => setNewProject({...newProject, model_rights: e.target.value})} />
                         <textarea placeholder="Estrategia de salida (Exit strategy)" className="p-3 rounded-xl border text-xs" value={newProject.model_exit} onChange={e => setNewProject({...newProject, model_exit: e.target.value})} />
                       </div>
@@ -1437,7 +1437,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                       type="number" 
                       className="w-full p-3 rounded-xl border font-bold text-xs"
                       value={editingProduct ? editingProduct.stock : newProduct.stock}
-                      onChange={e => editingProduct ? setEditingProduct({...editingProduct, stock: parseInt(e.target.value)}) : setNewProduct({...newProduct, stock: parseInt(e.target.value)})}
+                      onChange={e => editingProduct ? setEditingProduct({...editingProduct, stock: (e.target.value === '' ? '' as any : parseInt(e.target.value))}) : setNewProduct({...newProduct, stock: (e.target.value === '' ? '' as any : parseInt(e.target.value))})}
                     />
                   </div>
                   <div>
@@ -1446,7 +1446,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                       type="number" 
                       className="w-full p-3 rounded-xl border font-bold text-xs"
                       value={editingProduct ? editingProduct.price : newProduct.price}
-                      onChange={e => editingProduct ? setEditingProduct({...editingProduct, price: parseFloat(e.target.value)}) : setNewProduct({...newProduct, price: parseFloat(e.target.value)})}
+                      onChange={e => editingProduct ? setEditingProduct({...editingProduct, price: (e.target.value === '' ? '' as any : parseFloat(e.target.value))}) : setNewProduct({...newProduct, price: (e.target.value === '' ? '' as any : parseFloat(e.target.value))})}
                     />
                   </div>
                 </div>
