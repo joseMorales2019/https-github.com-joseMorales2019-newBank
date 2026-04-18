@@ -209,13 +209,30 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
     }
 
     try {
+      // Buscar si el usuario tiene un pedido general abierto (donde algún producto aún no confirma el pago recibido)
+      const { data: openOrders } = await supabase
+        .from('product_orders')
+        .select('general_order_id')
+        .eq('user_id', user.id)
+        .is('tracking_payment_received_at', null)
+        .not('general_order_id', 'is', null)
+        .limit(1);
+
+      let generalOrderId;
+      if (openOrders && openOrders.length > 0) {
+        generalOrderId = openOrders[0].general_order_id;
+      } else {
+        generalOrderId = crypto.randomUUID();
+      }
+
       const totalPrice = product.price * quantity;
       const { error: orderError } = await supabase.from('product_orders').insert({
         user_id: user.id,
         product_id: product.id,
         quantity: quantity,
         total_price: totalPrice,
-        status: 'PAID'
+        status: 'PAID',
+        general_order_id: generalOrderId
       });
       if (orderError) throw orderError;
 

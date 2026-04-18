@@ -102,6 +102,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
     price: 0,
     wompi_link: '',
     whatsapp_number: '50370914941',
+    creator_id: '',
     is_visible: true,
     image_urls: ['', '', '', '']
   });
@@ -550,11 +551,15 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
   const handleCreateProduct = async () => {
     setActionLoading('creating-product');
     try {
-      const { error } = await supabase.from('products').insert(newProduct);
+      const productToInsert = { 
+        ...newProduct, 
+        creator_id: newProduct.creator_id || user.id 
+      };
+      const { error } = await supabase.from('products').insert(productToInsert);
       if (error) throw error;
       alert("Producto creado exitosamente.");
       setNewProduct({
-        name: '', description: '', stock: 0, price: 0, wompi_link: '', whatsapp_number: '50370914941', is_visible: true, image_urls: ['', '', '', '']
+        name: '', description: '', stock: 0, price: 0, wompi_link: '', whatsapp_number: '50370914941', creator_id: '', is_visible: true, image_urls: ['', '', '', '']
       });
       fetchAdminData();
     } catch (err) {
@@ -596,6 +601,23 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
       fetchAdminData();
     } catch (err) {
       console.error(err);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleAssignAliado = async (productId: string, aliadoId: string) => {
+    setActionLoading(productId + '-assign');
+    try {
+      const { error } = await supabase
+        .from('products')
+        .update({ creator_id: aliadoId || null })
+        .eq('id', productId);
+      if (error) throw error;
+      fetchAdminData();
+    } catch (err) {
+      console.error("Error asignando aliado:", err);
+      alert("Error al asignar aliado.");
     } finally {
       setActionLoading(null);
     }
@@ -1451,6 +1473,20 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                   />
                 </div>
 
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 mb-1 block">Asignar Aliado o Admin (Opcional)</label>
+                  <select 
+                    className="w-full p-3 rounded-xl border font-bold text-xs bg-white outline-none focus:ring-2 focus:ring-blue-500"
+                    value={editingProduct ? editingProduct.creator_id || '' : newProduct.creator_id || ''}
+                    onChange={e => editingProduct ? setEditingProduct({...editingProduct, creator_id: e.target.value}) : setNewProduct({...newProduct, creator_id: e.target.value})}
+                  >
+                    <option value="">Sin Asignar</option>
+                    {users.filter(u => u.profile_type === 'aliado' || u.is_admin).map(aliado => (
+                      <option key={aliado.id} value={aliado.id}>{aliado.full_name} {aliado.is_admin ? '(Admin)' : ''}</option>
+                    ))}
+                  </select>
+                </div>
+
                 <div className="flex items-center gap-4 pt-4">
                   <button 
                     onClick={() => editingProduct ? setEditingProduct({...editingProduct, is_visible: !editingProduct.is_visible}) : setNewProduct({...newProduct, is_visible: !newProduct.is_visible})}
@@ -1497,6 +1533,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                     <th className="px-8 py-4">Stock</th>
                     <th className="px-8 py-4">Precio</th>
                     <th className="px-8 py-4">Estado</th>
+                    <th className="px-8 py-4">Aliado</th>
                     <th className="px-8 py-4">Acciones</th>
                   </tr>
                 </thead>
@@ -1525,6 +1562,18 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                         >
                           {p.is_visible ? 'Visible' : 'Oculto'}
                         </button>
+                      </td>
+                      <td className="px-8 py-4">
+                        <select 
+                          value={p.creator_id || ''}
+                          onChange={(e) => handleAssignAliado(p.id, e.target.value)}
+                          className="text-[9px] font-black uppercase bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 outline-none focus:ring-2 focus:ring-blue-500 max-w-[120px]"
+                        >
+                          <option value="">Sin Asignar</option>
+                          {users.filter(u => u.profile_type === 'aliado' || u.is_admin).map(aliado => (
+                            <option key={aliado.id} value={aliado.id}>{aliado.full_name} {aliado.is_admin ? '(Admin)' : ''}</option>
+                          ))}
+                        </select>
                       </td>
                       <td className="px-8 py-4">
                         <div className="flex gap-2">

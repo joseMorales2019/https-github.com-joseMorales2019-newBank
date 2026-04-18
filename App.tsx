@@ -20,6 +20,8 @@ import FeedbackRequests from './pages/FeedbackRequests';
 import Games from './pages/Games';
 import PaymentRequests from './pages/PaymentRequests';
 import HelpRequests from './pages/HelpRequests';
+import AliadoOrders from './pages/AliadoOrders';
+import UserOrders from './pages/UserOrders';
 
 const CommunityScoreIndicator: React.FC = () => {
   const [score, setScore] = useState(0);
@@ -116,6 +118,8 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
     { to: "/games", label: "Juegos", icon: "🎰", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'ayudame', 'creditos', 'aliado'] },
     { to: "/morosos", label: "Lista pública", icon: "📋", roles: ['admin'] },
     { to: "/comunidad", label: "Validaciones", icon: "🤝", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE', 'aliado'] },
+    { to: "/mis-pedidos", label: "Mis Pedidos", icon: "🎁", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'ayudame', 'aliado'] },
+    { to: "/aliado-pedidos", label: "Pedidos", icon: "📦", roles: ['aliado', 'admin'] },
     { to: "/projects", label: "mis proyectos", icon: "🚀", roles: ['admin', 'estudiante'] },
     { to: "/apply", label: "Pedido", icon: "💸", roles: ['admin', 'creditos'] },
     { to: "/ahorros", label: "Mis Ahorros", icon: "💰", roles: ['admin', 'MYPE', 'creditos'] },
@@ -515,6 +519,8 @@ const App: React.FC = () => {
             <Route path="/specialist" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' || userProfile.is_admin) ? <SpecialistProfile user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/feedback-requests" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' || userProfile.is_admin) ? <FeedbackRequests user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/help-requests" element={userProfile && (userProfile.profile_type !== 'invitado') ? <HelpRequests user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/aliado-pedidos" element={userProfile && (userProfile.profile_type === 'aliado' || userProfile.is_admin) ? <AliadoOrders user={userProfile} /> : <Navigate to="/" />} />
+            <Route path="/mis-pedidos" element={userProfile ? <UserOrders user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/terms" element={<Terms />} />
           </Routes>
         </main>
