@@ -219,6 +219,16 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
   );
 
   const handleWhatsAppShare = async (product: any, qty: number) => {
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    const message = encodeURIComponent(`Hola, me interesa el producto: ${product.name} (Cantidad: ${qty})`);
+    const waNumber = product.whatsapp_number || '50370914941';
+    const whatsappUrl = `https://wa.me/${waNumber}?text=${message}`;
+
+    if (isMobile) {
+      window.open(whatsappUrl, '_blank');
+      return;
+    }
+
     try {
       const element = document.getElementById(`product-card-${product.id}`);
       if (element) {

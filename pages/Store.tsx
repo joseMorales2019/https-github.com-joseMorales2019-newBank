@@ -255,7 +255,6 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
     const whatsappUrl = `https://wa.me/${waNumber}?text=${message}`;
 
     if (isMobile) {
-      alert('¡Hola! Para brindarte una mejor atención, te sugerimos enviarnos una captura de pantalla del producto en el chat de WhatsApp.');
       window.open(whatsappUrl, '_blank');
       return;
     }
