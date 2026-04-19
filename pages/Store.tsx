@@ -123,8 +123,9 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
     if (isPlaying && products.length > 0) {
       const pickRandom = () => {
         const currentProducts = products.filter(product => 
-          product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          product.description.toLowerCase().includes(searchQuery.toLowerCase())
+          (product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          product.description.toLowerCase().includes(searchQuery.toLowerCase())) &&
+          product.stock > 0
         );
 
         if (currentProducts.length === 0) {
