@@ -114,6 +114,40 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
   const [showHelpBanner, setShowHelpBanner] = useState(false);
   const [showSectionInfo, setShowSectionInfo] = useState(true);
 
+  // Animation state
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [animatedIndices, setAnimatedIndices] = useState<number[]>([]);
+
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (isPlaying && products.length > 0) {
+      const pickRandom = () => {
+        const currentProducts = products.filter(product => 
+          product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          product.description.toLowerCase().includes(searchQuery.toLowerCase())
+        );
+
+        if (currentProducts.length === 0) {
+          setAnimatedIndices([]);
+          return;
+        }
+
+        const indices: number[] = [];
+        const pool = Array.from({ length: currentProducts.length }, (_, i) => i);
+        for (let i = 0; i < 4 && pool.length > 0; i++) {
+          const randIndex = Math.floor(Math.random() * pool.length);
+          indices.push(pool[randIndex]);
+          pool.splice(randIndex, 1);
+        }
+        setAnimatedIndices(indices);
+      };
+      
+      pickRandom();
+      interval = setInterval(pickRandom, 3000);
+    }
+    return () => clearInterval(interval);
+  }, [isPlaying, products, searchQuery]);
+
   useEffect(() => {
     if (!user) {
       const timer = setTimeout(() => setShowLoginBanner(true), 1000);
@@ -878,30 +912,54 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
             )}
           </AnimatePresence>
           
-          {/* Buscador Interactivo */}
-          <div className="relative w-full md:w-72 group">
-            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-              <svg className="w-4 h-4 text-slate-400 group-focus-within:text-blue-500 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-            </div>
-            <input 
-              type="text"
-              placeholder="Buscar productos..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-white border-2 border-slate-100 rounded-2xl py-2.5 pl-11 pr-4 text-xs font-bold text-slate-700 outline-none focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/5 transition-all shadow-sm placeholder:text-slate-400"
-            />
-            {searchQuery && (
-              <button 
-                onClick={() => setSearchQuery('')}
-                className="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-400 hover:text-slate-600"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+          {/* Buscador Interactivo y Boton de Animacion */}
+          <div className="flex items-center gap-2 w-full md:w-auto">
+            <div className="relative w-full md:w-72 group">
+              <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                <svg className="w-4 h-4 text-slate-400 group-focus-within:text-blue-500 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
-              </button>
-            )}
+              </div>
+              <input 
+                type="text"
+                placeholder="Buscar productos..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full bg-white border-2 border-slate-100 rounded-2xl py-2.5 pl-11 pr-4 text-xs font-bold text-slate-700 outline-none focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/5 transition-all shadow-sm placeholder:text-slate-400"
+              />
+              {searchQuery && (
+                <button 
+                  onClick={() => setSearchQuery('')}
+                  className="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-400 hover:text-slate-600"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              )}
+            </div>
+            
+            {/* Play/Pause Button */}
+            <button
+              onClick={() => setIsPlaying(!isPlaying)}
+              className={`p-2.5 rounded-2xl border-2 transition-all shadow-sm flex items-center justify-center flex-shrink-0 group ${
+                isPlaying 
+                  ? 'bg-blue-50 border-blue-500/50 text-blue-600' 
+                  : 'bg-white border-slate-100 text-slate-400 hover:text-blue-500 hover:border-blue-500/30'
+              }`}
+              title={isPlaying ? "Detener animación" : "Reproducir animación de productos"}
+            >
+              {isPlaying ? (
+                <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
+                  <rect x="6" y="4" width="4" height="16" />
+                  <rect x="14" y="4" width="4" height="16" />
+                </svg>
+              ) : (
+                <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
+                  <path d="M8 5v14l11-7z" />
+                </svg>
+              )}
+            </button>
           </div>
 
           <div className="flex flex-col items-end gap-2 relative">
@@ -950,13 +1008,19 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
           </div>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
-          {filteredProducts.map(product => (
-            <div 
-              key={product.id} 
-              id={`product-card-${product.id}`}
-              className="bg-white rounded-2xl shadow-sm hover:shadow-xl overflow-hidden border border-slate-100 flex flex-col group transition-all duration-500 z-0 hover:z-10"
-            >
-              {/* Carrusel de Imágenes Simple */}
+          <AnimatePresence mode="popLayout">
+            {(isPlaying ? animatedIndices.map(i => filteredProducts[i]).filter(Boolean) : filteredProducts).map((product, index) => (
+              <motion.div 
+                layout
+                initial={isPlaying ? { opacity: 0, scale: 0.95 } : false}
+                animate={isPlaying ? { opacity: 1, scale: 1 } : false}
+                exit={isPlaying ? { opacity: 0, scale: 0.95 } : undefined}
+                transition={{ duration: 0.4, ease: "easeInOut" }}
+                key={isPlaying ? `anim-${product.id}-${index}` : product.id} 
+                id={`product-card-${product.id}`}
+                className={`bg-white rounded-2xl shadow-sm hover:shadow-xl overflow-hidden border border-slate-100 flex flex-col group transition-all duration-500 z-0 hover:z-10 ${isPlaying && index === 3 ? 'lg:hidden' : ''}`}
+              >
+                {/* Carrusel de Imágenes Simple */}
               <div className="relative aspect-[4/5] sm:aspect-square bg-slate-50 overflow-hidden">
                 <ProductCarousel images={product.image_urls} name={product.name} />
                 {product.stock === 0 && (
@@ -1018,8 +1082,9 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
                   )}
                 </div>
               </div>
-            </div>
+            </motion.div>
           ))}
+          </AnimatePresence>
         </div>
         {products.length === 0 && (
           <div className="text-center py-12 bg-slate-50 rounded-[2rem] border-2 border-dashed border-slate-200">
