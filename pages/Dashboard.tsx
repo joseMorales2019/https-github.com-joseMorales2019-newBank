@@ -168,8 +168,11 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
         }
       }, 9500);
       
-    } catch (err) {
+    } catch (err: any) {
       console.log("Grabación cancelada o no soportada:", err);
+      if (err?.message?.includes('permissions policy') || err?.name === 'NotAllowedError') {
+        alert("¡Hola! Por seguridad del navegador en esta vista previa, la grabación de pantalla no está permitida directamente aquí.\n\n👉 Por favor haz clic en el botón 'Open in new tab' (Abrir en nueva pestaña) en la esquina superior derecha de esta pantalla y vuelve a intentarlo allí. ¡Funcionará sin problemas!");
+      }
     }
   };
 
