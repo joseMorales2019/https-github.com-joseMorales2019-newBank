@@ -1021,7 +1021,7 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
             {/* Download Button */}
             <button
               onClick={handleDownloadAnimation}
-              className="p-2.5 rounded-2xl border-2 transition-all shadow-sm flex items-center justify-center flex-shrink-0 group bg-white border-slate-100 text-slate-400 hover:text-red-500 hover:border-red-500/30"
+              className="p-2.5 rounded-2xl border-2 transition-all shadow-sm hidden sm:flex items-center justify-center flex-shrink-0 group bg-white border-slate-100 text-slate-400 hover:text-red-500 hover:border-red-500/30"
               title="Descargar animación (MP4)"
             >
               <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
