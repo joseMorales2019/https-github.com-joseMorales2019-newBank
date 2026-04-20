@@ -711,8 +711,13 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
         </div>
       )}
 
-      <div className="text-center mb-6">
-        <h2 className="text-3xl md:text-4xl font-black uppercase tracking-tighter text-slate-900 mb-3 italic">Tienda NewBank</h2>
+      <div className="text-center mb-10">
+        <h1 className="text-3xl md:text-5xl font-black uppercase tracking-tighter text-slate-900 mb-3 italic">
+          Catálogo <span className="text-blue-600">NewBank Store</span>
+        </h1>
+        <p className="sr-only">
+          Los mejores Artículos Tácticos y Microcréditos en El Salvador
+        </p>
         <div className="flex flex-wrap justify-center gap-2 bg-white p-2 rounded-2xl shadow-md inline-flex border border-slate-100 text-sm">
           <div className="flex items-center gap-1 px-2 relative overflow-hidden rounded-lg">
             <div className="absolute inset-0 bg-blue-400/20 blur-sm animate-pulse"></div>
@@ -1018,7 +1023,7 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
                 transition={{ duration: 0.5 }}
                 className="text-2xl font-black text-slate-900 uppercase italic tracking-tighter flex items-center gap-2"
               >
-                🛒 Nuevos Productos
+                🛒 Artículos Tácticos y Militares
               </motion.h2>
             )}
           </AnimatePresence>
@@ -1041,6 +1046,7 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
               {searchQuery && (
                 <button 
                   onClick={() => setSearchQuery('')}
+                  aria-label="Limpiar búsqueda"
                   className="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-400 hover:text-slate-600"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1053,6 +1059,7 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
             {/* Play/Pause Button */}
             <button
               onClick={() => setIsPlaying(!isPlaying)}
+              aria-label={isPlaying ? "Detener animación" : "Reproducir animación"}
               className={`p-2.5 rounded-2xl border-2 transition-all shadow-sm flex items-center justify-center flex-shrink-0 group ${
                 isPlaying 
                   ? 'bg-blue-50 border-blue-500/50 text-blue-600' 
@@ -1074,6 +1081,7 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
             {/* Download Button */}
             <button
               onClick={handleDownloadAnimation}
+              aria-label="Descargar animación MP4"
               className="p-2.5 rounded-2xl border-2 transition-all shadow-sm hidden sm:flex items-center justify-center flex-shrink-0 group bg-white border-slate-100 text-slate-400 hover:text-red-500 hover:border-red-500/30"
               title="Descargar animación (MP4)"
             >

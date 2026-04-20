@@ -189,10 +189,10 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
                    <span className="text-[9px] font-black text-slate-400 uppercase leading-none mb-1">Tu Score</span>
                    <span className="text-xs font-black text-blue-600">{user.reliability_score || 0}/300</span>
                 </div>
-                <Link to="/profile" className="flex items-center space-x-2 group">
+                <Link to="/profile" className="flex items-center space-x-2 group" aria-label={`Perfil de ${user.full_name}`}>
                   <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center font-bold text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-all overflow-hidden relative">
                     {user.profile_image_url ? (
-                      <img src={user.profile_image_url} alt="P" className="w-full h-full object-cover" />
+                      <img src={user.profile_image_url} alt={`Imagen de perfil de ${user.full_name}`} className="w-full h-full object-cover" />
                     ) : (
                       user.full_name[0]
                     )}

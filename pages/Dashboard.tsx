@@ -679,7 +679,16 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
       )}
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 pb-32">
-      {/* Ventana Emergente Detallada (Quick View) */}
+        <div className="text-center mb-12">
+          <h1 className="text-3xl sm:text-5xl font-black text-slate-900 uppercase italic tracking-tighter leading-none mb-3">
+            NewBank Store <span className="text-blue-600">El Salvador</span>
+          </h1>
+          <p className="sr-only">
+            Artículos Tácticos, Militares y Microcréditos Rápidos
+          </p>
+        </div>
+        
+        {/* Ventana Emergente Detallada (Quick View) */}
       {hoveredProduct && (
         <div 
           className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fade-in sm:pointer-events-auto"
@@ -794,7 +803,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
                 transition={{ duration: 0.5 }}
                 className="text-2xl sm:text-3xl font-black text-slate-900 uppercase italic tracking-tighter flex items-center gap-2"
               >
-                🛒 Nuevos Productos
+                🛒 Artículos Tácticos y Militares
               </motion.h2>
             )}
           </AnimatePresence>
@@ -817,6 +826,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
               {searchQuery && (
                 <button 
                   onClick={() => setSearchQuery('')}
+                  aria-label="Limpiar búsqueda"
                   className="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-400 hover:text-slate-600"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -829,6 +839,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
             {/* Play/Pause Button */}
             <button
               onClick={() => setIsPlaying(!isPlaying)}
+              aria-label={isPlaying ? "Detener animación" : "Reproducir animación"}
               className={`p-2.5 rounded-2xl border-2 transition-all shadow-sm flex items-center justify-center flex-shrink-0 group ${
                 isPlaying 
                   ? 'bg-blue-50 border-blue-500/50 text-blue-600' 
@@ -850,6 +861,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
             {/* Download Button */}
             <button
               onClick={handleDownloadAnimation}
+              aria-label="Descargar animación MP4"
               className="p-2.5 rounded-2xl border-2 transition-all shadow-sm hidden sm:flex items-center justify-center flex-shrink-0 group bg-white border-slate-100 text-slate-400 hover:text-red-500 hover:border-red-500/30"
               title="Descargar animación (MP4)"
             >
