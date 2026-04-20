@@ -1,7 +1,18 @@
 
 import { GoogleGenAI } from "@google/genai";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
+let genAIInstance: GoogleGenAI | null = null;
+
+const getGenAI = () => {
+  if (!genAIInstance) {
+    const apiKey = process.env.GEMINI_API_KEY || "";
+    if (!apiKey) {
+      console.warn("GEMINI_API_KEY is not set. AI features will be disabled.");
+    }
+    genAIInstance = new GoogleGenAI({ apiKey });
+  }
+  return genAIInstance;
+};
 
 export interface ReliabilityAnalysis {
   is_trustworthy: boolean;
@@ -17,6 +28,7 @@ export interface AIResponse {
 
 export const getResponse = async (prompt: string, context?: string): Promise<AIResponse> => {
   try {
+    const ai = getGenAI();
     const response = await ai.models.generateContent({
       model: "gemini-3-flash-preview",
       contents: `${context ? `Contexto del catálogo (ID | Nombre | Descripción | Precio): ${context}\n\n` : ""}Pregunta del usuario: ${prompt}`,
@@ -49,6 +61,7 @@ export const analyzeReliability = async (
   imageData?: string
 ): Promise<ReliabilityAnalysis> => {
   try {
+    const ai = getGenAI();
     const contents: any[] = [{ text: prompt }];
     if (imageData) {
       contents.push({
