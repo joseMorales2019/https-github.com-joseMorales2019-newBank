@@ -310,6 +310,47 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
     fetchProducts();
   }, []);
 
+  // Inyectar schema de productos al DOM para SEO dinámico
+  useEffect(() => {
+    if (products.length > 0) {
+      let script = document.getElementById('seo-dynamic-products-home') as HTMLScriptElement;
+      if (!script) {
+        script = document.createElement('script');
+        script.id = 'seo-dynamic-products-home';
+        script.type = 'application/ld+json';
+        document.head.appendChild(script);
+      }
+      
+      const schema = {
+        "@context": "https://schema.org",
+        "@type": "ItemList",
+        "itemListElement": products.map((p, index) => ({
+          "@type": "ListItem",
+          "position": index + 1,
+          "item": {
+            "@type": "Product",
+            "url": `https://www.newbank.store/#/store?search=${encodeURIComponent(p.name)}`,
+            "name": p.name,
+            "image": p.image_url,
+            "description": p.description || p.name,
+            "offers": {
+              "@type": "Offer",
+              "priceCurrency": "USD",
+              "price": p.price || 0,
+              "availability": p.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+              "areaServed": "SV",
+              "seller": {
+                "@type": "Organization",
+                "name": "NewBank Store"
+              }
+            }
+          }
+        }))
+      };
+      script.textContent = JSON.stringify(schema);
+    }
+  }, [products]);
+
   const fetchComments = async () => {
     const { data } = await supabase.from('dashboard_comments').select('*').order('created_at', { ascending: false });
     if (data) setComments(data);
