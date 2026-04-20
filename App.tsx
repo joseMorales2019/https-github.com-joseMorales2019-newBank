@@ -22,6 +22,7 @@ import PaymentRequests from './pages/PaymentRequests';
 import HelpRequests from './pages/HelpRequests';
 import AliadoOrders from './pages/AliadoOrders';
 import UserOrders from './pages/UserOrders';
+import FloatingAIChat from './components/FloatingAIChat';
 
 const CommunityScoreIndicator: React.FC = () => {
   const [score, setScore] = useState(0);
@@ -499,6 +500,7 @@ const App: React.FC = () => {
       <div className="min-h-screen bg-slate-50 flex flex-col relative pb-20">
         <NotificationHandler user={userProfile} />
         <GlobalAudioPlayer user={userProfile} />
+        <FloatingAIChat />
         <SmartSlideMenu user={userProfile} onSignOut={handleSignOut} />
         <main className="flex-grow">
           <Routes>

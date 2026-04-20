@@ -4,6 +4,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../supabase';
 import html2canvas from 'html2canvas';
 
+import { useLocation } from 'react-router-dom';
+
 const extractWompiUrl = (input: string) => {
   if (!input) return '';
   // Si es el código del widget de Wompi, extraemos la URL
@@ -96,6 +98,13 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
   const [notification, setNotification] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
   const [diamondFrame, setDiamondFrame] = useState(0);
   const [feedbackFrame, setFeedbackFrame] = useState(1);
+  const location = useLocation();
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const q = params.get('search');
+    if (q) setSearchQuery(decodeURIComponent(q));
+  }, [location.search]);
   
   // New states for diamond burst effect
   const [showBurst, setShowBurst] = useState(false);
