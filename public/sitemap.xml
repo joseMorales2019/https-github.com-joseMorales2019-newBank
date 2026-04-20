@@ -1,28 +1,44 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://www.newbank.store/</loc>
     <lastmod>2026-04-20</lastmod>
     <changefreq>always</changefreq>
     <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newBankIconos/NewBankProyectos.ico</image:loc>
+      <image:title>NewBank Store Hero</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://www.newbank.store/#/store</loc>
     <lastmod>2026-04-20</lastmod>
     <changefreq>always</changefreq>
     <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://picsum.photos/seed/tactical/800/800</image:loc>
+      <image:title>Catálogo NewBank Store</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://www.newbank.store/#/store?search=cortadora+pantalla+digital</loc>
     <lastmod>2026-04-20</lastmod>
     <changefreq>always</changefreq>
     <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://picsum.photos/seed/cortadora1/800/800</image:loc>
+      <image:title>Cortadora Profesional con Pantalla Digital</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://www.newbank.store/#/store?search=cuchilla+ajustable</loc>
     <lastmod>2026-04-20</lastmod>
     <changefreq>always</changefreq>
     <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://picsum.photos/seed/cortadora1/800/800</image:loc>
+      <image:title>Detalle Cuchilla Ajustable</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://www.newbank.store/#/games</loc>

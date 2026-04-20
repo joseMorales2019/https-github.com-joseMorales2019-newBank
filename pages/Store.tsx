@@ -38,12 +38,6 @@ const ProductCarousel = ({ images, name }: { images: string[], name: string }) =
         onContextMenu={(e) => e.preventDefault()}
         onDragStart={(e) => e.preventDefault()}
       />
-      {/* Transparent overlay for extra protection */}
-      <div 
-        className="absolute inset-0 z-[5]" 
-        onContextMenu={(e) => e.preventDefault()}
-        onDragStart={(e) => e.preventDefault()}
-      ></div>
       {validImages.length > 1 && (
         <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1 z-10">
           {validImages.map((_, i) => (
