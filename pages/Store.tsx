@@ -103,7 +103,17 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const q = params.get('search');
-    if (q) setSearchQuery(decodeURIComponent(q));
+    if (q) {
+      const decodedQ = decodeURIComponent(q);
+      setSearchQuery(decodedQ);
+      document.title = `${decodedQ} | NewBank Store El Salvador`;
+      const metaDesc = document.querySelector('meta[name="description"]');
+      if (metaDesc) {
+        metaDesc.setAttribute('content', `Resultados para ${decodedQ} en NewBank Store. Encuentra artículos tácticos, militares y tecnología avanzada en El Salvador.`);
+      }
+    } else {
+      document.title = "Tienda | NewBank Store El Salvador";
+    }
   }, [location.search]);
   
   // New states for diamond burst effect
