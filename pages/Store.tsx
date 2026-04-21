@@ -123,6 +123,7 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
   const [purchaseQuantity, setPurchaseQuantity] = useState(1);
   const [cardQuantities, setCardQuantities] = useState<Record<string, number>>({});
   const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('Todo');
   const [showLoginBanner, setShowLoginBanner] = useState(false);
   const [showHelpBanner, setShowHelpBanner] = useState(false);
   const [showSectionInfo, setShowSectionInfo] = useState(true);
@@ -135,11 +136,12 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
     let interval: NodeJS.Timeout;
     if (isPlaying && products.length > 0) {
       const pickRandom = () => {
-        const currentProducts = products.filter(product => 
-          (product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          product.description.toLowerCase().includes(searchQuery.toLowerCase())) &&
-          product.stock > 0
-        );
+        const currentProducts = products.filter(product => {
+          const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            product.description.toLowerCase().includes(searchQuery.toLowerCase());
+          const matchesCategory = categoryFilter === 'Todo' || product.category === categoryFilter;
+          return matchesSearch && matchesCategory && product.stock > 0;
+        });
 
         if (currentProducts.length === 0) {
           setAnimatedIndices([]);
@@ -256,10 +258,12 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
     setTimeout(() => setShowHelpBanner(false), 5000);
   };
 
-  const filteredProducts = products.filter(product => 
-    product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    product.description.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredProducts = products.filter(product => {
+    const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      product.description.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesCategory = categoryFilter === 'Todo' || product.category === categoryFilter;
+    return matchesSearch && matchesCategory;
+  });
 
   const handleWhatsAppShare = async (product: any, qty: number) => {
     const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
@@ -1021,7 +1025,7 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
                 initial={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0, marginBottom: 0, overflow: 'hidden' }}
                 transition={{ duration: 0.5 }}
-                className="text-2xl font-black text-slate-900 uppercase italic tracking-tighter flex items-center gap-2"
+                className="hidden text-2xl font-black text-slate-900 uppercase italic tracking-tighter flex items-center gap-2"
               >
                 🛒 Artículos Tácticos y Militares
               </motion.h2>
@@ -1029,66 +1033,84 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
           </AnimatePresence>
           
           {/* Buscador Interactivo y Boton de Animacion */}
-          <div className="flex items-center gap-2 w-full md:w-auto">
-            <div className="relative w-full md:w-72 group">
-              <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                <svg className="w-4 h-4 text-slate-400 group-focus-within:text-blue-500 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-              </div>
-              <input 
-                type="text"
-                placeholder="Buscar productos..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-white border-2 border-slate-100 rounded-2xl py-2.5 pl-11 pr-4 text-xs font-bold text-slate-700 outline-none focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/5 transition-all shadow-sm placeholder:text-slate-400"
-              />
-              {searchQuery && (
-                <button 
-                  onClick={() => setSearchQuery('')}
-                  aria-label="Limpiar búsqueda"
-                  className="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-400 hover:text-slate-600"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+          <div className="flex flex-col gap-3 w-full md:w-auto">
+            <div className="flex items-center gap-2 w-full">
+              <div className="relative w-full md:w-72 group">
+                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                  <svg className="w-4 h-4 text-slate-400 group-focus-within:text-blue-500 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                   </svg>
-                </button>
-              )}
+                </div>
+                <input 
+                  type="text"
+                  placeholder="Buscar productos..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full bg-white border-2 border-slate-100 rounded-2xl py-2.5 pl-11 pr-4 text-xs font-bold text-slate-700 outline-none focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/5 transition-all shadow-sm placeholder:text-slate-400"
+                />
+                {searchQuery && (
+                  <button 
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Limpiar búsqueda"
+                    className="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-400 hover:text-slate-600"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                )}
+              </div>
+
+              {/* Play/Pause Button */}
+              <button
+                onClick={() => setIsPlaying(!isPlaying)}
+                aria-label={isPlaying ? "Detener animación" : "Reproducir animación"}
+                className={`p-2.5 rounded-2xl border-2 transition-all shadow-sm flex items-center justify-center flex-shrink-0 group ${
+                  isPlaying 
+                    ? 'bg-blue-50 border-blue-500/50 text-blue-600' 
+                    : 'bg-white border-slate-100 text-slate-400 hover:text-blue-500 hover:border-blue-500/30'
+                }`}
+                title={isPlaying ? "Detener animación" : "Reproducir animación de productos"}
+              >
+                {isPlaying ? (
+                  <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
+                    <rect x="6" y="4" width="4" height="16" />
+                    <rect x="14" y="4" width="4" height="16" />
+                  </svg>
+                ) : (
+                  <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
+                    <path d="M8 5v14l11-7z" />
+                  </svg>
+                )}
+              </button>
+              {/* Download Button */}
+              <button
+                onClick={handleDownloadAnimation}
+                aria-label="Descargar animación MP4"
+                className="p-2.5 rounded-2xl border-2 transition-all shadow-sm hidden sm:flex items-center justify-center flex-shrink-0 group bg-white border-slate-100 text-slate-400 hover:text-red-500 hover:border-red-500/30"
+                title="Descargar animación (MP4)"
+              >
+                <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
+                  <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
+                </svg>
+              </button>
             </div>
-            
-            {/* Play/Pause Button */}
-            <button
-              onClick={() => setIsPlaying(!isPlaying)}
-              aria-label={isPlaying ? "Detener animación" : "Reproducir animación"}
-              className={`p-2.5 rounded-2xl border-2 transition-all shadow-sm flex items-center justify-center flex-shrink-0 group ${
-                isPlaying 
-                  ? 'bg-blue-50 border-blue-500/50 text-blue-600' 
-                  : 'bg-white border-slate-100 text-slate-400 hover:text-blue-500 hover:border-blue-500/30'
-              }`}
-              title={isPlaying ? "Detener animación" : "Reproducir animación de productos"}
-            >
-              {isPlaying ? (
-                <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
-                  <rect x="6" y="4" width="4" height="16" />
-                  <rect x="14" y="4" width="4" height="16" />
-                </svg>
-              ) : (
-                <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
-                  <path d="M8 5v14l11-7z" />
-                </svg>
-              )}
-            </button>
-            {/* Download Button */}
-            <button
-              onClick={handleDownloadAnimation}
-              aria-label="Descargar animación MP4"
-              className="p-2.5 rounded-2xl border-2 transition-all shadow-sm hidden sm:flex items-center justify-center flex-shrink-0 group bg-white border-slate-100 text-slate-400 hover:text-red-500 hover:border-red-500/30"
-              title="Descargar animación (MP4)"
-            >
-              <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
-                <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
-              </svg>
-            </button>
+
+            <div className="flex flex-wrap gap-4 w-full">
+              {['Todo', 'Estilo de vida', 'Hogar', 'Juguetes', 'Accesorios'].map(cat => (
+                <button
+                  key={cat}
+                  onClick={() => setCategoryFilter(cat)}
+                  className={`text-[8px] font-black uppercase tracking-widest transition-all relative ${
+                    categoryFilter === cat 
+                      ? 'text-slate-900 after:absolute after:-bottom-1 after:left-0 after:w-full after:h-0.5 after:bg-blue-600' 
+                      : 'text-slate-400 hover:text-slate-600'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="flex flex-col items-end gap-2 relative">

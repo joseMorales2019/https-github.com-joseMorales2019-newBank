@@ -67,6 +67,59 @@ interface Comment {
   created_at: string;
 }
 
+const ProductBanner = ({ products }: { products: any[] }) => {
+  const productImages = (products || [])
+    .filter(p => p && (p.image_url || (p.image_urls && p.image_urls[0])))
+    .map(p => p.image_url || p.image_urls[0]);
+  
+  // Si no hay productos, usamos imágenes de muestra para que el usuario siempre vea el banner
+  const images = productImages.length > 0 ? productImages : [
+    'https://picsum.photos/seed/tactical1/800/800',
+    'https://picsum.photos/seed/tactical2/800/800',
+    'https://picsum.photos/seed/tactical3/800/800',
+    'https://picsum.photos/seed/tactical4/800/800',
+    'https://picsum.photos/seed/tactical5/800/800'
+  ];
+
+  // Creamos una lista larga para el efecto de scroll infinito suave
+  const displayImages = [...images, ...images, ...images, ...images, ...images];
+
+  return (
+    <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 flex items-center justify-center z-0 overflow-hidden pointer-events-none select-none h-[400px]">
+      <motion.div 
+        animate={{ x: [0, -1500] }}
+        transition={{ 
+          duration: 35, 
+          repeat: Infinity, 
+          ease: "linear" 
+        }}
+        className="flex gap-4 sm:gap-8 px-10 items-center h-full"
+      >
+        {displayImages.map((src, i) => (
+          <div 
+            key={i} 
+            className="w-44 h-60 sm:w-64 sm:h-80 bg-white rounded-[3rem] shadow-[0_20px_60px_rgba(0,0,0,0.08)] flex-shrink-0 overflow-hidden border border-slate-200/50 backdrop-blur-md relative transform scale-90 sm:scale-100"
+          >
+            <div className="absolute inset-0 bg-gradient-to-tr from-slate-50/20 to-transparent" />
+            <img 
+              src={src} 
+              alt="" 
+              className="w-full h-full object-cover opacity-95 mix-blend-multiply"
+              referrerPolicy="no-referrer"
+            />
+            {/* Soft highlight over the image */}
+            <div className="absolute inset-0 ring-1 ring-inset ring-black/5 rounded-[3rem]" />
+          </div>
+        ))}
+      </motion.div>
+      
+      {/* Máscara de desvanecimiento más intensa para integrar con el fondo neutro */}
+      <div className="absolute inset-y-0 left-0 w-1/4 bg-gradient-to-r from-slate-50 via-slate-50/80 to-transparent z-10" />
+      <div className="absolute inset-y-0 right-0 w-1/4 bg-gradient-to-l from-slate-50 via-slate-50/80 to-transparent z-10" />
+    </div>
+  );
+};
+
 const Dashboard: React.FC<{ user: any }> = ({ user }) => {
   const navigate = useNavigate();
   const [nodes, setNodes] = useState<Node[]>([]);
@@ -81,6 +134,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
   const [products, setProducts] = useState<any[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('Todo');
   const [showLoginBanner, setShowLoginBanner] = useState(false);
   const [showHelpBanner, setShowHelpBanner] = useState(false);
   const [showSectionInfo, setShowSectionInfo] = useState(true);
@@ -93,11 +147,12 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
     let interval: NodeJS.Timeout;
     if (isPlaying && products.length > 0) {
       const pickRandom = () => {
-        const currentProducts = products.filter(product => 
-          (product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          product.description.toLowerCase().includes(searchQuery.toLowerCase())) &&
-          product.stock > 0
-        );
+        const currentProducts = products.filter(product => {
+          const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            product.description.toLowerCase().includes(searchQuery.toLowerCase());
+          const matchesCategory = categoryFilter === 'Todo' || product.category === categoryFilter;
+          return matchesSearch && matchesCategory && product.stock > 0;
+        });
 
         if (currentProducts.length === 0) {
           setAnimatedIndices([]);
@@ -213,10 +268,12 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
     setTimeout(() => setShowHelpBanner(false), 5000);
   };
 
-  const filteredProducts = products.filter(product => 
-    product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    product.description.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredProducts = products.filter(product => {
+    const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      product.description.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesCategory = categoryFilter === 'Todo' || product.category === categoryFilter;
+    return matchesSearch && matchesCategory;
+  });
 
   const handleWhatsAppShare = async (product: any, qty: number) => {
     const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
@@ -678,14 +735,22 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
         </div>
       )}
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 pb-32">
-        <div className="text-center mb-12">
-          <h1 className="text-3xl sm:text-5xl font-black text-slate-900 uppercase italic tracking-tighter leading-none mb-3">
-            NewBank Store <span className="text-blue-600">El Salvador</span>
-          </h1>
-          <p className="sr-only">
-            Artículos Tácticos, Militares y Microcréditos Rápidos
-          </p>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-24 pb-32">
+        <div className="relative text-center mb-16 py-12">
+          {/* Banner de productos dinámico de fondo */}
+          <ProductBanner products={products} />
+          
+          <div className="relative z-20 bg-transparent invisible">
+            <h1 className="text-4xl sm:text-7xl font-black text-slate-900/90 uppercase italic tracking-tighter leading-none mb-4 drop-shadow-md mix-blend-multiply">
+              NewBank Store <span className="text-blue-600/90">El Salvador</span>
+            </h1>
+            <p className="sr-only">
+              Artículos Tácticos, Militares y Microcréditos Rápidos
+            </p>
+            <div className="flex justify-center opacity-80">
+               <div className="h-1.5 w-24 bg-blue-600 rounded-full shadow-sm"></div>
+            </div>
+          </div>
         </div>
         
         {/* Ventana Emergente Detallada (Quick View) */}
@@ -801,7 +866,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
                 initial={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0, marginBottom: 0, overflow: 'hidden' }}
                 transition={{ duration: 0.5 }}
-                className="text-2xl sm:text-3xl font-black text-slate-900 uppercase italic tracking-tighter flex items-center gap-2"
+                className="hidden text-2xl sm:text-3xl font-black text-slate-900 uppercase italic tracking-tighter flex items-center gap-2"
               >
                 🛒 Artículos Tácticos y Militares
               </motion.h2>
@@ -809,66 +874,84 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
           </AnimatePresence>
           
           {/* Buscador Interactivo y Boton de Animacion */}
-          <div className="flex items-center gap-2 w-full md:w-auto">
-            <div className="relative w-full md:w-72 group">
-              <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                <svg className="w-4 h-4 text-slate-400 group-focus-within:text-blue-500 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-              </div>
-              <input 
-                type="text"
-                placeholder="Buscar productos..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-white border-2 border-slate-100 rounded-2xl py-2.5 pl-11 pr-4 text-xs font-bold text-slate-700 outline-none focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/5 transition-all shadow-sm placeholder:text-slate-400"
-              />
-              {searchQuery && (
-                <button 
-                  onClick={() => setSearchQuery('')}
-                  aria-label="Limpiar búsqueda"
-                  className="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-400 hover:text-slate-600"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+          <div className="flex flex-col gap-3 w-full md:w-auto">
+            <div className="flex items-center gap-2 w-full">
+              <div className="relative w-full md:w-72 group">
+                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                  <svg className="w-4 h-4 text-slate-400 group-focus-within:text-blue-500 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                   </svg>
-                </button>
-              )}
+                </div>
+                <input 
+                  type="text"
+                  placeholder="Buscar productos..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full bg-white border-2 border-slate-100 rounded-2xl py-2.5 pl-11 pr-4 text-xs font-bold text-slate-700 outline-none focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/5 transition-all shadow-sm placeholder:text-slate-400"
+                />
+                {searchQuery && (
+                  <button 
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Limpiar búsqueda"
+                    className="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-400 hover:text-slate-600"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                )}
+              </div>
+
+              {/* Play/Pause Button */}
+              <button
+                onClick={() => setIsPlaying(!isPlaying)}
+                aria-label={isPlaying ? "Detener animación" : "Reproducir animación"}
+                className={`p-2.5 rounded-2xl border-2 transition-all shadow-sm flex items-center justify-center flex-shrink-0 group ${
+                  isPlaying 
+                    ? 'bg-blue-50 border-blue-500/50 text-blue-600' 
+                    : 'bg-white border-slate-100 text-slate-400 hover:text-blue-500 hover:border-blue-500/30'
+                }`}
+                title={isPlaying ? "Detener animación" : "Reproducir animación de productos"}
+              >
+                {isPlaying ? (
+                  <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
+                    <rect x="6" y="4" width="4" height="16" />
+                    <rect x="14" y="4" width="4" height="16" />
+                  </svg>
+                ) : (
+                  <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
+                    <path d="M8 5v14l11-7z" />
+                  </svg>
+                )}
+              </button>
+              {/* Download Button */}
+              <button
+                onClick={handleDownloadAnimation}
+                aria-label="Descargar animación MP4"
+                className="p-2.5 rounded-2xl border-2 transition-all shadow-sm hidden sm:flex items-center justify-center flex-shrink-0 group bg-white border-slate-100 text-slate-400 hover:text-red-500 hover:border-red-500/30"
+                title="Descargar animación (MP4)"
+              >
+                <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
+                  <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
+                </svg>
+              </button>
             </div>
 
-            {/* Play/Pause Button */}
-            <button
-              onClick={() => setIsPlaying(!isPlaying)}
-              aria-label={isPlaying ? "Detener animación" : "Reproducir animación"}
-              className={`p-2.5 rounded-2xl border-2 transition-all shadow-sm flex items-center justify-center flex-shrink-0 group ${
-                isPlaying 
-                  ? 'bg-blue-50 border-blue-500/50 text-blue-600' 
-                  : 'bg-white border-slate-100 text-slate-400 hover:text-blue-500 hover:border-blue-500/30'
-              }`}
-              title={isPlaying ? "Detener animación" : "Reproducir animación de productos"}
-            >
-              {isPlaying ? (
-                <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
-                  <rect x="6" y="4" width="4" height="16" />
-                  <rect x="14" y="4" width="4" height="16" />
-                </svg>
-              ) : (
-                <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
-                  <path d="M8 5v14l11-7z" />
-                </svg>
-              )}
-            </button>
-            {/* Download Button */}
-            <button
-              onClick={handleDownloadAnimation}
-              aria-label="Descargar animación MP4"
-              className="p-2.5 rounded-2xl border-2 transition-all shadow-sm hidden sm:flex items-center justify-center flex-shrink-0 group bg-white border-slate-100 text-slate-400 hover:text-red-500 hover:border-red-500/30"
-              title="Descargar animación (MP4)"
-            >
-              <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
-                <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
-              </svg>
-            </button>
+            <div className="flex flex-wrap gap-4 w-full">
+              {['Todo', 'Estilo de vida', 'Hogar', 'Juguetes', 'Accesorios'].map(cat => (
+                <button
+                  key={cat}
+                  onClick={() => setCategoryFilter(cat)}
+                  className={`text-[8px] font-black uppercase tracking-widest transition-all relative ${
+                    categoryFilter === cat 
+                      ? 'text-slate-900 after:absolute after:-bottom-1 after:left-0 after:w-full after:h-0.5 after:bg-blue-600' 
+                      : 'text-slate-400 hover:text-slate-600'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="flex flex-col items-end gap-2 relative">

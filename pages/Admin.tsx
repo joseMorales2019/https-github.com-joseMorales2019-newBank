@@ -24,6 +24,8 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
   const [paymentRequests, setPaymentRequests] = useState<any[]>([]);
   const [searchDui, setSearchDui] = useState('');
   const [selectedSavingIds, setSelectedSavingIds] = useState<string[]>([]);
+  const [productSearch, setProductSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('Todo');
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
@@ -104,7 +106,8 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
     whatsapp_number: '50370914941',
     creator_id: '',
     is_visible: true,
-    image_urls: ['', '', '', '']
+    image_urls: ['', '', '', ''],
+    category: 'Estilo de vida'
   });
   const [editingProduct, setEditingProduct] = useState<any | null>(null);
 
@@ -559,7 +562,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
       if (error) throw error;
       alert("Producto creado exitosamente.");
       setNewProduct({
-        name: '', description: '', stock: 0, price: 0, wompi_link: '', whatsapp_number: '50370914941', creator_id: '', is_visible: true, image_urls: ['', '', '', '']
+        name: '', description: '', stock: 0, price: 0, wompi_link: '', whatsapp_number: '50370914941', creator_id: '', is_visible: true, image_urls: ['', '', '', ''], category: 'Estilo de vida'
       });
       fetchAdminData();
     } catch (err) {
@@ -618,6 +621,23 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
     } catch (err) {
       console.error("Error asignando aliado:", err);
       alert("Error al asignar aliado.");
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleUpdateProductCategory = async (productId: string, category: string) => {
+    setActionLoading(productId + '-category');
+    try {
+      const { error } = await supabase
+        .from('products')
+        .update({ category })
+        .eq('id', productId);
+      if (error) throw error;
+      fetchAdminData();
+    } catch (err) {
+      console.error("Error actualizando categoría:", err);
+      alert("Error al actualizar la categoría.");
     } finally {
       setActionLoading(null);
     }
@@ -1487,6 +1507,20 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                   </select>
                 </div>
 
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 mb-1 block">Categoría del Producto</label>
+                  <select 
+                    className="w-full p-3 rounded-xl border font-bold text-xs bg-white outline-none focus:ring-2 focus:ring-blue-500"
+                    value={editingProduct ? editingProduct.category || 'Estilo de vida' : newProduct.category || 'Estilo de vida'}
+                    onChange={e => editingProduct ? setEditingProduct({...editingProduct, category: e.target.value}) : setNewProduct({...newProduct, category: e.target.value})}
+                  >
+                    <option value="Estilo de vida">Estilo de vida</option>
+                    <option value="Hogar">Hogar</option>
+                    <option value="Juguetes">Juguetes</option>
+                    <option value="Accesorios">Accesorios</option>
+                  </select>
+                </div>
+
                 <div className="flex items-center gap-4 pt-4">
                   <button 
                     onClick={() => editingProduct ? setEditingProduct({...editingProduct, is_visible: !editingProduct.is_visible}) : setNewProduct({...newProduct, is_visible: !newProduct.is_visible})}
@@ -1524,12 +1558,42 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
 
           {/* Listado de Productos */}
           <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden">
-            <h3 className="p-8 font-black uppercase tracking-widest text-sm border-b">Inventario de Productos</h3>
+            <div className="p-8 border-b flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <h3 className="font-black uppercase tracking-widest text-sm">Inventario de Productos</h3>
+              <div className="flex flex-col gap-2 w-full md:w-auto">
+                <div className="relative">
+                  <input 
+                    type="text" 
+                    placeholder="Buscar productos..."
+                    className="w-full md:w-64 pl-9 pr-4 py-2 border rounded-xl text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none"
+                    value={productSearch}
+                    onChange={e => setProductSearch(e.target.value)}
+                  />
+                  <svg className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {['Todo', 'Estilo de vida', 'Hogar', 'Juguetes', 'Accesorios'].map(cat => (
+                    <button
+                      key={cat}
+                      onClick={() => setCategoryFilter(cat)}
+                      className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-tighter transition-all ${
+                        categoryFilter === cat 
+                          ? 'bg-blue-600 text-white shadow-md' 
+                          : 'bg-slate-100 text-slate-400 hover:bg-slate-200'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left">
                 <thead className="bg-slate-50 text-[10px] text-slate-400 uppercase font-black tracking-widest">
                   <tr>
                     <th className="px-8 py-4">Producto</th>
+                    <th className="px-8 py-4">Categoría</th>
                     <th className="px-8 py-4">Stock</th>
                     <th className="px-8 py-4">Precio</th>
                     <th className="px-8 py-4">Estado</th>
@@ -1538,7 +1602,13 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50">
-                  {products.map(p => (
+                  {products
+                    .filter(p => {
+                      const matchesSearch = p.name?.toLowerCase().includes(productSearch.toLowerCase()) || p.description?.toLowerCase().includes(productSearch.toLowerCase());
+                      const matchesCategory = categoryFilter === 'Todo' || p.category === categoryFilter;
+                      return matchesSearch && matchesCategory;
+                    })
+                    .map(p => (
                     <tr key={p.id} className="text-sm hover:bg-slate-50">
                       <td className="px-8 py-4">
                         <div className="flex items-center gap-3">
@@ -1548,6 +1618,18 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                             <div className="text-[10px] text-slate-400 line-clamp-1">{p.description}</div>
                           </div>
                         </div>
+                      </td>
+                      <td className="px-8 py-4">
+                        <select 
+                          value={p.category || 'Estilo de vida'}
+                          onChange={(e) => handleUpdateProductCategory(p.id, e.target.value)}
+                          className="text-[9px] font-black uppercase bg-white border border-slate-200 rounded-lg px-2 py-1 outline-none focus:ring-2 focus:ring-blue-500"
+                        >
+                          <option value="Estilo de vida">Estilo de vida</option>
+                          <option value="Hogar">Hogar</option>
+                          <option value="Juguetes">Juguetes</option>
+                          <option value="Accesorios">Accesorios</option>
+                        </select>
                       </td>
                       <td className="px-8 py-4">
                         <span className={`font-black ${p.stock <= 5 ? 'text-red-600' : 'text-slate-900'}`}>{p.stock} uds</span>
