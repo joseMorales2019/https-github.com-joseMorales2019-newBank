@@ -311,8 +311,14 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
   };
 
   const handlePurchase = async (product: any, quantity: number) => {
+    // Check if link is n/a
+    if (product.wompi_link === 'n/a') {
+      handleWhatsAppShare(product, quantity);
+      return;
+    }
+
     if (!user) {
-      alert("¡Hola! Para poder comprar, solo necesitas crear una cuenta o iniciar sesión.");
+      alert("Ingresa tus credenciales de invitado o si no tiene una cuenta peritele registrarse como invitado");
       return;
     }
 

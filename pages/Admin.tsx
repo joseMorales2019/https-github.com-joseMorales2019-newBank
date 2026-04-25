@@ -3,7 +3,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { supabase } from '../supabase';
 
 const Admin: React.FC<{ user: any }> = ({ user }) => {
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'disputes' | 'approvals' | 'active_loans' | 'verify_payments' | 'saving_vouchers' | 'active_savings' | 'return_vouchers' | 'validacion_pagos' | 'all_loans' | 'control_total' | 'control_global_pagos' | 'projects' | 'payment_requests' | 'store_admin'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'disputes' | 'approvals' | 'active_loans' | 'verify_payments' | 'saving_vouchers' | 'active_savings' | 'return_vouchers' | 'validacion_pagos' | 'all_loans' | 'control_total' | 'control_global_pagos' | 'projects' | 'payment_requests' | 'store_admin'>(user?.profile_type === 'aliado' ? 'store_admin' : 'dashboard');
   const [stats, setStats] = useState({
     total_loans: 0,
     active_loans: 0,
@@ -348,8 +348,13 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
       if (projectsData) setProjects(projectsData);
 
       // Cargar productos y wishlist
-      const { data: productsData } = await supabase.from('products').select('*').order('created_at', { ascending: false });
-      if (productsData) setProducts(productsData);
+      let { data: productsData } = await supabase.from('products').select('*').order('created_at', { ascending: false });
+      if (productsData) {
+        if (user?.profile_type === 'aliado') {
+          productsData = productsData.filter(p => p.creator_id === user.id);
+        }
+        setProducts(productsData);
+      }
 
       const { data: wishlistData } = await supabase.from('product_wishlist').select('*, user:profiles(*), product:products(*)');
       if (wishlistData) setWishlistItems(wishlistData);
@@ -573,6 +578,65 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
     }
   };
 
+  const handleProductImageUpload = async (file: File, isNew: boolean, index: number) => {
+    setActionLoading(`uploading-product-image-${index}`);
+    try {
+      const fileName = `product_${Date.now()}_${index}.webp`;
+      const reader = new FileReader();
+      const webpUrl = await new Promise<string>((resolve, reject) => {
+        reader.readAsDataURL(file);
+        reader.onload = (e) => {
+          const img = new Image();
+          img.src = e.target?.result as string;
+          img.onload = async () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = img.width;
+            canvas.height = img.height;
+            const ctx = canvas.getContext('2d');
+            ctx?.drawImage(img, 0, 0);
+            const webpData = canvas.toDataURL('image/webp', 0.8);
+            const byteChars = atob(webpData.split(',')[1]);
+            const bytes = new Uint8Array(byteChars.length);
+            for (let i = 0; i < byteChars.length; i++) bytes[i] = byteChars.charCodeAt(i);
+            const { error } = await supabase.storage.from('NewBankImageProductos').upload(fileName, new Blob([bytes], { type: 'image/webp' }));
+            if (error) reject(error);
+            else resolve(supabase.storage.from('NewBankImageProductos').getPublicUrl(fileName).data.publicUrl);
+          };
+        };
+      });
+
+      if (isNew) {
+        const newUrls = [...newProduct.image_urls];
+        newUrls[index] = webpUrl;
+        setNewProduct(prev => ({ ...prev, image_urls: newUrls }));
+      } else {
+        const newUrls = [...editingProduct.image_urls];
+        newUrls[index] = webpUrl;
+        setEditingProduct(prev => ({ ...prev, image_urls: newUrls }));
+      }
+      alert("Imagen subida con éxito.");
+    } catch (err) {
+      console.error(err);
+      alert("Error al subir la imagen del producto.");
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleDeleteProduct = async (id: string) => {
+    if (!confirm("¿Estás seguro de eliminar este producto?")) return;
+    setActionLoading('deleting-' + id);
+    try {
+      const { error } = await supabase.from('products').delete().eq('id', id);
+      if (error) throw error;
+      fetchAdminData();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   const handleUpdateProduct = async () => {
     if (!editingProduct) return;
     setActionLoading('updating-product');
@@ -734,20 +798,20 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
         
         <div className="flex bg-white p-1 rounded-2xl border border-slate-200 shadow-sm overflow-x-auto w-full lg:w-auto">
           {[
-            { id: 'dashboard', label: 'Dashboard', icon: '📊' },
-            { id: 'approvals', label: 'Nuevos', icon: '✨' },
-            { id: 'saving_vouchers', label: 'Vouchers Ahorro', icon: '💰' },
-            { id: 'active_savings', label: 'Ahorros Vigentes', icon: '📈' },
-            { id: 'return_vouchers', label: 'Vouchers Devolución', icon: '📤' },
-            { id: 'active_loans', label: 'Activos', icon: '💸' },
-            { id: 'validacion_pagos', label: 'Validación de Pagos', icon: '✅' },
-            { id: 'payment_requests', label: 'Solicitudes de Cambio', icon: '💎' },
-            { id: 'control_total', label: 'Control Total', icon: '🛡️' },
-            { id: 'control_global_pagos', label: 'Control Global', icon: '🌍' },
-            { id: 'projects', label: 'Proyectos', icon: '🚀' },
-            { id: 'store_admin', label: 'Tienda', icon: '🛒' },
-            { id: 'users', label: 'Usuarios', icon: '👥' }
-          ].map(tab => (
+            { id: 'dashboard', label: 'Dashboard', icon: '📊', roles: ['admin'] },
+            { id: 'approvals', label: 'Nuevos', icon: '✨', roles: ['admin'] },
+            { id: 'saving_vouchers', label: 'Vouchers Ahorro', icon: '💰', roles: ['admin'] },
+            { id: 'active_savings', label: 'Ahorros Vigentes', icon: '📈', roles: ['admin'] },
+            { id: 'return_vouchers', label: 'Vouchers Devolución', icon: '📤', roles: ['admin'] },
+            { id: 'active_loans', label: 'Activos', icon: '💸', roles: ['admin'] },
+            { id: 'validacion_pagos', label: 'Validación de Pagos', icon: '✅', roles: ['admin'] },
+            { id: 'payment_requests', label: 'Solicitudes de Cambio', icon: '💎', roles: ['admin'] },
+            { id: 'control_total', label: 'Control Total', icon: '🛡️', roles: ['admin'] },
+            { id: 'control_global_pagos', label: 'Control Global', icon: '🌍', roles: ['admin'] },
+            { id: 'projects', label: 'Proyectos', icon: '🚀', roles: ['admin'] },
+            { id: 'store_admin', label: 'Tienda', icon: '🛒', roles: ['admin', 'aliado'] },
+            { id: 'users', label: 'Usuarios', icon: '👥', roles: ['admin'] }
+          ].filter(tab => tab.roles.includes(user?.profile_type) || user?.is_admin).map(tab => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
@@ -1407,28 +1471,51 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-4">
                 <div>
-                  <label className="text-[10px] font-black uppercase text-slate-400 mb-1 block">Imágenes del Carrusel (4 URLs)</label>
-                  <div className="grid grid-cols-2 gap-2">
+                  <label className="text-[10px] font-black uppercase text-slate-400 mb-1 block">Imágenes del Carrusel (4 URLs o Cargar)</label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {[0, 1, 2, 3].map(i => (
-                      <input 
-                        key={i}
-                        type="text" 
-                        placeholder={`URL Imagen ${i + 1}`}
-                        className="p-3 rounded-xl border text-xs font-bold"
-                        value={editingProduct ? editingProduct.image_urls[i] : newProduct.image_urls[i]}
-                        onChange={e => {
-                          const val = e.target.value;
-                          if (editingProduct) {
-                            const newUrls = [...editingProduct.image_urls];
-                            newUrls[i] = val;
-                            setEditingProduct({...editingProduct, image_urls: newUrls});
-                          } else {
-                            const newUrls = [...newProduct.image_urls];
-                            newUrls[i] = val;
-                            setNewProduct({...newProduct, image_urls: newUrls});
-                          }
-                        }}
-                      />
+                      <div key={i} className="flex flex-col gap-1 p-2 bg-slate-50 rounded-xl border border-slate-100">
+                        <input 
+                          type="text" 
+                          placeholder={`URL Imagen ${i + 1}`}
+                          className="p-2 rounded-lg border text-[10px] font-bold"
+                          value={editingProduct ? editingProduct.image_urls[i] : newProduct.image_urls[i]}
+                          onChange={e => {
+                            const val = e.target.value;
+                            if (editingProduct) {
+                              const newUrls = [...editingProduct.image_urls];
+                              newUrls[i] = val;
+                              setEditingProduct({...editingProduct, image_urls: newUrls});
+                            } else {
+                              const newUrls = [...newProduct.image_urls];
+                              newUrls[i] = val;
+                              setNewProduct({...newProduct, image_urls: newUrls});
+                            }
+                          }}
+                        />
+                        <div className="flex items-center justify-between">
+                          <input 
+                            type="file" 
+                            accept="image/*"
+                            capture="environment"
+                            className="text-[8px] font-bold w-full"
+                            onChange={e => {
+                              const file = e.target.files?.[0];
+                              if (file) handleProductImageUpload(file, !!editingProduct === false, i);
+                            }}
+                          />
+                          {(editingProduct ? editingProduct.image_urls[i] : newProduct.image_urls[i]) && (
+                            <img 
+                              src={editingProduct ? editingProduct.image_urls[i] : newProduct.image_urls[i]} 
+                              className="w-6 h-6 rounded object-cover shadow-sm border border-white" 
+                              alt="Previa" 
+                            />
+                          )}
+                        </div>
+                        {actionLoading === `uploading-product-image-${i}` && (
+                          <span className="text-[8px] text-blue-600 font-bold animate-pulse">Subiendo...</span>
+                        )}
+                      </div>
                     ))}
                   </div>
                 </div>
@@ -1496,9 +1583,10 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                 <div>
                   <label className="text-[10px] font-black uppercase text-slate-400 mb-1 block">Asignar Aliado o Admin (Opcional)</label>
                   <select 
-                    className="w-full p-3 rounded-xl border font-bold text-xs bg-white outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full p-3 rounded-xl border font-bold text-xs bg-white outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-50 disabled:text-slate-400"
                     value={editingProduct ? editingProduct.creator_id || '' : newProduct.creator_id || ''}
                     onChange={e => editingProduct ? setEditingProduct({...editingProduct, creator_id: e.target.value}) : setNewProduct({...newProduct, creator_id: e.target.value})}
+                    disabled={user?.profile_type === 'aliado'}
                   >
                     <option value="">Sin Asignar</option>
                     {users.filter(u => u.profile_type === 'aliado' || u.is_admin).map(aliado => (
@@ -1649,7 +1737,8 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                         <select 
                           value={p.creator_id || ''}
                           onChange={(e) => handleAssignAliado(p.id, e.target.value)}
-                          className="text-[9px] font-black uppercase bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 outline-none focus:ring-2 focus:ring-blue-500 max-w-[120px]"
+                          className="text-[9px] font-black uppercase bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 outline-none focus:ring-2 focus:ring-blue-500 max-w-[120px] disabled:opacity-50"
+                          disabled={user?.profile_type === 'aliado'}
                         >
                           <option value="">Sin Asignar</option>
                           {users.filter(u => u.profile_type === 'aliado' || u.is_admin).map(aliado => (
@@ -1660,10 +1749,20 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
                       <td className="px-8 py-4">
                         <div className="flex gap-2">
                           <button 
-                            onClick={() => setEditingProduct(p)}
+                            onClick={() => {
+                              setEditingProduct(p);
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
                             className="text-blue-600 font-black uppercase text-[10px] hover:underline"
                           >
                             Editar
+                          </button>
+                          <button 
+                            onClick={() => handleDeleteProduct(p.id)}
+                            disabled={actionLoading === 'deleting-' + p.id}
+                            className="text-red-600 font-black uppercase text-[10px] hover:underline"
+                          >
+                            {actionLoading === 'deleting-' + p.id ? '...' : 'Eliminar'}
                           </button>
                           <button 
                             onClick={() => handleNotifyWishlist(p.id)}
