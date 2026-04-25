@@ -86,6 +86,25 @@ const AliadoOrders: React.FC<AliadoOrdersProps> = ({ user }) => {
     }
   };
 
+  const handleDeleteOrder = async (orderId: string) => {
+    if (!confirm("¿Estás seguro de eliminar este registro de pedido entregado?")) return;
+    setUpdatingId(orderId);
+    try {
+      const { error } = await supabase
+        .from('product_orders')
+        .delete()
+        .eq('id', orderId);
+
+      if (error) throw error;
+      await fetchOrders();
+    } catch (err) {
+      console.error("Error deleting order:", err);
+      alert("Error al eliminar el pedido.");
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
   const isModified = (order: any) => {
     return order.tracking_payment_received_at || 
            order.tracking_items_selected_at || 
@@ -208,6 +227,15 @@ const AliadoOrders: React.FC<AliadoOrdersProps> = ({ user }) => {
                           </div>
                         </div>
                       </div>
+
+                      {activeTab === 'entregados' && (
+                        <button
+                          onClick={() => handleDeleteOrder(order.id)}
+                          className="w-full py-4 bg-red-50 text-red-600 rounded-2xl font-black uppercase text-[10px] tracking-widest hover:bg-red-600 hover:text-white transition-all shadow-sm flex items-center justify-center gap-2"
+                        >
+                          <span>🗑️</span> Eliminar de Entregados
+                        </button>
+                      )}
                     </div>
 
                     {/* Info Producto */}

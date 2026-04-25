@@ -111,13 +111,13 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
   // Definición de enlaces con lógica de roles basada en el prompt
   const navLinks = [
     { to: "/", label: "Inicio", icon: "🏠", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'aliado'] },
-    { to: "/gallery", label: "Galería", icon: "🖼️", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE', 'aliado'] },
+    { to: "/gallery", label: "Galería", icon: "🖼️", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE'] },
     { to: "/feedback-requests", label: "Feedback", icon: "📝", roles: ['admin', 'especialista'] },
     { to: "/help-requests", label: "Ayúdame", icon: "📄", roles: ['admin', 'ayudame', 'especialista'] },
     { to: "/store", label: "Tienda", icon: "💎", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'ayudame', 'aliado'] },
-    { to: "/games", label: "Juegos", icon: "🎰", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'ayudame', 'creditos', 'aliado'] },
+    { to: "/games", label: "Juegos", icon: "🎰", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'ayudame', 'creditos'] },
     { to: "/morosos", label: "Lista pública", icon: "📋", roles: ['admin'] },
-    { to: "/comunidad", label: "Validaciones", icon: "🤝", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE', 'aliado'] },
+    { to: "/comunidad", label: "Validaciones", icon: "🤝", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE'] },
     { to: "/mis-pedidos", label: "Mis Pedidos", icon: "🎁", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'ayudame', 'aliado'] },
     { to: "/aliado-pedidos", label: "Pedidos", icon: "📦", roles: ['aliado', 'admin'] },
     { to: "/projects", label: "mis proyectos", icon: "🚀", roles: ['admin', 'estudiante'] },
@@ -125,15 +125,17 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
     { to: "/ahorros", label: "Mis Ahorros", icon: "💰", roles: ['admin', 'MYPE', 'creditos'] },
     { to: "/payments", label: "Mis Pagos", icon: "💳", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE', 'creditos'] },
     { to: "/profile", label: "Mi Perfil", icon: "👤", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'creditos', 'aliado'] },
-    { to: "/payment-requests", label: "Cobros", icon: "💸", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE', 'jugador', 'aliado'] },
-    { to: "/admin", label: "Admin", icon: "⚙️", roles: ['admin', 'aliado'] }
+    { to: "/payment-requests", label: "Cobros", icon: "💸", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE', 'jugador'] },
+    { to: "/admin", label: "Gestión", icon: "⚙️", roles: ['admin', 'aliado'] }
   ].filter(link => {
     if (!user) return link.to === "/" || link.to === "/games";
     // Si es administrador, tiene acceso a todas las rutas relevantes
     if (user.is_admin) return true;
     const type = user.profile_type;
-    // Always show Games and Home for everyone
-    if (link.to === "/" || link.to === "/games") return true;
+    // Always show Home for everyone. Games restricted for aliado.
+    if (link.to === "/") return true;
+    if (link.to === "/games" && type === 'aliado') return false;
+    if (link.to === "/games") return true;
     return link.roles.includes(type);
   });
 
@@ -504,18 +506,18 @@ const App: React.FC = () => {
           <Routes>
             <Route path="/" element={userProfile?.profile_type === 'jugador' ? <Navigate to="/store" /> : <Dashboard user={userProfile} />} />
             <Route path="/store" element={userProfile ? <Store user={userProfile} /> : <Navigate to="/register" />} />
-            <Route path="/gallery" element={userProfile && (userProfile.is_admin || (userProfile.profile_type !== 'jugador' && userProfile.profile_type !== 'invitado')) ? <Gallery user={userProfile} /> : <Navigate to="/" />} />
+            <Route path="/gallery" element={userProfile && (userProfile.is_admin || (userProfile.profile_type !== 'jugador' && userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'aliado')) ? <Gallery user={userProfile} /> : <Navigate to="/" />} />
             <Route path="/projects" element={userProfile && (userProfile.is_admin || (userProfile.profile_type !== 'jugador' && userProfile.profile_type !== 'invitado')) ? <ProjectsView user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/morosos" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' || userProfile.is_admin) ? <PublicDefaulters user={userProfile} /> : <Navigate to="/" />} />
             <Route path="/register" element={<Register onRegistered={(p) => setUserProfile(p)} />} />
-            <Route path="/comunidad" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' || userProfile.is_admin) ? <CommunityActivity user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/comunidad" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' && userProfile.profile_type !== 'aliado' || userProfile.is_admin) ? <CommunityActivity user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/apply" element={userProfile && (userProfile.profile_type !== 'jugador' && userProfile.profile_type !== 'invitado') ? <LoanApplication user={userProfile} /> : <Navigate to="/" />} />
             <Route path="/ahorros" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' || userProfile.is_admin || userProfile.profile_type === 'creditos') ? <Savings user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/payments" element={userProfile && (userProfile.profile_type !== 'jugador' && userProfile.profile_type !== 'invitado') ? <Payments user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/profile" element={userProfile ? <Profile user={userProfile} /> : <Navigate to="/register" />} />
-            <Route path="/payment-requests" element={userProfile && (userProfile.profile_type !== 'invitado') ? <PaymentRequests user={userProfile} /> : <Navigate to="/register" />} />
+            <Route path="/payment-requests" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'aliado') ? <PaymentRequests user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/admin" element={userProfile?.is_admin || userProfile?.profile_type === 'aliado' ? <Admin user={userProfile} /> : <Navigate to="/" />} />
-            <Route path="/games" element={<Games user={userProfile} />} />
+            <Route path="/games" element={userProfile?.profile_type === 'aliado' ? <Navigate to="/" /> : <Games user={userProfile} />} />
             <Route path="/specialist" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' || userProfile.is_admin) ? <SpecialistProfile user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/feedback-requests" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' || userProfile.is_admin) ? <FeedbackRequests user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/help-requests" element={userProfile && (userProfile.profile_type !== 'invitado') ? <HelpRequests user={userProfile} /> : <Navigate to="/register" />} />

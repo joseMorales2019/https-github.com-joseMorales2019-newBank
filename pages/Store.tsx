@@ -1102,20 +1102,28 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
               </button>
             </div>
 
-            <div className="flex flex-wrap gap-4 w-full">
-              {['Todo', 'Estilo de vida', 'Hogar', 'Juguetes', 'Accesorios'].map(cat => (
-                <button
-                  key={cat}
-                  onClick={() => setCategoryFilter(cat)}
-                  className={`text-[8px] font-black uppercase tracking-widest transition-all relative ${
-                    categoryFilter === cat 
-                      ? 'text-slate-900 after:absolute after:-bottom-1 after:left-0 after:w-full after:h-0.5 after:bg-blue-600' 
-                      : 'text-slate-400 hover:text-slate-600'
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center gap-4 w-full">
+              <div className="flex flex-wrap gap-4">
+                {['Todo', 'Estilo de vida', 'Hogar', 'Juguetes', 'Accesorios'].map(cat => (
+                  <button
+                    key={cat}
+                    onClick={() => setCategoryFilter(cat)}
+                    className={`text-[8px] font-black uppercase tracking-widest transition-all relative ${
+                      categoryFilter === cat 
+                        ? 'text-slate-900 after:absolute after:-bottom-1 after:left-0 after:w-full after:h-0.5 after:bg-blue-600' 
+                        : 'text-slate-400 hover:text-slate-600'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+              <Link 
+                to="/register?type=aliado"
+                className="text-[8px] font-black uppercase tracking-widest text-blue-600 hover:text-blue-700 transition-colors ml-auto lg:ml-4 flex items-center gap-1"
+              >
+                <span>🤝</span> Vende con nosotros en El Salvador
+              </Link>
             </div>
           </div>
 
