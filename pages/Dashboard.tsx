@@ -351,7 +351,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
       try {
         const { data } = await supabase
           .from('products')
-          .select('*')
+          .select('*, creator:profiles!products_creator_id_fkey(free_shipping_departments)')
           .eq('is_visible', true)
           .order('created_at', { ascending: false });
         if (data) {
@@ -1049,8 +1049,17 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
                   >
                     {product.name}
                   </h3>
-                  <p className="text-[9px] sm:text-xs text-slate-400 font-medium mb-2 line-clamp-1">{product.description}</p>
+                  <p className="text-[9px] sm:text-xs text-slate-400 font-medium mb-1 line-clamp-1">{product.description}</p>
                   
+                  {/* Información de Envío Gratis */}
+                  {product.creator?.free_shipping_departments && product.creator.free_shipping_departments.length > 0 && (
+                    <div className="mb-2">
+                      <p className="text-[8px] sm:text-[9px] font-black text-green-600 uppercase tracking-widest leading-tight">
+                        🚚 Envío gratis en {product.creator.free_shipping_departments.join(', ')}
+                      </p>
+                    </div>
+                  )}
+
                   <div className="mt-auto pt-2 border-t border-slate-50">
                     <div className="flex items-center justify-between mb-2">
                     </div>

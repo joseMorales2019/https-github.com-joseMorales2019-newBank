@@ -17,6 +17,19 @@ const Profile: React.FC<{ user: any }> = ({ user }) => {
     password: user?.password || '',
   });
   const [newProfileImage, setNewProfileImage] = useState<string | null>(null);
+  const [freeShippingDeps, setFreeShippingDeps] = useState<string[]>(user?.free_shipping_departments || []);
+
+  const DEPARTAMENTOS_SV = [
+    "Ahuachapán", "Santa Ana", "Sonsonate", "Chalatenango", "La Libertad", 
+    "San Salvador", "Cuscatlán", "La Paz", "Cabañas", "San Vicente", 
+    "Usulután", "San Miguel", "Morazán", "La Unión"
+  ];
+
+  const toggleDepartment = (dep: string) => {
+    setFreeShippingDeps(prev => 
+      prev.includes(dep) ? prev.filter(d => d !== dep) : [...prev, dep]
+    );
+  };
 
   // Funciones de validación
   const validateFullName = (name: string) => {
@@ -147,8 +160,29 @@ const Profile: React.FC<{ user: any }> = ({ user }) => {
     }
   };
 
+  const handleSaveConfig = async () => {
+    setLoading(true);
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          free_shipping_departments: freeShippingDeps
+        })
+        .eq('id', user.id);
+
+      if (error) throw error;
+      alert("Configuración de envíos actualizada.");
+      window.location.reload();
+    } catch (err) {
+      console.error("Error actualizando config:", err);
+      alert("Error al actualizar la configuración.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8 sm:py-16">
+    <div className="max-w-4xl mx-auto px-4 py-8 sm:py-16 space-y-8">
       <div className="bg-white rounded-[1.5rem] sm:rounded-[2.5rem] shadow-2xl border border-slate-100 overflow-hidden">
         <div className="bg-gradient-to-r from-blue-600 to-indigo-700 p-6 sm:p-10 text-white">
           <div className="flex flex-col sm:flex-row items-center gap-6">
@@ -369,6 +403,60 @@ const Profile: React.FC<{ user: any }> = ({ user }) => {
           </p>
         </div>
       </div>
+
+      {/* SECCIÓN DE CONFIGURACIÓN - SOLO ALIADOS Y ADMINS */}
+      {(user.profile_type === 'aliado' || user.is_admin) && (
+        <div className="bg-white rounded-[1.5rem] sm:rounded-[2.5rem] shadow-2xl border border-slate-100 overflow-hidden p-6 sm:p-10">
+          <div className="flex items-center gap-3 mb-8">
+            <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center text-xl">
+              ⚙️
+            </div>
+            <div>
+              <h3 className="text-xl sm:text-2xl font-black text-slate-900 uppercase italic tracking-tighter">Configuración</h3>
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Envíos Gratuitos por Departamento</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+            {DEPARTAMENTOS_SV.map((dep) => (
+              <button
+                key={dep}
+                onClick={() => toggleDepartment(dep)}
+                className={`p-4 rounded-2xl border-2 transition-all text-left flex items-center justify-between group ${
+                  freeShippingDeps.includes(dep)
+                    ? 'border-blue-600 bg-blue-50'
+                    : 'border-slate-100 bg-slate-50 hover:border-slate-200'
+                }`}
+              >
+                <span className={`text-xs font-black uppercase tracking-tight ${
+                  freeShippingDeps.includes(dep) ? 'text-blue-600' : 'text-slate-600'
+                }`}>
+                  {dep}
+                </span>
+                <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${
+                  freeShippingDeps.includes(dep) ? 'bg-blue-600 border-blue-600' : 'border-slate-300'
+                }`}>
+                  {freeShippingDeps.includes(dep) && (
+                    <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" />
+                    </svg>
+                  )}
+                </div>
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-10 flex justify-end">
+            <button
+              onClick={handleSaveConfig}
+              disabled={loading}
+              className="px-8 py-4 bg-slate-900 text-white rounded-2xl text-xs font-black uppercase tracking-widest shadow-xl hover:bg-black transition-all flex items-center gap-2 hover:scale-105 active:scale-95 disabled:opacity-50"
+            >
+              {loading ? 'Guardando...' : 'Guardar Configuración'}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

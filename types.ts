@@ -29,6 +29,7 @@ export interface UserProfile {
   pref_location_count: number;
   feedback_count: number;
   // Campos de perfil y especialidad
+  free_shipping_departments?: string[];
   profile_type: 'invitado' | 'estudiante' | 'especialista' | 'inversionista' | 'MYPE' | 'jugador' | 'aliado' | 'ayudame' | 'creditos';
   specialist_metadata?: any;
 }
