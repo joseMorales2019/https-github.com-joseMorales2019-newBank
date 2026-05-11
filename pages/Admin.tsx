@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { supabase } from '../supabase';
+import AliadoOrders from './AliadoOrders';
 
 const Admin: React.FC<{ user: any }> = ({ user }) => {
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'disputes' | 'approvals' | 'active_loans' | 'verify_payments' | 'saving_vouchers' | 'active_savings' | 'return_vouchers' | 'validacion_pagos' | 'all_loans' | 'control_total' | 'control_global_pagos' | 'projects' | 'payment_requests' | 'store_admin'>(user?.profile_type === 'aliado' ? 'store_admin' : 'dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'disputes' | 'approvals' | 'active_loans' | 'verify_payments' | 'saving_vouchers' | 'active_savings' | 'return_vouchers' | 'validacion_pagos' | 'all_loans' | 'control_total' | 'control_global_pagos' | 'projects' | 'payment_requests' | 'store_admin' | 'orders_admin'>(user?.profile_type === 'aliado' ? 'store_admin' : 'dashboard');
   const [stats, setStats] = useState({
     total_loans: 0,
     active_loans: 0,
@@ -810,6 +811,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
             { id: 'control_global_pagos', label: 'Control Global', icon: '🌍', roles: ['admin'] },
             { id: 'projects', label: 'Proyectos', icon: '🚀', roles: ['admin'] },
             { id: 'store_admin', label: 'Tienda', icon: '🛒', roles: ['admin', 'aliado'] },
+            { id: 'orders_admin', label: 'Pedidos', icon: '📦', roles: ['admin', 'aliado'] },
             { id: 'users', label: 'Usuarios', icon: '👥', roles: ['admin'] }
           ].filter(tab => tab.roles.includes(user?.profile_type) || user?.is_admin).map(tab => (
             <button
@@ -1882,6 +1884,12 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {activeTab === 'orders_admin' && (
+        <div className="bg-white rounded-[2.5rem] shadow-xl border overflow-hidden animate-fade-in">
+          <AliadoOrders user={user} />
         </div>
       )}
 

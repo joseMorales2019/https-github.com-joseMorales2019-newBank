@@ -951,6 +951,12 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
                   {cat}
                 </button>
               ))}
+              <Link 
+                to="/register?type=aliado"
+                className="text-[8px] font-black uppercase tracking-widest text-blue-600 hover:text-blue-700 transition-colors ml-auto lg:ml-4 flex items-center gap-1"
+              >
+                <span>🤝</span> Vende con nosotros en El Salvador
+              </Link>
             </div>
           </div>
 

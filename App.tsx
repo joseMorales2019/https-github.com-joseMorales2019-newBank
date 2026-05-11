@@ -22,6 +22,7 @@ import PaymentRequests from './pages/PaymentRequests';
 import HelpRequests from './pages/HelpRequests';
 import AliadoOrders from './pages/AliadoOrders';
 import UserOrders from './pages/UserOrders';
+import ITTools from './pages/ITTools';
 
 const CommunityScoreIndicator: React.FC = () => {
   const [score, setScore] = useState(0);
@@ -110,23 +111,24 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
 
   // Definición de enlaces con lógica de roles basada en el prompt
   const navLinks = [
-    { to: "/", label: "Inicio", icon: "🏠", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'aliado'] },
-    { to: "/gallery", label: "Galería", icon: "🖼️", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE'] },
-    { to: "/feedback-requests", label: "Feedback", icon: "📝", roles: ['admin', 'especialista'] },
-    { to: "/help-requests", label: "Ayúdame", icon: "📄", roles: ['admin', 'ayudame', 'especialista'] },
-    { to: "/store", label: "Tienda", icon: "💎", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'ayudame', 'aliado'] },
-    { to: "/games", label: "Juegos", icon: "🎰", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'ayudame', 'creditos'] },
-    { to: "/morosos", label: "Lista pública", icon: "📋", roles: ['admin'] },
-    { to: "/comunidad", label: "Validaciones", icon: "🤝", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE'] },
-    { to: "/mis-pedidos", label: "Mis Pedidos", icon: "🎁", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'ayudame', 'aliado'] },
-    { to: "/aliado-pedidos", label: "Pedidos", icon: "📦", roles: ['aliado', 'admin'] },
-    { to: "/projects", label: "mis proyectos", icon: "🚀", roles: ['admin', 'estudiante'] },
-    { to: "/apply", label: "Pedido", icon: "💸", roles: ['admin', 'creditos'] },
-    { to: "/ahorros", label: "Mis Ahorros", icon: "💰", roles: ['admin', 'MYPE', 'creditos'] },
-    { to: "/payments", label: "Mis Pagos", icon: "💳", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE', 'creditos'] },
-    { to: "/profile", label: "Mi Perfil", icon: "👤", roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'creditos', 'aliado'] },
-    { to: "/payment-requests", label: "Cobros", icon: "💸", roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE', 'jugador'] },
-    { to: "/admin", label: "Gestión", icon: "⚙️", roles: ['admin', 'aliado'] }
+    { to: "/", label: "Inicio", icon: "🏠", category: 'Navegación', roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'aliado'] },
+    { to: "/gallery", label: "Galería", icon: "🖼️", category: 'Comunidad', roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE'] },
+    { to: "/feedback-requests", label: "Feedback", icon: "📝", category: 'Comunidad', roles: ['admin', 'especialista'] },
+    { to: "/help-requests", label: "Ayúdame", icon: "📄", category: 'Comunidad', roles: ['admin', 'ayudame', 'especialista'] },
+    { to: "/store", label: "Tienda", icon: "💎", category: 'Navegación', roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'ayudame', 'aliado'] },
+    { to: "/games", label: "Juegos", icon: "🎰", category: 'Navegación', roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'ayudame', 'creditos'] },
+    { to: "/morosos", label: "Lista pública", icon: "📋", category: 'Gestión', roles: ['admin'] },
+    { to: "/comunidad", label: "Validaciones", icon: "🤝", category: 'Gestión', roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE'] },
+    { to: "/mis-pedidos", label: "Mis Pedidos", icon: "🎁", category: 'Operaciones', roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'ayudame', 'aliado'] },
+    { to: "/aliado-pedidos", label: "Pedidos", icon: "📦", category: 'Operaciones', roles: ['aliado', 'admin'] },
+    { to: "/projects", label: "mis proyectos", icon: "🚀", category: 'Comunidad', roles: ['admin', 'estudiante'] },
+    { to: "/apply", label: "Pedido", icon: "💸", category: 'Operaciones', roles: ['admin', 'creditos'] },
+    { to: "/ahorros", label: "Mis Ahorros", icon: "💰", category: 'Operaciones', roles: ['admin', 'MYPE', 'creditos'] },
+    { to: "/payments", label: "Mis Pagos", icon: "💳", category: 'Operaciones', roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE', 'creditos'] },
+    { to: "/profile", label: "Mi Perfil", icon: "👤", category: 'Cuenta', roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'creditos', 'aliado'] },
+    { to: "/payment-requests", label: "Cobros", icon: "💸", category: 'Operaciones', roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE', 'jugador'] },
+    { to: "/admin", label: "Gestión", icon: "⚙️", category: 'Gestión', roles: ['admin', 'aliado'] },
+    { to: "/it-tools", label: "Herramientas TI", icon: "🛠️", category: 'Gestión', roles: ['admin', 'invitado', 'estudiante', 'especialista', 'aliado'] }
   ].filter(link => {
     if (!user) return link.to === "/" || link.to === "/games";
     // Si es administrador, tiene acceso a todas las rutas relevantes
@@ -138,6 +140,13 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
     if (link.to === "/games") return true;
     return link.roles.includes(type);
   });
+
+  const groupedLinks = navLinks.reduce((acc: any, link: any) => {
+    const cat = link.category || 'Otros';
+    if (!acc[cat]) acc[cat] = [];
+    acc[cat].push(link);
+    return acc;
+  }, {});
 
   return (
     <>
@@ -159,8 +168,8 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
             </Link>
           </div>
 
-          <div className="hidden md:flex items-center space-x-1 lg:space-x-4">
-            {navLinks.map((link) => (
+          <div className="hidden md:flex items-center space-x-1 lg:space-x-2">
+            {navLinks.filter(l => l.category === 'Navegación' || (user?.is_admin && l.category === 'Gestión' && l.label === 'Gestión')).map((link) => (
               <Link 
                 key={link.to} 
                 to={link.to}
@@ -225,9 +234,10 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
 
           <button 
             onClick={() => setIsOpen(true)}
-            className="md:hidden p-2 hover:bg-slate-100 rounded-xl transition-colors group"
+            className="p-2 hover:bg-slate-100 rounded-xl transition-colors group flex items-center gap-2"
             aria-label="Abrir menú"
           >
+            <span className="hidden md:block text-[10px] font-black uppercase text-slate-400 tracking-widest group-hover:text-blue-600 transition-colors">Menú</span>
             <div className="space-y-1.5">
               <div className="w-6 h-0.5 bg-slate-600 group-hover:bg-blue-600 transition-all"></div>
               <div className="w-4 h-0.5 bg-slate-600 group-hover:bg-blue-600 transition-all ml-auto"></div>
@@ -252,12 +262,12 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
       )}
 
       <div 
-        className={`fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 transition-opacity duration-300 md:hidden ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+        className={`fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 transition-opacity duration-300 ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
         onClick={() => setIsOpen(false)}
       ></div>
 
       <aside 
-        className={`fixed top-0 right-0 h-full w-[280px] bg-white z-50 shadow-2xl transform transition-transform duration-300 ease-out flex flex-col md:hidden ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}
+        className={`fixed top-0 right-0 h-full w-[280px] bg-white z-50 shadow-2xl transform transition-transform duration-300 ease-out flex flex-col ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}
       >
         <div className="p-6 border-b border-slate-100 flex justify-between items-center">
           <div className="flex items-center space-x-2">
@@ -279,21 +289,40 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
           </button>
         </div>
 
-        <div className="flex-grow overflow-y-auto p-4 space-y-2">
-          {navLinks.map((link) => (
-            <Link 
-              key={link.to} 
-              to={link.to}
-              className={`flex items-center space-x-4 p-4 rounded-2xl transition-all font-bold text-sm ${
-                location.pathname === link.to 
-                ? 'bg-blue-50 text-blue-600 shadow-sm shadow-blue-100' 
-                : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <span className="text-xl">{link.icon}</span>
-              <span>{link.label}</span>
-            </Link>
+        <div className="flex-grow overflow-y-auto p-4 custom-scrollbar">
+          {Object.entries(groupedLinks).map(([category, links]: [string, any]) => (
+            <div key={category} className="mb-6 last:mb-0">
+              <h3 className="px-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-3 ml-1">
+                {category}
+              </h3>
+              <div className="space-y-1">
+                {links.map((link: any) => (
+                  <Link 
+                    key={link.to} 
+                    to={link.to}
+                    className={`flex items-center space-x-4 p-4 rounded-2xl transition-all font-bold text-sm ${
+                      location.pathname === link.to 
+                      ? 'bg-blue-50 text-blue-600 shadow-sm shadow-blue-100' 
+                      : 'text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span className="text-xl">{link.icon}</span>
+                    <span>{link.label}</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
           ))}
+          
+          <a 
+            href="https://wa.me/50370914941?text=Hola,%20me%20gustar%C3%ADa%20registrarme%20como%20aliado%20en%20NewBank"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center space-x-4 p-4 rounded-2xl transition-all font-bold text-xs text-blue-600 bg-blue-50 border border-blue-100 hover:bg-blue-100"
+          >
+            <span className="text-xl">🤝</span>
+            <span>Vende con nosotros en El Salvador</span>
+          </a>
         </div>
 
         <div className="p-6 border-t border-slate-100 bg-slate-50/50 space-y-3">
@@ -470,20 +499,29 @@ const App: React.FC = () => {
 
   useEffect(() => {
     const initApp = async () => {
-      const storedId = localStorage.getItem('newbank_profile_id');
-      if (storedId) {
-        const { data } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('id', storedId)
-          .single();
-        if (data) {
-          setUserProfile(data);
-        } else {
-          localStorage.removeItem('newbank_profile_id');
+      try {
+        const storedId = localStorage.getItem('newbank_profile_id');
+        if (storedId) {
+          const { data, error } = await supabase
+            .from('profiles')
+            .select('*')
+            .eq('id', storedId)
+            .single();
+          
+          if (error) {
+            console.error("Error in initApp session:", error);
+            localStorage.removeItem('newbank_profile_id');
+          } else if (data) {
+            setUserProfile(data);
+          } else {
+            localStorage.removeItem('newbank_profile_id');
+          }
         }
+      } catch (err) {
+        console.error("Critical error in initApp:", err);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     };
     initApp();
   }, []);
@@ -494,7 +532,16 @@ const App: React.FC = () => {
     window.location.href = '/';
   };
 
-  if (loading) return null;
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+          <p className="text-slate-500 font-bold animate-pulse">Cargando NewBank...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <HashRouter>
@@ -522,6 +569,7 @@ const App: React.FC = () => {
             <Route path="/feedback-requests" element={userProfile && (userProfile.profile_type !== 'invitado' && userProfile.profile_type !== 'jugador' || userProfile.is_admin) ? <FeedbackRequests user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/help-requests" element={userProfile && (userProfile.profile_type !== 'invitado') ? <HelpRequests user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/aliado-pedidos" element={userProfile && (userProfile.profile_type === 'aliado' || userProfile.is_admin) ? <AliadoOrders user={userProfile} /> : <Navigate to="/" />} />
+            <Route path="/it-tools" element={userProfile && (userProfile.is_admin || ['invitado', 'estudiante', 'especialista', 'aliado'].includes(userProfile.profile_type)) ? <ITTools user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/mis-pedidos" element={userProfile ? <UserOrders user={userProfile} /> : <Navigate to="/register" />} />
             <Route path="/terms" element={<Terms />} />
           </Routes>

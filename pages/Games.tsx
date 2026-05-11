@@ -7,7 +7,7 @@ import { io, Socket } from 'socket.io-client';
 import { supabase } from '../supabase';
 import { VideoChat } from '../components/VideoChat';
 
-const safeJSONParse = (str: any, fallback: any = null) => { try { return safeJSONParse(str); } catch(e) { return fallback; } };
+const safeJSONParse = (str: any, fallback: any = null) => { try { return JSON.parse(str); } catch(e) { return fallback; } };
 
 const WompiWidget = React.memo(({ urlPago }: { urlPago: string }) => {
   const handlePay = () => {
