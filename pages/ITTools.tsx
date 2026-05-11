@@ -39,6 +39,7 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
   const [view, setView] = useState<'companies' | 'company_details' | 'form_pc' | 'form_component' | 'all_inventory'>('companies');
   const [companies, setCompanies] = useState<ITCompany[]>([]);
   const [sections, setSections] = useState<ITSection[]>([]);
+  const [allSections, setAllSections] = useState<ITSection[]>([]);
   const [equipment, setEquipment] = useState<ITEquipment[]>([]);
   const [allEquipment, setAllEquipment] = useState<ITEquipment[]>([]);
   const [selectedCompany, setSelectedCompany] = useState<ITCompany | null>(null);
@@ -67,8 +68,10 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
 
   const fetchAllEquipment = async () => {
     setLoading(true);
-    const { data } = await supabase.from('it_equipment').select('*').order('created_at', { ascending: false });
-    if (data) setAllEquipment(data);
+    const { data: eq } = await supabase.from('it_equipment').select('*').order('created_at', { ascending: false });
+    const { data: sc } = await supabase.from('it_sections').select('*');
+    if (eq) setAllEquipment(eq);
+    if (sc) setAllSections(sc);
     setLoading(false);
   };
 
@@ -124,6 +127,13 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
   };
 
   const PCForm = () => {
+    // Reset selectedSection when entering if not already set or invalid for company
+    useEffect(() => {
+      if (!selectedSection || !sections.find(s => s.id === selectedSection)) {
+        // We can't easily reset here without causing more renders, but we should handle it
+      }
+    }, [sections]);
+
     const [formData, setFormData] = useState<any>({
       responsible: '',
       model: '',
@@ -150,12 +160,29 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
     const handleSubmit = async (e: React.FormEvent) => {
       e.preventDefault();
       if (!selectedSection) {
-        alert("Selecciona un departamento");
+        alert("Selecciona o escribe un departamento");
         return;
       }
+
+      let sectionId = selectedSection;
+      const existingSection = sections.find(s => s.id === selectedSection || s.name === selectedSection);
+      if (existingSection) {
+        sectionId = existingSection.id;
+      } else {
+        const { data: newS, error: sErr } = await supabase.from('it_sections').insert([{ 
+          name: selectedSection, 
+          company_id: selectedCompany?.id 
+        }]).select().single();
+        if (!sErr && newS) sectionId = newS.id;
+        else {
+          alert("Error creando nueva sección");
+          return;
+        }
+      }
+
       const { error } = await supabase.from('it_equipment').insert([{
         company_id: selectedCompany?.id,
-        section_id: selectedSection,
+        section_id: sectionId,
         type: 'PC',
         responsible: formData.responsible,
         brand: formData.brand,
@@ -193,16 +220,18 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
               <input type="text" readOnly value={selectedCompany?.name} className="w-full bg-slate-50 border-none rounded-xl p-3 font-bold text-slate-600 cursor-not-allowed" />
             </div>
             <div>
-              <label className="block text-[10px] font-black uppercase text-slate-400 mb-1 ml-1">Sección/Departamento</label>
-              <select 
+              <label className="block text-[10px] font-black uppercase text-slate-400 mb-1 ml-1">Sección/Departamento (Seleccione o Escriba)</label>
+              <input 
                 required
-                value={selectedSection}
+                list="sections-list"
+                value={sections.find(s => s.id === selectedSection)?.name || selectedSection}
                 onChange={(e) => setSelectedSection(e.target.value)}
+                placeholder="Escriba o seleccione..."
                 className="w-full bg-slate-50 border-none rounded-xl p-3 font-bold text-slate-900 focus:ring-2 focus:ring-blue-600 transition-all"
-              >
-                <option value="">Seleccionar...</option>
-                {sections.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
+              />
+              <datalist id="sections-list">
+                {sections.map(s => <option key={s.id} value={s.name} />)}
+              </datalist>
             </div>
           </div>
           <div>
@@ -504,9 +533,30 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
 
     const handleSubmit = async (e: React.FormEvent) => {
       e.preventDefault();
+      if (!selectedSection) {
+        alert("Selecciona o escribe un departamento");
+        return;
+      }
+
+      let sectionId = selectedSection;
+      const existingSection = sections.find(s => s.id === selectedSection || s.name === selectedSection);
+      if (existingSection) {
+        sectionId = existingSection.id;
+      } else {
+        const { data: newS, error: sErr } = await supabase.from('it_sections').insert([{ 
+          name: selectedSection, 
+          company_id: selectedCompany?.id 
+        }]).select().single();
+        if (!sErr && newS) sectionId = newS.id;
+        else {
+          alert("Error creando nueva sección");
+          return;
+        }
+      }
+
       const { error } = await supabase.from('it_equipment').insert([{
         company_id: selectedCompany?.id,
-        section_id: selectedSection,
+        section_id: sectionId,
         type: compType,
         responsible: formData.responsible,
         brand: formData.brand,
@@ -536,15 +586,20 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
           <button type="button" onClick={() => setView('company_details')} className="text-slate-400">Cerrar</button>
         </div>
 
-        <select 
-          required
-          value={selectedSection}
-          onChange={(e) => setSelectedSection(e.target.value)}
-          className="w-full bg-slate-50 p-4 rounded-xl font-bold"
-        >
-          <option value="">Seleccionar Departamento...</option>
-          {sections.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
+        <div className="space-y-1">
+          <label className="block text-[10px] font-black uppercase text-slate-400 ml-1">Sección/Departamento (Seleccione o Escriba)</label>
+          <input 
+            required
+            list="comp-sections-list"
+            value={sections.find(s => s.id === selectedSection)?.name || selectedSection}
+            onChange={(e) => setSelectedSection(e.target.value)}
+            placeholder="Escriba o seleccione..."
+            className="w-full bg-slate-50 border-none rounded-xl p-4 font-bold text-slate-900 focus:ring-2 focus:ring-blue-600 transition-all"
+          />
+          <datalist id="comp-sections-list">
+            {sections.map(s => <option key={s.id} value={s.name} />)}
+          </datalist>
+        </div>
 
         <input placeholder="Responsable" required value={formData.responsible} onChange={e => setFormData({...formData, responsible: e.target.value})} className="w-full border p-4 rounded-xl font-bold" />
         <div className="grid grid-cols-2 gap-4">
@@ -630,7 +685,7 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
               <motion.div 
                 layoutId={company.id}
                 key={company.id} 
-                onClick={() => { setSelectedCompany(company); setView('company_details'); fetchCompanyData(company); }}
+                onClick={() => { setSelectedCompany(company); setSelectedSection(''); setView('company_details'); fetchCompanyData(company); }}
                 className="bg-white p-8 rounded-[2.5rem] shadow-xl shadow-slate-100 hover:shadow-2xl hover:scale-[1.02] transition-all cursor-pointer group relative overflow-hidden"
               >
                 <div className="absolute top-0 right-0 w-32 h-32 bg-blue-50 rounded-full translate-x-16 -translate-y-16 group-hover:scale-110 transition-transform duration-500"></div>
@@ -659,6 +714,7 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
                    <tr className="bg-slate-50 text-[10px] font-black uppercase text-slate-400 tracking-widest">
                      <th className="px-8 py-4">Equipo</th>
                      <th className="px-8 py-4">Tipo</th>
+                     <th className="px-8 py-4">Depto./Sección</th>
                      <th className="px-8 py-4">Responsable</th>
                      <th className="px-8 py-4">Serial</th>
                      <th className="px-8 py-4">Estado</th>
@@ -671,6 +727,9 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
                        <td className="px-8 py-4 font-bold text-slate-700">{item.brand} {item.model}</td>
                        <td className="px-8 py-4">
                          <span className="text-[10px] font-black uppercase text-blue-600 px-2 py-0.5 bg-blue-50 rounded-full">{item.type}</span>
+                       </td>
+                       <td className="px-8 py-4 font-bold text-slate-500 text-[10px] uppercase">
+                         {allSections.find(s => s.id === item.section_id)?.name || 'N/A'}
                        </td>
                        <td className="px-8 py-4 font-bold text-slate-500 text-xs">{item.responsible}</td>
                        <td className="px-8 py-4 font-mono text-[10px] text-slate-400">{item.serial || 'N/A'}</td>
@@ -795,8 +854,8 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
           </div>
         )}
 
-        {view === 'form_pc' && <PCForm />}
-        {view === 'form_component' && <ComponentForm />}
+        {view === 'form_pc' && PCForm()}
+        {view === 'form_component' && ComponentForm()}
       </div>
 
       {/* Modals */}
