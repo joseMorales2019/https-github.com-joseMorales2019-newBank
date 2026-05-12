@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabase';
 import { motion, AnimatePresence } from 'motion/react';
-import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 interface ITCompany {
   id: string;
@@ -36,7 +36,7 @@ interface ITEquipment {
 }
 
 const ITTools: React.FC<{ user: any }> = ({ user }) => {
-  const [view, setView] = useState<'companies' | 'company_details' | 'form_pc' | 'form_component' | 'all_inventory'>('companies');
+  const [view, setView] = useState<'companies' | 'company_details' | 'form_pc' | 'form_component' | 'all_inventory' | 'manage_sections'>('companies');
   const [companies, setCompanies] = useState<ITCompany[]>([]);
   const [sections, setSections] = useState<ITSection[]>([]);
   const [equipment, setEquipment] = useState<ITEquipment[]>([]);
@@ -53,6 +53,8 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
   // Equipment Form State
   const [compType, setCompType] = useState('Impresora');
   const [selectedSection, setSelectedSection] = useState('');
+
+  const [editingEquipment, setEditingEquipment] = useState<ITEquipment | null>(null);
 
   useEffect(() => {
     fetchCompanies();
@@ -101,51 +103,246 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
     }
   };
 
+  const handleUpdateSection = async (id: string, newName: string) => {
+    if (!newName || !selectedCompany) return;
+    const { error } = await supabase.from('it_sections').update({ name: newName }).eq('id', id);
+    if (!error) {
+      fetchCompanyData(selectedCompany);
+    } else {
+      alert("Error actualizando departamento");
+    }
+  };
+
+  const handleDeleteSection = async (id: string) => {
+    if (!confirm('¿Seguro que deseas eliminar este departamento? Se eliminarán también los equipos asociados si la base de datos está configurada en cascada, o fallará si hay restricciones.')) return;
+    const { error } = await supabase.from('it_sections').delete().eq('id', id);
+    if (!error) {
+      if (selectedCompany) fetchCompanyData(selectedCompany);
+    } else {
+      alert("Error eliminando departamento. Verifica que no tenga equipos asociados.");
+    }
+  };
+
   const deleteEquipment = async (id: string) => {
     if (!confirm('¿Seguro que deseas eliminar este equipo?')) return;
     const { error } = await supabase.from('it_equipment').delete().eq('id', id);
-    if (!error && selectedCompany) fetchCompanyData(selectedCompany);
+    if (!error) {
+      if (view === 'all_inventory') fetchAllEquipment();
+      else if (selectedCompany) fetchCompanyData(selectedCompany);
+    }
+  };
+
+  const startEditing = (item: ITEquipment) => {
+    setEditingEquipment(item);
+    setCompType(item.type === 'PC' ? 'PC' : item.type);
+    setSelectedSection(item.section_id);
+    
+    if (view === 'all_inventory') {
+      const company = companies.find((c) => c.id === item.company_id);
+      if (company) {
+        setSelectedCompany(company);
+        fetchCompanyData(company).then(() => {
+          setView(item.type === 'PC' ? 'form_pc' : 'form_component');
+        });
+        return;
+      }
+    }
+    setView(item.type === 'PC' ? 'form_pc' : 'form_component');
   };
 
   const downloadPDF = async (equipId: string) => {
-    const element = document.getElementById(`equip-card-${equipId}`);
-    if (!element) return;
+    const item = allEquipment.find(e => e.id === equipId) || equipment.find(e => e.id === equipId);
+    if (!item) return;
+
+    const company = companies.find(c => c.id === item.company_id);
+    const companyName = company ? company.name : '';
+    const section = sections.find(s => s.id === item.section_id);
+    const sectionName = section ? section.name : '';
+
+    const doc = new jsPDF('p', 'mm', 'a4');
+
+    const body: any[] = [];
+
+    // Table Header Data
+    body.push([{ content: companyName.toUpperCase() || 'NOMBRE DE LA EMPRESA', colSpan: 7, styles: { halign: 'center', fontStyle: 'bold', fontSize: 12 } }]);
+    body.push([{ content: `FICHA TECNICA - ${item.type}`, colSpan: 7, styles: { halign: 'center', fontStyle: 'bold', fontSize: 10 } }]);
+
+    const addGeneralField = (label: string, value: string) => {
+      body.push([
+        { content: label, colSpan: 2 },
+        { content: value, colSpan: 5 }
+      ]);
+    };
+
+    addGeneralField("ID Registro :", item.id);
+    addGeneralField("Responsable :", item.responsible || 'N/A');
+    addGeneralField("Departamento :", sectionName || 'N/A');
+    addGeneralField("Marca :", item.brand || 'N/A');
+    addGeneralField("Modelo :", item.model || 'N/A');
+    addGeneralField("Serial :", item.serial || 'N/A');
+    addGeneralField("Estado :", item.status || 'N/A');
+    addGeneralField("Fecha Registro :", new Date(item.created_at).toLocaleString());
+    if (item.hw_data && item.hw_data.last_updated_at) {
+      addGeneralField("Fecha Actualización :", new Date(item.hw_data.last_updated_at).toLocaleString());
+    }
+
+    const extractPairs = (obj: any): {key: string, value: any}[] => {
+      let pairs: {key: string, value: any}[] = [];
+      if (!obj) return pairs;
+      if (typeof obj === 'object') {
+        Object.entries(obj).forEach(([k, v]) => {
+          if (k !== 'comments' && v !== '' && v !== null && v !== undefined && k !== 'last_updated_at') {
+             pairs.push({key: k, value: v});
+          }
+        });
+      } else {
+        pairs.push({key: 'valor', value: obj});
+      }
+      return pairs;
+    };
+
+    const addSectionData = (title: string, dataObj: any) => {
+      if (!dataObj || Object.keys(dataObj).length === 0) return;
+      
+      const keys = Object.keys(dataObj).filter(k => k !== 'last_updated_at' && dataObj[k] !== undefined && dataObj[k] !== null && dataObj[k] !== '');
+      if (keys.length === 0) return;
+
+      body.push([{ content: title, colSpan: 7, styles: { halign: 'center', fontStyle: 'bold', fontSize: 10 } }]);
+
+      keys.forEach(mainKey => {
+         const val = dataObj[mainKey];
+         const items = Array.isArray(val) ? val : [val];
+         
+         let isFirstRenderOfKey = true;
+
+         items.forEach((itemObj: any) => {
+             const pairs = extractPairs(itemObj);
+             if (pairs.length === 0) {
+                body.push([
+                  { content: isFirstRenderOfKey ? mainKey.toUpperCase() : '', colSpan: 2, styles: { fontStyle: 'bold'} },
+                  { content: String(itemObj), colSpan: 5 }
+                ]);
+                isFirstRenderOfKey = false;
+                return;
+             }
+
+             const chunkSize = 6;
+             for (let i = 0; i < pairs.length; i += chunkSize) {
+                const chunk = pairs.slice(i, i + chunkSize);
+                const rowUpper: any[] = [];
+                const rowLower: any[] = [];
+                
+                if (isFirstRenderOfKey) {
+                   rowUpper.push({ content: mainKey.toUpperCase(), rowSpan: 2, styles: { fontStyle: 'bold', valign: 'middle', halign: 'center'} });
+                   isFirstRenderOfKey = false;
+                } else {
+                   rowUpper.push({ content: '', rowSpan: 2 });
+                }
+
+                for (let j = 0; j < 6; j++) {
+                   if (j < chunk.length) {
+                     rowUpper.push({ content: String(chunk[j].value), styles: { halign: 'center' } });
+                     rowLower.push({ content: chunk[j].key, styles: { fontStyle: 'bold', halign: 'center' } });
+                   } else {
+                     rowUpper.push({ content: '', styles: { halign: 'center' } });
+                     rowLower.push({ content: '', styles: { halign: 'center' } });
+                   }
+                }
+                body.push(rowUpper);
+                body.push(rowLower);
+             }
+         });
+      });
+    };
+
+    if (item.hw_data) addSectionData("DATOS DE HARDWARE", item.hw_data);
+    if (item.sw_data) addSectionData("DATOS DE SOFTWARE", item.sw_data);
+    if (item.net_data) addSectionData("CONFIGURACION DE RED", item.net_data);
     
-    // Temporarily apply white theme for PDF
-    element.classList.add('pdf-rendering');
-    const canvas = await html2canvas(element, { scale: 2 });
-    const imgData = canvas.toDataURL('image/png');
-    const pdf = new jsPDF('p', 'mm', 'a4');
-    const imgProps = pdf.getImageProperties(imgData);
-    const pdfWidth = pdf.internal.pageSize.getWidth();
-    const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
-    pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-    pdf.save(`equipo-${equipId}.pdf`);
-    element.classList.remove('pdf-rendering');
+    if (item.maintenance_history && item.maintenance_history.length > 0) {
+       body.push([{ content: "HISTORIAL DE MANTENIMIENTO", colSpan: 7, styles: { halign: 'center', fontStyle: 'bold', fontSize: 10 } }]);
+       item.maintenance_history.forEach((m: any, i: number) => {
+         body.push([
+           { content: `Servicio ${i+1}`, colSpan: 2, styles: { fontStyle: 'bold' } },
+           { content: `${m.type || 'N/A'} - ${new Date(m.date).toLocaleString()} : ${m.description || ''}`, colSpan: 5 }
+         ]);
+       });
+    }
+
+    autoTable(doc, {
+      body: body,
+      theme: 'grid',
+      styles: {
+        fontSize: 9,
+        cellPadding: 1,
+        lineColor: [0, 0, 0],
+        lineWidth: 0.1,
+        textColor: [0, 0, 0],
+        valign: 'middle'
+      },
+      columnStyles: {
+        0: { cellWidth: 34 },
+        1: { cellWidth: 26 },
+        2: { cellWidth: 26 },
+        3: { cellWidth: 26 },
+        4: { cellWidth: 26 },
+        5: { cellWidth: 26 },
+        6: { cellWidth: 26 },
+      },
+      margin: { top: 15, left: 10, right: 10 }
+    });
+
+    doc.save(`Ficha_Tecnica_${item.brand || 'Equipo'}_${item.serial || item.id}.pdf`);
   };
 
   const PCForm = () => {
-    const [formData, setFormData] = useState<any>({
-      responsible: '',
-      model: '',
-      brand: '',
-      serial: '',
-      hw: {
-        processor: { model: 'Intel Core i5', serial: '', cores: '4', status: 'Funcional', comments: '' },
-        ram: [{ type: 'DDR4', capacity: '8GB', serial: '', status: 'Funcional', comments: '' }],
-        disk: [{ type: 'SSD SATA', brand: 'Kingston', capacity: '240GB', serial: '', status: 'Funcional', comments: '' }],
-        video: [{ type: 'Integrada', serial: '', status: 'Funcional', comments: '' }],
-        sound: { brand: 'Realtek', model: 'High Definition Audio' },
-        ports: [{ type: 'USB 3.0', quantity: '2', status: 'Funcional', comments: '' }],
-        monitors: [{ model: '', serial: '', status: 'Funcional', comments: '' }],
-        power_supply: { brand: '', serial: '', model: '', status: 'Funcional' },
-        keyboard: { brand: '', model: '', status: 'Bueno', comments: '' },
-        mouse: { brand: '', model: '', status: 'Bueno', comments: '' }
-      },
-      ups: { brand: 'APC', model: '', serial: '', status: 'Operativo', comments: '' },
-      maintenance: [],
-      sw: { os: 'Windows 10 Pro', arch: '64-bit' },
-      net: { ip: '', type: 'DHCP/Dinámica', mask: '', gateway: '', dns: '', port: '' }
+    const [formData, setFormData] = useState<any>(() => {
+      if (editingEquipment && editingEquipment.type === 'PC') {
+        return {
+          responsible: editingEquipment.responsible || '',
+          model: editingEquipment.model || '',
+          brand: editingEquipment.brand || '',
+          serial: editingEquipment.serial || '',
+          hw: editingEquipment.hw_data || {
+            processor: { model: 'Intel Core i5', serial: '', cores: '4', status: 'Funcional', comments: '' },
+            ram: [{ type: 'DDR4', capacity: '8GB', serial: '', status: 'Funcional', comments: '' }],
+            disk: [{ type: 'SSD SATA', brand: 'Kingston', capacity: '240GB', serial: '', status: 'Funcional', comments: '' }],
+            video: [{ type: 'Integrada', serial: '', status: 'Funcional', comments: '' }],
+            sound: { brand: 'Realtek', model: 'High Definition Audio' },
+            ports: [{ type: 'USB 3.0', quantity: '2', status: 'Funcional', comments: '' }],
+            monitors: [{ model: '', serial: '', status: 'Funcional', comments: '' }],
+            power_supply: { brand: '', serial: '', model: '', status: 'Funcional' },
+            keyboard: { brand: '', model: '', status: 'Bueno', comments: '' },
+            mouse: { brand: '', model: '', status: 'Bueno', comments: '' }
+          },
+          ups: (editingEquipment.hw_data && editingEquipment.hw_data.ups) ? editingEquipment.hw_data.ups : { brand: 'APC', model: '', serial: '', status: 'Operativo', comments: '' },
+          maintenance: editingEquipment.maintenance_history || [],
+          sw: editingEquipment.sw_data || { os: 'Windows 10 Pro', arch: '64-bit' },
+          net: editingEquipment.net_data || { ip: '', type: 'DHCP/Dinámica', mask: '', gateway: '', dns: '', port: '' }
+        };
+      }
+      return {
+        responsible: '',
+        model: '',
+        brand: '',
+        serial: '',
+        hw: {
+          processor: { model: 'Intel Core i5', serial: '', cores: '4', status: 'Funcional', comments: '' },
+          ram: [{ type: 'DDR4', capacity: '8GB', serial: '', status: 'Funcional', comments: '' }],
+          disk: [{ type: 'SSD SATA', brand: 'Kingston', capacity: '240GB', serial: '', status: 'Funcional', comments: '' }],
+          video: [{ type: 'Integrada', serial: '', status: 'Funcional', comments: '' }],
+          sound: { brand: 'Realtek', model: 'High Definition Audio' },
+          ports: [{ type: 'USB 3.0', quantity: '2', status: 'Funcional', comments: '' }],
+          monitors: [{ model: '', serial: '', status: 'Funcional', comments: '' }],
+          power_supply: { brand: '', serial: '', model: '', status: 'Funcional' },
+          keyboard: { brand: '', model: '', status: 'Bueno', comments: '' },
+          mouse: { brand: '', model: '', status: 'Bueno', comments: '' }
+        },
+        ups: { brand: 'APC', model: '', serial: '', status: 'Operativo', comments: '' },
+        maintenance: [],
+        sw: { os: 'Windows 10 Pro', arch: '64-bit' },
+        net: { ip: '', type: 'DHCP/Dinámica', mask: '', gateway: '', dns: '', port: '' }
+      };
     });
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -154,7 +351,10 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
         alert("Selecciona un departamento");
         return;
       }
-      const { error } = await supabase.from('it_equipment').insert([{
+      
+      const hwDataToSave = { ...formData.hw, ups: formData.ups };
+      
+      const payload = {
         company_id: selectedCompany?.id,
         section_id: selectedSection,
         type: 'PC',
@@ -163,14 +363,27 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
         model: formData.model,
         serial: formData.serial,
         status: 'Funcional',
-        hw_data: formData.hw,
+        hw_data: hwDataToSave,
         sw_data: formData.sw,
         net_data: formData.net,
         maintenance_history: formData.maintenance
-      }]);
+      };
+
+      let error;
+      if (editingEquipment) {
+        payload.hw_data.last_updated_at = new Date().toISOString();
+        const res = await supabase.from('it_equipment').update(payload).eq('id', editingEquipment.id);
+        error = res.error;
+      } else {
+        const res = await supabase.from('it_equipment').insert([payload]);
+        error = res.error;
+      }
+
       if (!error) {
+        setEditingEquipment(null);
         setView('company_details');
         if (selectedCompany) fetchCompanyData(selectedCompany);
+        if (view === 'all_inventory') fetchAllEquipment();
       } else {
         alert("Error guardando PC");
       }
@@ -179,8 +392,8 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
     return (
       <form onSubmit={handleSubmit} className="space-y-8 bg-white p-4 sm:p-8 rounded-3xl shadow-xl shadow-slate-100 max-w-4xl mx-auto">
         <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-black text-slate-900 uppercase">Agregar Nueva PC</h2>
-          <button type="button" onClick={() => setView('company_details')} className="text-slate-400 hover:text-slate-900 transition-all font-bold text-sm">Cerrar</button>
+          <h2 className="text-2xl font-black text-slate-900 uppercase">{editingEquipment ? 'Editar PC' : 'Agregar Nueva PC'}</h2>
+          <button type="button" onClick={() => { setEditingEquipment(null); setView('company_details'); }} className="text-slate-400 hover:text-slate-900 transition-all font-bold text-sm">Cerrar</button>
         </div>
 
         <section className="space-y-4">
@@ -488,24 +701,44 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
   };
 
   const ComponentForm = () => {
-    const [formData, setFormData] = useState<any>({
-      responsible: '',
-      brand: '',
-      model: '',
-      serial: '',
-      type_printing: '',
-      connectivity: '',
-      page_counter: '',
-      capacity: '',
-      status: 'Operativa',
-      description: '',
-      length: '',
-      assigned_to: ''
+    const [formData, setFormData] = useState<any>(() => {
+      if (editingEquipment && editingEquipment.type !== 'PC') {
+        const hw = editingEquipment.hw_data || {};
+        return {
+          responsible: editingEquipment.responsible || '',
+          brand: editingEquipment.brand || '',
+          model: editingEquipment.model || '',
+          serial: editingEquipment.serial || '',
+          type_printing: hw.type_printing || '',
+          connectivity: hw.connectivity || '',
+          page_counter: hw.page_counter || '',
+          capacity: hw.capacity || '',
+          status: editingEquipment.status || 'Operativa',
+          description: editingEquipment.description || '',
+          length: hw.length || '',
+          assigned_to: hw.assigned_to || ''
+        };
+      }
+      return {
+        responsible: '',
+        brand: '',
+        model: '',
+        serial: '',
+        type_printing: '',
+        connectivity: '',
+        page_counter: '',
+        capacity: '',
+        status: 'Operativa',
+        description: '',
+        length: '',
+        assigned_to: ''
+      };
     });
 
     const handleSubmit = async (e: React.FormEvent) => {
       e.preventDefault();
-      const { error } = await supabase.from('it_equipment').insert([{
+      
+      const payload = {
         company_id: selectedCompany?.id,
         section_id: selectedSection,
         type: compType,
@@ -523,18 +756,31 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
           assigned_to: formData.assigned_to
         },
         description: formData.description
-      }]);
+      };
+
+      let error;
+      if (editingEquipment) {
+        (payload.hw_data as any).last_updated_at = new Date().toISOString();
+        const res = await supabase.from('it_equipment').update(payload).eq('id', editingEquipment.id);
+        error = res.error;
+      } else {
+        const res = await supabase.from('it_equipment').insert([payload]);
+        error = res.error;
+      }
+
       if (!error) {
+        setEditingEquipment(null);
         setView('company_details');
         if (selectedCompany) fetchCompanyData(selectedCompany);
+        if (view === 'all_inventory') fetchAllEquipment();
       }
     };
 
     return (
       <form onSubmit={handleSubmit} className="space-y-6 bg-white p-8 rounded-3xl shadow-xl max-w-2xl mx-auto">
         <div className="flex justify-between items-center mb-8">
-          <h2 className="text-xl font-black text-slate-900 uppercase">Agregar {compType}</h2>
-          <button type="button" onClick={() => setView('company_details')} className="text-slate-400">Cerrar</button>
+          <h2 className="text-xl font-black text-slate-900 uppercase">{editingEquipment ? `Editar ${compType}` : `Agregar ${compType}`}</h2>
+          <button type="button" onClick={() => { setEditingEquipment(null); setView('company_details'); }} className="text-slate-400">Cerrar</button>
         </div>
 
         <select 
@@ -686,6 +932,7 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
                        </td>
                        <td className="px-8 py-4 flex gap-2">
                           <button onClick={() => downloadPDF(item.id)} className="p-2 hover:bg-white rounded-lg transition-all" title="Descargar PDF">📄</button>
+                          <button onClick={() => startEditing(item)} className="p-2 hover:bg-white rounded-lg transition-all text-blue-600" title="Editar">✏️</button>
                           <button onClick={() => deleteEquipment(item.id)} className="p-2 hover:bg-white rounded-lg transition-all text-red-500" title="Eliminar">✕</button>
                        </td>
                      </tr>
@@ -713,10 +960,10 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
                      <p className="text-[10px] font-black uppercase text-blue-300 mb-1">Total Equipos</p>
                      <p className="text-3xl font-black">{equipment.length}</p>
                    </div>
-                   <div className="bg-white/10 backdrop-blur-md rounded-3xl p-6 border border-white/10">
+                   <button onClick={() => setView('manage_sections')} className="bg-white/10 backdrop-blur-md rounded-3xl p-6 border border-white/10 hover:bg-white/20 transition-all text-left">
                      <p className="text-[10px] font-black uppercase text-blue-300 mb-1">Departamentos</p>
-                     <p className="text-3xl font-black">{sections.length}</p>
-                   </div>
+                     <p className="text-3xl font-black text-white">{sections.length}</p>
+                   </button>
                    <button 
                      onClick={() => setView('form_pc')}
                      className="bg-blue-600 rounded-3xl p-6 hover:bg-blue-700 transition-all text-left group"
@@ -786,7 +1033,7 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
 
                         <div className="flex gap-2 border-t border-slate-50 pt-4 opacity-0 group-hover:opacity-100 transition-opacity">
                            <button onClick={() => downloadPDF(item.id)} className="flex-1 bg-slate-900 text-white py-3 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-black transition">PDF</button>
-                           <button className="flex-1 bg-blue-50 text-blue-600 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-blue-100 transition">Editar</button>
+                           <button onClick={() => startEditing(item)} className="flex-1 bg-blue-50 text-blue-600 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-blue-100 transition">Editar</button>
                            <button onClick={() => deleteEquipment(item.id)} className="w-12 bg-red-50 font-bold text-red-600 rounded-xl hover:bg-red-600 hover:text-white transition-all">✕</button>
                         </div>
                      </motion.div>
@@ -804,6 +1051,65 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
 
         {view === 'form_pc' && <PCForm />}
         {view === 'form_component' && <ComponentForm />}
+
+        {view === 'manage_sections' && selectedCompany && (
+          <div className="bg-white rounded-3xl p-8 shadow-xl max-w-4xl mx-auto mt-8">
+            <div className="flex items-center justify-between mb-8">
+              <div>
+                <h2 className="text-2xl font-black text-slate-900 uppercase">Departamentos</h2>
+                <p className="text-slate-500 font-bold uppercase text-xs tracking-widest mt-1">{selectedCompany.name}</p>
+              </div>
+              <div className="flex gap-4">
+                <button 
+                  onClick={() => setShowAddSectionModal(true)} 
+                  className="bg-blue-600 text-white px-6 py-3 rounded-xl text-xs font-black uppercase tracking-widest hover:bg-blue-700 transition"
+                >
+                  Nuevo Depto
+                </button>
+                <button 
+                  onClick={() => setView('company_details')} 
+                  className="bg-slate-200 text-slate-900 px-6 py-3 rounded-xl text-xs font-black uppercase tracking-widest hover:bg-slate-300 transition"
+                >
+                  Cerrar
+                </button>
+              </div>
+            </div>
+
+            {sections.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {sections.map(section => (
+                  <div key={section.id} className="bg-slate-50 border border-slate-200 rounded-2xl p-6 flex items-center justify-between group">
+                    <div className="flex-1 mr-4">
+                      <input 
+                        type="text" 
+                        defaultValue={section.name}
+                        onBlur={(e) => {
+                          if (e.target.value !== section.name) {
+                            handleUpdateSection(section.id, e.target.value);
+                          }
+                        }}
+                        className="w-full bg-transparent font-bold text-slate-900 focus:outline-none focus:border-b-2 focus:border-blue-600 transition-all uppercase text-sm"
+                        placeholder="Nombre del departamento"
+                      />
+                    </div>
+                    <button 
+                      onClick={() => handleDeleteSection(section.id)}
+                      className="text-red-400 hover:text-red-600 opacity-0 group-hover:opacity-100 transition-opacity p-2"
+                      title="Eliminar departamento"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="py-20 text-center">
+                <span className="text-6xl text-slate-200 block mb-4">🏢</span>
+                <p className="text-slate-400 font-bold uppercase text-xs tracking-widest">No hay departamentos agregados</p>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Modals */}
