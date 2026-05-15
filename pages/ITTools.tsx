@@ -191,7 +191,7 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
       if (!obj) return pairs;
       if (typeof obj === 'object') {
         Object.entries(obj).forEach(([k, v]) => {
-          if (k !== 'comments' && v !== '' && v !== null && v !== undefined && k !== 'last_updated_at') {
+          if (v !== '' && v !== null && v !== undefined && k !== 'last_updated_at') {
              pairs.push({key: k, value: v});
           }
         });
@@ -264,7 +264,7 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
        item.maintenance_history.forEach((m: any, i: number) => {
          body.push([
            { content: `Servicio ${i+1}`, colSpan: 2, styles: { fontStyle: 'bold' } },
-           { content: `${m.type || 'N/A'} - ${new Date(m.date).toLocaleString()} : ${m.description || ''}`, colSpan: 5 }
+           { content: `${m.type || 'N/A'} - ${new Date(m.date).toLocaleString()} : ${m.description || m.comments || ''}`, colSpan: 5 }
          ]);
        });
     }
@@ -295,6 +295,61 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
     doc.save(`Ficha_Tecnica_${item.brand || 'Equipo'}_${item.serial || item.id}.pdf`);
   };
 
+  const SelectOrInput = ({ value, options, onChange, className }: any) => {
+    const isCustomValue = value && !options.includes(value);
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    const [isCustom, setIsCustom] = useState(isCustomValue && value !== '');
+
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    useEffect(() => {
+      if (value && !options.includes(value) && value !== '') setIsCustom(true);
+    }, [value, options]);
+
+    if (isCustom) {
+      return (
+        <div className="flex gap-1 items-center w-full">
+          <input 
+            autoFocus
+            value={value} 
+            onChange={onChange} 
+            className={className + " flex-1"} 
+            placeholder="Otra..." 
+          />
+          <button 
+            type="button" 
+            onClick={() => {
+              setIsCustom(false);
+              onChange({ target: { value: options[0] || '' } } as any);
+            }} 
+            className="text-red-500 font-bold px-1"
+          >
+            ✕
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <select 
+        value={options.includes(value) ? value : ""} 
+        onChange={(e) => {
+          if (e.target.value === '___OTHER___') {
+            setIsCustom(true);
+            onChange({ target: { value: '' } } as any);
+          } else {
+            onChange(e);
+          }
+        }} 
+        className={className}
+      >
+        {options.map((o: string) => (
+          <option key={o} value={o}>{o}</option>
+        ))}
+        <option value="___OTHER___">Otra (ingresar manual)...</option>
+      </select>
+    );
+  };
+
   const PCForm = () => {
     const [formData, setFormData] = useState<any>(() => {
       if (editingEquipment && editingEquipment.type === 'PC') {
@@ -317,8 +372,8 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
           },
           ups: (editingEquipment.hw_data && editingEquipment.hw_data.ups) ? editingEquipment.hw_data.ups : { brand: 'APC', model: '', serial: '', status: 'Operativo', comments: '' },
           maintenance: editingEquipment.maintenance_history || [],
-          sw: editingEquipment.sw_data || { os: 'Windows 10 Pro', arch: '64-bit' },
-          net: editingEquipment.net_data || { ip: '', type: 'DHCP/Dinámica', mask: '', gateway: '', dns: '', port: '' }
+          sw: editingEquipment.sw_data || { os: 'Windows 10 Pro', arch: '64-bit', comments: '' },
+          net: editingEquipment.net_data || { ip: '', type: 'DHCP/Dinámica', mask: '', gateway: '', dns: '', port: '', comments: '' }
         };
       }
       return {
@@ -340,8 +395,8 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
         },
         ups: { brand: 'APC', model: '', serial: '', status: 'Operativo', comments: '' },
         maintenance: [],
-        sw: { os: 'Windows 10 Pro', arch: '64-bit' },
-        net: { ip: '', type: 'DHCP/Dinámica', mask: '', gateway: '', dns: '', port: '' }
+        sw: { os: 'Windows 10 Pro', arch: '64-bit', comments: '' },
+        net: { ip: '', type: 'DHCP/Dinámica', mask: '', gateway: '', dns: '', port: '', comments: '' }
       };
     });
 
@@ -457,17 +512,18 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
         <section className="p-4 bg-slate-50 rounded-2xl space-y-4">
           <h4 className="font-black text-slate-900 uppercase text-xs">🛠️ Procesador</h4>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <select value={formData.hw.processor.model} onChange={e => setFormData({...formData, hw: {...formData.hw, processor: {...formData.hw.processor, model: e.target.value}}})} className="p-2 rounded-xl font-bold text-xs">
-              {['Intel Core i3', 'Intel Core i5', 'Intel Core i7', 'Intel Core i9', 'Xeon', 'AMD Ryzen 3', 'AMD Ryzen 5', 'AMD Ryzen 7', 'AMD Ryzen 9', 'Threadripper'].map(opt => <option key={opt}>{opt}</option>)}
-            </select>
+            <SelectOrInput 
+              options={['Intel Core i3', 'Intel Core i5', 'Intel Core i7', 'Intel Core i9', 'Xeon', 'AMD Ryzen 3', 'AMD Ryzen 5', 'AMD Ryzen 7', 'AMD Ryzen 9', 'Threadripper']}
+              value={formData.hw.processor.model} onChange={(e:any) => setFormData({...formData, hw: {...formData.hw, processor: {...formData.hw.processor, model: e.target.value}}})} className="p-2 rounded-xl font-bold text-xs" />
             <input placeholder="Serial" value={formData.hw.processor.serial} onChange={e => setFormData({...formData, hw: {...formData.hw, processor: {...formData.hw.processor, serial: e.target.value}}})} className="p-2 rounded-xl font-bold text-xs" />
-            <select value={formData.hw.processor.cores} onChange={e => setFormData({...formData, hw: {...formData.hw, processor: {...formData.hw.processor, cores: e.target.value}}})} className="p-2 rounded-xl font-bold text-xs">
-              {['2', '4', '6', '8', '10', '12', '16', '24', '32', '+'].map(opt => <option key={opt}>{opt}</option>)}
-            </select>
-            <select value={formData.hw.processor.status} onChange={e => setFormData({...formData, hw: {...formData.hw, processor: {...formData.hw.processor, status: e.target.value}}})} className="p-2 rounded-xl font-bold text-xs">
-              {['Nuevo', 'Funcional', 'Dañado', 'Obsoleto'].map(opt => <option key={opt}>{opt}</option>)}
-            </select>
+            <SelectOrInput 
+              options={['2', '4', '6', '8', '10', '12', '16', '24', '32', '+']}
+              value={formData.hw.processor.cores} onChange={(e:any) => setFormData({...formData, hw: {...formData.hw, processor: {...formData.hw.processor, cores: e.target.value}}})} className="p-2 rounded-xl font-bold text-xs" />
+            <SelectOrInput 
+              options={['Nuevo', 'Funcional', 'Dañado', 'Obsoleto']}
+              value={formData.hw.processor.status} onChange={(e:any) => setFormData({...formData, hw: {...formData.hw, processor: {...formData.hw.processor, status: e.target.value}}})} className="p-2 rounded-xl font-bold text-xs" />
           </div>
+          <input placeholder="Comentarios (opcional)" value={formData.hw.processor.comments || ''} onChange={e => setFormData({...formData, hw: {...formData.hw, processor: {...formData.hw.processor, comments: e.target.value}}})} className="w-full p-2 rounded-xl font-bold text-xs border border-slate-200" />
         </section>
 
         {/* RAM */}
@@ -477,17 +533,14 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
             <button type="button" onClick={() => setFormData({...formData, hw: {...formData.hw, ram: [...formData.hw.ram, { type: 'DDR4', capacity: '8GB', serial: '', status: 'Funcional', comments: '' }]}})} className="text-[10px] font-black text-blue-600 uppercase">+ Agregar RAM</button>
           </div>
           {formData.hw.ram.map((r: any, idx: number) => (
-            <div key={idx} className="grid grid-cols-1 md:grid-cols-4 gap-4 pb-2 border-b border-slate-200 last:border-0">
-               <select value={r.type} onChange={e => { const n = [...formData.hw.ram]; n[idx].type = e.target.value; setFormData({...formData, hw: {...formData.hw, ram: n}})}} className="p-2 rounded-xl font-bold text-xs">
-                {['DDR3', 'DDR4', 'DDR5'].map(o => <option key={o}>{o}</option>)}
-               </select>
-               <select value={r.capacity} onChange={e => { const n = [...formData.hw.ram]; n[idx].capacity = e.target.value; setFormData({...formData, hw: {...formData.hw, ram: n}})}} className="p-2 rounded-xl font-bold text-xs">
-                {['4GB', '8GB', '16GB', '32GB', '64GB', '+'].map(o => <option key={o}>{o}</option>)}
-               </select>
-               <input placeholder="Serial" value={r.serial} onChange={e => { const n = [...formData.hw.ram]; n[idx].serial = e.target.value; setFormData({...formData, hw: {...formData.hw, ram: n}})}} className="p-2 rounded-xl font-bold text-xs" />
-               <select value={r.status} onChange={e => { const n = [...formData.hw.ram]; n[idx].status = e.target.value; setFormData({...formData, hw: {...formData.hw, ram: n}})}} className="p-2 rounded-xl font-bold text-xs">
-                {['Nuevo', 'Funcional', 'Dañado'].map(o => <option key={o}>{o}</option>)}
-               </select>
+            <div key={idx} className="pb-2 border-b border-slate-200 last:border-0">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-2">
+                 <SelectOrInput options={['DDR3', 'DDR4', 'DDR5']} value={r.type} onChange={(e:any) => { const n = [...formData.hw.ram]; n[idx].type = e.target.value; setFormData({...formData, hw: {...formData.hw, ram: n}})}} className="p-2 rounded-xl font-bold text-xs border border-slate-200" />
+                 <SelectOrInput options={['4GB', '8GB', '16GB', '32GB', '64GB', '+']} value={r.capacity} onChange={(e:any) => { const n = [...formData.hw.ram]; n[idx].capacity = e.target.value; setFormData({...formData, hw: {...formData.hw, ram: n}})}} className="p-2 rounded-xl font-bold text-xs border border-slate-200" />
+                 <input placeholder="Serial" value={r.serial} onChange={e => { const n = [...formData.hw.ram]; n[idx].serial = e.target.value; setFormData({...formData, hw: {...formData.hw, ram: n}})}} className="p-2 rounded-xl font-bold text-xs border border-slate-200" />
+                 <SelectOrInput options={['Nuevo', 'Funcional', 'Dañado']} value={r.status} onChange={(e:any) => { const n = [...formData.hw.ram]; n[idx].status = e.target.value; setFormData({...formData, hw: {...formData.hw, ram: n}})}} className="p-2 rounded-xl font-bold text-xs border border-slate-200" />
+              </div>
+              <input placeholder="Comentarios (opcional)" value={r.comments || ''} onChange={e => { const n = [...formData.hw.ram]; n[idx].comments = e.target.value; setFormData({...formData, hw: {...formData.hw, ram: n}})}} className="w-full p-2 rounded-xl font-bold text-xs border border-slate-200" />
             </div>
           ))}
         </section>
@@ -499,36 +552,31 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
             <button type="button" onClick={() => setFormData({...formData, hw: {...formData.hw, disk: [...formData.hw.disk, { type: 'SSD SATA', brand: 'Kingston', capacity: '240GB', serial: '', status: 'Funcional', comments: '' }]}})} className="text-[10px] font-black text-blue-600 uppercase">+ Agregar Disco</button>
           </div>
           {formData.hw.disk.map((d: any, idx: number) => (
-            <div key={idx} className="grid grid-cols-1 md:grid-cols-6 gap-2 pb-2 border-b border-slate-200 last:border-0 items-end">
-               <div className="col-span-1">
-                 <label className="text-[8px] font-black uppercase text-slate-400">Tipo</label>
-                 <select value={d.type} onChange={e => { const n = [...formData.hw.disk]; n[idx].type = e.target.value; setFormData({...formData, hw: {...formData.hw, disk: n}})}} className="w-full p-2 rounded-xl font-bold text-xs">
-                  {['SSD SATA', 'SSD M.2 NVMe', 'HDD SATA', 'HDD SAS', 'Híbrido'].map(o => <option key={o}>{o}</option>)}
-                 </select>
+            <div key={idx} className="pb-2 border-b border-slate-200 last:border-0">
+               <div className="grid grid-cols-1 md:grid-cols-6 gap-2 items-end mb-2">
+                 <div className="col-span-1">
+                   <label className="text-[8px] font-black uppercase text-slate-400">Tipo</label>
+                   <SelectOrInput options={['SSD SATA', 'SSD M.2 NVMe', 'HDD SATA', 'HDD SAS', 'Híbrido']} value={d.type} onChange={(e:any) => { const n = [...formData.hw.disk]; n[idx].type = e.target.value; setFormData({...formData, hw: {...formData.hw, disk: n}})}} className="w-full p-2 rounded-xl font-bold text-xs border border-slate-200" />
+                 </div>
+                 <div className="col-span-1">
+                   <label className="text-[8px] font-black uppercase text-slate-400">Marca</label>
+                   <SelectOrInput options={['Western Digital', 'Seagate', 'Samsung', 'Kingston', 'Crucial', 'Toshiba', 'ADATA']} value={d.brand} onChange={(e:any) => { const n = [...formData.hw.disk]; n[idx].brand = e.target.value; setFormData({...formData, hw: {...formData.hw, disk: n}})}} className="w-full p-2 rounded-xl font-bold text-xs border border-slate-200" />
+                 </div>
+                 <div className="col-span-1">
+                   <label className="text-[8px] font-black uppercase text-slate-400">Capacidad</label>
+                   <SelectOrInput options={['120GB', '240GB', '480GB', '500GB', '1TB', '2TB', '+']} value={d.capacity} onChange={(e:any) => { const n = [...formData.hw.disk]; n[idx].capacity = e.target.value; setFormData({...formData, hw: {...formData.hw, disk: n}})}} className="w-full p-2 rounded-xl font-bold text-xs border border-slate-200" />
+                 </div>
+                 <div className="col-span-1">
+                   <label className="text-[8px] font-black uppercase text-slate-400">Serial</label>
+                   <input placeholder="Serial" value={d.serial} onChange={e => { const n = [...formData.hw.disk]; n[idx].serial = e.target.value; setFormData({...formData, hw: {...formData.hw, disk: n}})}} className="w-full p-2 rounded-xl font-bold text-xs border border-slate-200" />
+                 </div>
+                 <div className="col-span-1">
+                   <label className="text-[8px] font-black uppercase text-slate-400">Estado</label>
+                   <SelectOrInput options={['Bueno', 'Funcional', 'Alerta', 'Falla']} value={d.status} onChange={(e:any) => { const n = [...formData.hw.disk]; n[idx].status = e.target.value; setFormData({...formData, hw: {...formData.hw, disk: n}})}} className="w-full p-2 rounded-xl font-bold text-xs border border-slate-200" />
+                 </div>
+                 <button type="button" onClick={() => { const n = formData.hw.disk.filter((_:any, i:any) => i !== idx); setFormData({...formData, hw: {...formData.hw, disk: n}})}} className="p-2 text-red-500 font-bold">✕</button>
                </div>
-               <div className="col-span-1">
-                 <label className="text-[8px] font-black uppercase text-slate-400">Marca</label>
-                 <select value={d.brand} onChange={e => { const n = [...formData.hw.disk]; n[idx].brand = e.target.value; setFormData({...formData, hw: {...formData.hw, disk: n}})}} className="w-full p-2 rounded-xl font-bold text-xs">
-                  {['Western Digital', 'Seagate', 'Samsung', 'Kingston', 'Crucial', 'Toshiba', 'ADATA'].map(o => <option key={o}>{o}</option>)}
-                 </select>
-               </div>
-               <div className="col-span-1">
-                 <label className="text-[8px] font-black uppercase text-slate-400">Capacidad</label>
-                 <select value={d.capacity} onChange={e => { const n = [...formData.hw.disk]; n[idx].capacity = e.target.value; setFormData({...formData, hw: {...formData.hw, disk: n}})}} className="w-full p-2 rounded-xl font-bold text-xs">
-                  {['120GB', '240GB', '480GB', '500GB', '1TB', '2TB', '+'].map(o => <option key={o}>{o}</option>)}
-                 </select>
-               </div>
-               <div className="col-span-1">
-                 <label className="text-[8px] font-black uppercase text-slate-400">Serial</label>
-                 <input placeholder="Serial" value={d.serial} onChange={e => { const n = [...formData.hw.disk]; n[idx].serial = e.target.value; setFormData({...formData, hw: {...formData.hw, disk: n}})}} className="w-full p-2 rounded-xl font-bold text-xs" />
-               </div>
-               <div className="col-span-1">
-                 <label className="text-[8px] font-black uppercase text-slate-400">Estado</label>
-                 <select value={d.status} onChange={e => { const n = [...formData.hw.disk]; n[idx].status = e.target.value; setFormData({...formData, hw: {...formData.hw, disk: n}})}} className="w-full p-2 rounded-xl font-bold text-xs">
-                  {['Bueno', 'Funcional', 'Alerta', 'Falla'].map(o => <option key={o}>{o}</option>)}
-                 </select>
-               </div>
-               <button type="button" onClick={() => { const n = formData.hw.disk.filter((_:any, i:any) => i !== idx); setFormData({...formData, hw: {...formData.hw, disk: n}})}} className="p-2 text-red-500 font-bold">✕</button>
+               <input placeholder="Comentarios (opcional)" value={d.comments || ''} onChange={e => { const n = [...formData.hw.disk]; n[idx].comments = e.target.value; setFormData({...formData, hw: {...formData.hw, disk: n}})}} className="w-full p-2 rounded-xl font-bold text-xs border border-slate-200" />
             </div>
           ))}
         </section>
@@ -540,24 +588,23 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
             <button type="button" onClick={() => setFormData({...formData, hw: {...formData.hw, video: [...formData.hw.video, { type: 'Dedicada - NVIDIA', serial: '', status: 'Funcional', comments: '' }]}})} className="text-[10px] font-black text-blue-600 uppercase">+ Agregar Video</button>
           </div>
           {formData.hw.video.map((v: any, idx: number) => (
-            <div key={idx} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
-              <div>
-                <label className="text-[8px] font-black uppercase text-slate-400">Tipo</label>
-                <select value={v.type} onChange={e => { const n = [...formData.hw.video]; n[idx].type = e.target.value; setFormData({...formData, hw: {...formData.hw, video: n}})}} className="w-full p-2 rounded-xl font-bold text-xs">
-                  {['Integrada', 'Dedicada - NVIDIA', 'Dedicada - AMD'].map(o => <option key={o}>{o}</option>)}
-                </select>
+            <div key={idx} className="pb-2 border-b border-slate-200 last:border-0">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end mb-2">
+                <div>
+                  <label className="text-[8px] font-black uppercase text-slate-400">Tipo</label>
+                  <SelectOrInput options={['Integrada', 'Dedicada - NVIDIA', 'Dedicada - AMD']} value={v.type} onChange={(e:any) => { const n = [...formData.hw.video]; n[idx].type = e.target.value; setFormData({...formData, hw: {...formData.hw, video: n}})}} className="w-full p-2 rounded-xl font-bold text-xs border border-slate-200" />
+                </div>
+                <div>
+                  <label className="text-[8px] font-black uppercase text-slate-400">Serial</label>
+                  <input placeholder="Serial" value={v.serial} onChange={e => { const n = [...formData.hw.video]; n[idx].serial = e.target.value; setFormData({...formData, hw: {...formData.hw, video: n}})}} className="w-full p-2 rounded-xl font-bold text-xs border border-slate-200" />
+                </div>
+                <div>
+                  <label className="text-[8px] font-black uppercase text-slate-400">Estado</label>
+                  <SelectOrInput options={['Funcional', 'Dañada']} value={v.status} onChange={(e:any) => { const n = [...formData.hw.video]; n[idx].status = e.target.value; setFormData({...formData, hw: {...formData.hw, video: n}})}} className="w-full p-2 rounded-xl font-bold text-xs border border-slate-200" />
+                </div>
+                <button type="button" onClick={() => { const n = formData.hw.video.filter((_:any, i:any) => i !== idx); setFormData({...formData, hw: {...formData.hw, video: n}})}} className="p-2 text-red-500 font-bold w-fit">✕</button>
               </div>
-              <div>
-                <label className="text-[8px] font-black uppercase text-slate-400">Serial</label>
-                <input placeholder="Serial" value={v.serial} onChange={e => { const n = [...formData.hw.video]; n[idx].serial = e.target.value; setFormData({...formData, hw: {...formData.hw, video: n}})}} className="w-full p-2 rounded-xl font-bold text-xs" />
-              </div>
-              <div>
-                <label className="text-[8px] font-black uppercase text-slate-400">Estado</label>
-                <select value={v.status} onChange={e => { const n = [...formData.hw.video]; n[idx].status = e.target.value; setFormData({...formData, hw: {...formData.hw, video: n}})}} className="w-full p-2 rounded-xl font-bold text-xs">
-                  {['Funcional', 'Dañada'].map(o => <option key={o}>{o}</option>)}
-                </select>
-              </div>
-              <button type="button" onClick={() => { const n = formData.hw.video.filter((_:any, i:any) => i !== idx); setFormData({...formData, hw: {...formData.hw, video: n}})}} className="p-2 text-red-500 font-bold w-fit">✕</button>
+              <input placeholder="Comentarios (opcional)" value={v.comments || ''} onChange={e => { const n = [...formData.hw.video]; n[idx].comments = e.target.value; setFormData({...formData, hw: {...formData.hw, video: n}})}} className="w-full p-2 rounded-xl font-bold text-xs border border-slate-200" />
             </div>
           ))}
         </section>
@@ -569,15 +616,14 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
             <button type="button" onClick={() => setFormData({...formData, hw: {...formData.hw, ports: [...formData.hw.ports, { type: 'USB 3.0', quantity: '1', status: 'Funcional', comments: '' }]}})} className="text-[10px] font-black text-blue-600 uppercase">+ Agregar Puerto</button>
           </div>
           {formData.hw.ports.map((p: any, idx: number) => (
-            <div key={idx} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
-              <select value={p.type} onChange={e => { const n = [...formData.hw.ports]; n[idx].type = e.target.value; setFormData({...formData, hw: {...formData.hw, ports: n}})}} className="p-2 rounded-xl font-bold text-xs">
-                {['USB 2.0', 'USB 3.0', 'USB-C', 'HDMI', 'DisplayPort', 'Ethernet/RJ45', 'Jack 3.5mm'].map(o => <option key={o}>{o}</option>)}
-              </select>
-              <input type="number" placeholder="Cant." value={p.quantity} onChange={e => { const n = [...formData.hw.ports]; n[idx].quantity = e.target.value; setFormData({...formData, hw: {...formData.hw, ports: n}})}} className="p-2 rounded-xl font-bold text-xs" />
-              <select value={p.status} onChange={e => { const n = [...formData.hw.ports]; n[idx].status = e.target.value; setFormData({...formData, hw: {...formData.hw, ports: n}})}} className="p-2 rounded-xl font-bold text-xs">
-                {['Funcional', 'Dañado', 'Sucio'].map(o => <option key={o}>{o}</option>)}
-              </select>
-              <button type="button" onClick={() => { const n = formData.hw.ports.filter((_:any, i:any) => i !== idx); setFormData({...formData, hw: {...formData.hw, ports: n}})}} className="p-2 text-red-500 font-bold w-fit">✕</button>
+            <div key={idx} className="pb-2 border-b border-slate-200 last:border-0">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end mb-2">
+                <SelectOrInput options={['USB 2.0', 'USB 3.0', 'USB-C', 'HDMI', 'DisplayPort', 'Ethernet/RJ45', 'Jack 3.5mm']} value={p.type} onChange={(e:any) => { const n = [...formData.hw.ports]; n[idx].type = e.target.value; setFormData({...formData, hw: {...formData.hw, ports: n}})}} className="p-2 rounded-xl font-bold text-xs border border-slate-200" />
+                <input type="number" placeholder="Cant." value={p.quantity} onChange={e => { const n = [...formData.hw.ports]; n[idx].quantity = e.target.value; setFormData({...formData, hw: {...formData.hw, ports: n}})}} className="p-2 rounded-xl font-bold text-xs border border-slate-200" />
+                <SelectOrInput options={['Funcional', 'Dañado', 'Sucio']} value={p.status} onChange={(e:any) => { const n = [...formData.hw.ports]; n[idx].status = e.target.value; setFormData({...formData, hw: {...formData.hw, ports: n}})}} className="p-2 rounded-xl font-bold text-xs border border-slate-200" />
+                <button type="button" onClick={() => { const n = formData.hw.ports.filter((_:any, i:any) => i !== idx); setFormData({...formData, hw: {...formData.hw, ports: n}})}} className="p-2 text-red-500 font-bold w-fit">✕</button>
+              </div>
+              <input placeholder="Comentarios (opcional)" value={p.comments || ''} onChange={e => { const n = [...formData.hw.ports]; n[idx].comments = e.target.value; setFormData({...formData, hw: {...formData.hw, ports: n}})}} className="w-full p-2 rounded-xl font-bold text-xs border border-slate-200" />
             </div>
           ))}
         </section>
@@ -589,13 +635,14 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
             <button type="button" onClick={() => setFormData({...formData, hw: {...formData.hw, monitors: [...formData.hw.monitors, { model: '', serial: '', status: 'Funcional', comments: '' }]}})} className="text-[10px] font-black text-blue-600 uppercase">+ Agregar Monitor</button>
           </div>
           {formData.hw.monitors.map((m: any, idx: number) => (
-            <div key={idx} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
-              <input placeholder="Modelo" value={m.model} onChange={e => { const n = [...formData.hw.monitors]; n[idx].model = e.target.value; setFormData({...formData, hw: {...formData.hw, monitors: n}})}} className="p-2 rounded-xl font-bold text-xs" />
-              <input placeholder="Serial" value={m.serial} onChange={e => { const n = [...formData.hw.monitors]; n[idx].serial = e.target.value; setFormData({...formData, hw: {...formData.hw, monitors: n}})}} className="p-2 rounded-xl font-bold text-xs" />
-              <select value={m.status} onChange={e => { const n = [...formData.hw.monitors]; n[idx].status = e.target.value; setFormData({...formData, hw: {...formData.hw, monitors: n}})}} className="p-2 rounded-xl font-bold text-xs">
-                {['Funcional', 'Dañado', 'Píxeles muertos'].map(o => <option key={o}>{o}</option>)}
-              </select>
-              <button type="button" onClick={() => { const n = formData.hw.monitors.filter((_:any, i:any) => i !== idx); setFormData({...formData, hw: {...formData.hw, monitors: n}})}} className="p-2 text-red-500 font-bold w-fit">✕</button>
+            <div key={idx} className="pb-2 border-b border-slate-200 last:border-0">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end mb-2">
+                <input placeholder="Modelo" value={m.model} onChange={e => { const n = [...formData.hw.monitors]; n[idx].model = e.target.value; setFormData({...formData, hw: {...formData.hw, monitors: n}})}} className="p-2 rounded-xl font-bold text-xs border border-slate-200" />
+                <input placeholder="Serial" value={m.serial} onChange={e => { const n = [...formData.hw.monitors]; n[idx].serial = e.target.value; setFormData({...formData, hw: {...formData.hw, monitors: n}})}} className="p-2 rounded-xl font-bold text-xs border border-slate-200" />
+                <SelectOrInput options={['Funcional', 'Dañado', 'Píxeles muertos']} value={m.status} onChange={(e:any) => { const n = [...formData.hw.monitors]; n[idx].status = e.target.value; setFormData({...formData, hw: {...formData.hw, monitors: n}})}} className="p-2 rounded-xl font-bold text-xs border border-slate-200" />
+                <button type="button" onClick={() => { const n = formData.hw.monitors.filter((_:any, i:any) => i !== idx); setFormData({...formData, hw: {...formData.hw, monitors: n}})}} className="p-2 text-red-500 font-bold w-fit">✕</button>
+              </div>
+              <input placeholder="Comentarios (opcional)" value={m.comments || ''} onChange={e => { const n = [...formData.hw.monitors]; n[idx].comments = e.target.value; setFormData({...formData, hw: {...formData.hw, monitors: n}})}} className="w-full p-2 rounded-xl font-bold text-xs border border-slate-200" />
             </div>
           ))}
         </section>
@@ -622,15 +669,12 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
               </select>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <select value={formData.ups.brand} onChange={e => setFormData({...formData, ups: {...formData.ups, brand: e.target.value}})} className="p-2 rounded-xl font-bold text-xs">
-                {['APC', 'Tripp Lite', 'CyberPower', 'Forza', '+'].map(o => <option key={o}>{o}</option>)}
-              </select>
-              <input placeholder="Modelo" value={formData.ups.model} onChange={e => setFormData({...formData, ups: {...formData.ups, model: e.target.value}})} className="p-2 rounded-xl font-bold text-xs" />
-              <input placeholder="Serie" value={formData.ups.serial} onChange={e => setFormData({...formData, ups: {...formData.ups, serial: e.target.value}})} className="p-2 rounded-xl font-bold text-xs" />
-              <select value={formData.ups.status} onChange={e => setFormData({...formData, ups: {...formData.ups, status: e.target.value}})} className="p-2 rounded-xl font-bold text-xs">
-                {['Operativo', 'Batería agotada', 'Dañado'].map(o => <option key={o}>{o}</option>)}
-              </select>
+              <SelectOrInput options={['APC', 'Tripp Lite', 'CyberPower', 'Forza', '+']} value={formData.ups.brand} onChange={(e:any) => setFormData({...formData, ups: {...formData.ups, brand: e.target.value}})} className="p-2 rounded-xl font-bold text-xs border border-slate-200" />
+              <input placeholder="Modelo" value={formData.ups.model} onChange={e => setFormData({...formData, ups: {...formData.ups, model: e.target.value}})} className="p-2 rounded-xl font-bold text-xs border border-slate-200" />
+              <input placeholder="Serie" value={formData.ups.serial} onChange={e => setFormData({...formData, ups: {...formData.ups, serial: e.target.value}})} className="p-2 rounded-xl font-bold text-xs border border-slate-200" />
+              <SelectOrInput options={['Operativo', 'Batería agotada', 'Dañado']} value={formData.ups.status} onChange={(e:any) => setFormData({...formData, ups: {...formData.ups, status: e.target.value}})} className="p-2 rounded-xl font-bold text-xs border border-slate-200" />
             </div>
+            <input placeholder="Comentarios (opcional)" value={formData.ups.comments || ''} onChange={e => setFormData({...formData, ups: {...formData.ups, comments: e.target.value}})} className="w-full p-2 rounded-xl font-bold text-xs border border-slate-200" />
           </div>
         </section>
 
@@ -638,35 +682,36 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
         <section className="p-4 bg-slate-50 rounded-2xl space-y-4">
           <div className="flex justify-between items-center">
             <h4 className="font-black text-slate-900 uppercase text-xs">📅 Historial de Mantenimientos</h4>
-            <button type="button" onClick={() => setFormData({...formData, maintenance: [...formData.maintenance, { type: 'Preventivo', date: new Date().toISOString() }]})} className="text-[10px] font-black text-blue-600 uppercase">+ Agregar Mantenimiento</button>
+            <button type="button" onClick={() => setFormData({...formData, maintenance: [...formData.maintenance, { type: 'Preventivo', date: new Date().toISOString(), comments: '' }]})} className="text-[10px] font-black text-blue-600 uppercase">+ Agregar Mantenimiento</button>
           </div>
           {formData.maintenance.map((m: any, idx: number) => (
-            <div key={idx} className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-              <select value={m.type} onChange={e => { const n = [...formData.maintenance]; n[idx].type = e.target.value; setFormData({...formData, maintenance: n})}} className="p-2 rounded-xl font-bold text-xs">
-                {['Preventivo', 'Correctivo', 'Evolutivo'].map(o => <option key={o}>{o}</option>)}
-              </select>
-              <input type="datetime-local" value={m.date.split('.')[0]} onChange={e => { const n = [...formData.maintenance]; n[idx].date = e.target.value; setFormData({...formData, maintenance: n})}} className="p-2 rounded-xl font-bold text-xs" />
-              <button type="button" onClick={() => { const n = formData.maintenance.filter((_:any, i:any) => i !== idx); setFormData({...formData, maintenance: n})}} className="p-2 text-red-500 font-bold w-fit">✕</button>
+            <div key={idx} className="pb-2 border-b border-slate-200 last:border-0">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end mb-2">
+                <SelectOrInput options={['Preventivo', 'Correctivo', 'Evolutivo']} value={m.type} onChange={(e:any) => { const n = [...formData.maintenance]; n[idx].type = e.target.value; setFormData({...formData, maintenance: n})}} className="p-2 rounded-xl font-bold text-xs border border-slate-200" />
+                <input type="datetime-local" value={m.date.split('.')[0]} onChange={e => { const n = [...formData.maintenance]; n[idx].date = e.target.value; setFormData({...formData, maintenance: n})}} className="p-2 rounded-xl font-bold text-xs border border-slate-200" />
+                <button type="button" onClick={() => { const n = formData.maintenance.filter((_:any, i:any) => i !== idx); setFormData({...formData, maintenance: n})}} className="p-2 text-red-500 font-bold w-fit">✕</button>
+              </div>
+              <input placeholder="Comentarios (opcional)" value={m.comments || ''} onChange={e => { const n = [...formData.maintenance]; n[idx].comments = e.target.value; setFormData({...formData, maintenance: n})}} className="w-full p-2 rounded-xl font-bold text-xs border border-slate-200" />
             </div>
           ))}
         </section>
 
         {/* Software y Red */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-           <section className="p-6 bg-slate-50 rounded-3xl space-y-4">
+           <section className="p-6 bg-slate-50 rounded-3xl space-y-4 flex flex-col">
               <h4 className="font-black text-slate-900 uppercase text-xs">💿 Software</h4>
-              <div className="space-y-4">
+              <div className="space-y-4 flex-grow">
                 <div>
                   <label className="text-[10px] font-black text-slate-400 uppercase">Sistema Operativo</label>
-                  <select value={formData.sw.os} onChange={e => setFormData({...formData, sw: {...formData.sw, os: e.target.value}})} className="w-full p-2 rounded-xl font-bold text-xs mt-1">
-                    {['Windows 10 Pro', 'Windows 11 Pro', 'Windows 10 Home', 'Linux Ubuntu', 'Linux Debian', 'macOS'].map(o => <option key={o}>{o}</option>)}
-                  </select>
+                  <SelectOrInput options={['Windows 10 Pro', 'Windows 11 Pro', 'Windows 10 Home', 'Linux Ubuntu', 'Linux Debian', 'macOS']} value={formData.sw.os} onChange={(e:any) => setFormData({...formData, sw: {...formData.sw, os: e.target.value}})} className="w-full p-2 rounded-xl font-bold text-xs mt-1 border border-slate-200" />
                 </div>
                 <div>
                   <label className="text-[10px] font-black text-slate-400 uppercase">Arquitectura</label>
-                  <select value={formData.sw.arch} onChange={e => setFormData({...formData, sw: {...formData.sw, arch: e.target.value}})} className="w-full p-2 rounded-xl font-bold text-xs mt-1">
-                    {['64-bit', '32-bit'].map(o => <option key={o}>{o}</option>)}
-                  </select>
+                  <SelectOrInput options={['64-bit', '32-bit']} value={formData.sw.arch} onChange={(e:any) => setFormData({...formData, sw: {...formData.sw, arch: e.target.value}})} className="w-full p-2 rounded-xl font-bold text-xs mt-1 border border-slate-200" />
+                </div>
+                <div>
+                  <label className="text-[10px] font-black text-slate-400 uppercase">Comentarios (opcional)</label>
+                  <input value={formData.sw.comments || ''} onChange={e => setFormData({...formData, sw: {...formData.sw, comments: e.target.value}})} className="w-full p-2 rounded-xl font-bold text-xs mt-1 border border-slate-200" placeholder="Ej. Antivirus instalado, Office 365, etc." />
                 </div>
               </div>
            </section>
@@ -676,17 +721,16 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-[10px] font-black text-slate-400 uppercase">IP</label>
-                  <input value={formData.net.ip} onChange={e => setFormData({...formData, net: {...formData.net, ip: e.target.value}})} className="w-full p-2 rounded-xl font-bold text-xs mt-1" />
+                  <input value={formData.net.ip} onChange={e => setFormData({...formData, net: {...formData.net, ip: e.target.value}})} className="w-full p-2 rounded-xl font-bold text-xs mt-1 border border-slate-200" />
                 </div>
                 <div>
                   <label className="text-[10px] font-black text-slate-400 uppercase">Tipo</label>
-                  <select value={formData.net.type} onChange={e => setFormData({...formData, net: {...formData.net, type: e.target.value}})} className="w-full p-2 rounded-xl font-bold text-xs mt-1">
-                    {['DHCP/Dinámica', 'Estática'].map(o => <option key={o}>{o}</option>)}
-                  </select>
+                  <SelectOrInput options={['DHCP/Dinámica', 'Estática']} value={formData.net.type} onChange={(e:any) => setFormData({...formData, net: {...formData.net, type: e.target.value}})} className="w-full p-2 rounded-xl font-bold text-xs mt-1 border border-slate-200" />
                 </div>
-                <input placeholder="Máscara" value={formData.net.mask} onChange={e => setFormData({...formData, net: {...formData.net, mask: e.target.value}})} className="w-full p-2 rounded-xl font-bold text-xs mt-1" />
-                <input placeholder="Puerta Enlace" value={formData.net.gateway} onChange={e => setFormData({...formData, net: {...formData.net, gateway: e.target.value}})} className="w-full p-2 rounded-xl font-bold text-xs mt-1" />
+                <input placeholder="Máscara" value={formData.net.mask} onChange={e => setFormData({...formData, net: {...formData.net, mask: e.target.value}})} className="w-full p-2 rounded-xl font-bold text-xs mt-1 border border-slate-200" />
+                <input placeholder="Puerta Enlace" value={formData.net.gateway} onChange={e => setFormData({...formData, net: {...formData.net, gateway: e.target.value}})} className="w-full p-2 rounded-xl font-bold text-xs mt-1 border border-slate-200" />
               </div>
+              <input placeholder="Comentarios de red (opcional)" value={formData.net.comments || ''} onChange={e => setFormData({...formData, net: {...formData.net, comments: e.target.value}})} className="w-full p-2 rounded-xl font-bold text-xs mt-2 border border-slate-200" />
            </section>
         </div>
 
