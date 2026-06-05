@@ -4,6 +4,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
+import NetworkDiagram from '../components/NetworkDiagram';
+
 interface ITCompany {
   id: string;
   name: string;
@@ -36,7 +38,7 @@ interface ITEquipment {
 }
 
 const ITTools: React.FC<{ user: any }> = ({ user }) => {
-  const [view, setView] = useState<'companies' | 'company_details' | 'form_pc' | 'form_component' | 'all_inventory' | 'manage_sections'>('companies');
+  const [view, setView] = useState<'companies' | 'company_details' | 'form_pc' | 'form_component' | 'all_inventory' | 'manage_sections' | 'diagram'>('companies');
   const [companies, setCompanies] = useState<ITCompany[]>([]);
   const [sections, setSections] = useState<ITSection[]>([]);
   const [equipment, setEquipment] = useState<ITEquipment[]>([]);
@@ -53,6 +55,7 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
   // Equipment Form State
   const [compType, setCompType] = useState('Impresora');
   const [selectedSection, setSelectedSection] = useState('');
+  const [filterType, setFilterType] = useState('Todos');
 
   const [editingEquipment, setEditingEquipment] = useState<ITEquipment | null>(null);
 
@@ -76,6 +79,11 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
 
   const fetchCompanyData = async (company: ITCompany) => {
     setLoading(true);
+    const { data: comp } = await supabase.from('it_companies').select('*').eq('id', company.id).single();
+    if (comp) {
+      setSelectedCompany(comp);
+      setCompanies(prev => prev.map(c => c.id === comp.id ? comp : c));
+    }
     const { data: secs } = await supabase.from('it_sections').select('*').eq('company_id', company.id);
     const { data: equ } = await supabase.from('it_equipment').select('*').eq('company_id', company.id);
     if (secs) setSections(secs);
@@ -181,6 +189,9 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
     addGeneralField("Modelo :", item.model || 'N/A');
     addGeneralField("Serial :", item.serial || 'N/A');
     addGeneralField("Estado :", item.status || 'N/A');
+    if (item.description) {
+      addGeneralField("Observaciones :", item.description);
+    }
     addGeneralField("Fecha Registro :", new Date(item.created_at).toLocaleString());
     if (item.hw_data && item.hw_data.last_updated_at) {
       addGeneralField("Fecha Actualización :", new Date(item.hw_data.last_updated_at).toLocaleString());
@@ -946,9 +957,24 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
 
         {view === 'all_inventory' && !loading && (
           <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden border border-slate-100">
-            <div className="p-8 border-b border-slate-100 flex justify-between items-center">
-               <h3 className="text-xl font-black text-slate-900 uppercase">Inventario Consolidado</h3>
-               <span className="bg-blue-50 text-blue-600 px-4 py-1 rounded-full text-xs font-black uppercase">{allEquipment.length} Total</span>
+            <div className="p-8 border-b border-slate-100 flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+               <div className="flex items-center gap-4">
+                 <h3 className="text-xl font-black text-slate-900 uppercase">Inventario Consolidado</h3>
+                 <span className="bg-blue-50 text-blue-600 px-4 py-1 rounded-full text-xs font-black uppercase">{allEquipment.filter(e => filterType === 'Todos' || e.type === filterType).length} Total</span>
+               </div>
+               <div className="flex items-center gap-2">
+                 <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Filtrar:</span>
+                 <select 
+                   value={filterType} 
+                   onChange={e => setFilterType(e.target.value)} 
+                   className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 font-bold text-xs uppercase cursor-pointer"
+                 >
+                   <option value="Todos">Todos</option>
+                   {Array.from(new Set(allEquipment.map(e => e.type))).map(t => (
+                     <option key={t} value={t}>{t}</option>
+                   ))}
+                 </select>
+               </div>
             </div>
             <div className="overflow-x-auto">
                <table className="w-full text-left">
@@ -963,7 +989,7 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
                    </tr>
                  </thead>
                  <tbody className="divide-y divide-slate-50">
-                   {allEquipment.map(item => (
+                   {allEquipment.filter(e => filterType === 'Todos' || e.type === filterType).map(item => (
                      <tr key={item.id} className="hover:bg-slate-50/50 transition-colors">
                        <td className="px-8 py-4 font-bold text-slate-700">{item.brand} {item.model}</td>
                        <td className="px-8 py-4">
@@ -999,7 +1025,7 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
                 <h2 className="text-3xl font-black uppercase mb-1">{selectedCompany?.name}</h2>
                 <p className="text-blue-400 font-bold text-xs uppercase tracking-widest">Dashboard de Activos Tecnológicos</p>
                 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-8">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mt-8">
                    <div className="bg-white/10 backdrop-blur-md rounded-3xl p-6 border border-white/10">
                      <p className="text-[10px] font-black uppercase text-blue-300 mb-1">Total Equipos</p>
                      <p className="text-3xl font-black">{equipment.length}</p>
@@ -1009,11 +1035,18 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
                      <p className="text-3xl font-black text-white">{sections.length}</p>
                    </button>
                    <button 
+                     onClick={() => setView('diagram')} 
+                     className="bg-indigo-600 rounded-3xl p-6 hover:bg-indigo-700 transition-all text-left group"
+                   >
+                     <p className="text-[10px] font-black uppercase text-white/60 mb-1">Topología</p>
+                     <p className="text-xl font-black uppercase text-white">Diagrama 🕸️</p>
+                   </button>
+                   <button 
                      onClick={() => setView('form_pc')}
                      className="bg-blue-600 rounded-3xl p-6 hover:bg-blue-700 transition-all text-left group"
                    >
                      <p className="text-[10px] font-black uppercase text-white/60 mb-1">Acción Rápida</p>
-                     <p className="text-xl font-black uppercase">Agregar PC 💻</p>
+                     <p className="text-xl font-black uppercase text-white">Agregar PC 💻</p>
                    </button>
                    <select 
                      onChange={(e) => { 
@@ -1031,9 +1064,24 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
              </div>
 
              <div className="space-y-6">
-                <h3 className="text-xl font-black text-slate-900 uppercase px-2">Inventario Registrado</h3>
+                <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 px-2">
+                  <h3 className="text-xl font-black text-slate-900 uppercase">Inventario Registrado</h3>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Filtrar:</span>
+                    <select 
+                      value={filterType} 
+                      onChange={e => setFilterType(e.target.value)} 
+                      className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 font-bold text-xs uppercase cursor-pointer"
+                    >
+                      <option value="Todos">Todos</option>
+                      {Array.from(new Set(equipment.map(e => e.type))).map(t => (
+                        <option key={t} value={t}>{t}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                   {equipment.map(item => (
+                   {equipment.filter(e => filterType === 'Todos' || e.type === filterType).map(item => (
                      <motion.div 
                        id={`equip-card-${item.id}`}
                        key={item.id} 
@@ -1153,6 +1201,16 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
               </div>
             )}
           </div>
+        )}
+
+        {view === 'diagram' && selectedCompany && (
+          <NetworkDiagram 
+            company={selectedCompany} 
+            equipment={equipment} 
+            sections={sections}
+            onEditEquipment={startEditing} 
+            onClose={() => setView('company_details')} 
+          />
         )}
       </div>
 
