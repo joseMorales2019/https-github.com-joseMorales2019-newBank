@@ -112,6 +112,20 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
   });
   const [editingProduct, setEditingProduct] = useState<any | null>(null);
 
+  const [showWompi, setShowWompi] = useState(() => {
+    const saved = localStorage.getItem('newbank_show_wompi');
+    return saved === null ? true : saved === 'true';
+  });
+
+  useEffect(() => {
+    const handleStorageChange = () => {
+      const saved = localStorage.getItem('newbank_show_wompi');
+      setShowWompi(saved === null ? true : saved === 'true');
+    };
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
+
   const calculateTotalDue = (loan: any) => {
     const baseAmount = 25;
     const interest = 5;
@@ -795,6 +809,29 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
         <div>
           <h2 className="text-2xl sm:text-4xl font-black text-slate-900">Consola de Control</h2>
           <p className="text-xs sm:text-sm text-slate-500 font-medium">Administración de Préstamos y Ahorros.</p>
+          
+          <div className="flex items-center gap-3 border-b pb-4 border-slate-200 w-fit mt-4">
+              <span className="text-[9px] font-black uppercase text-slate-400 tracking-tighter">Gestión de Tienda:</span>
+              <button 
+                 onClick={() => {
+                   const newValue = !showWompi;
+                   setShowWompi(newValue);
+                   localStorage.setItem('newbank_show_wompi', String(newValue));
+                   window.dispatchEvent(new Event('storage'));
+                 }}
+                 className={`px-3 py-1.5 rounded-xl border-2 transition-all flex items-center gap-2 group ${
+                   showWompi 
+                     ? 'bg-blue-50 border-blue-200 text-blue-600 shadow-sm' 
+                     : 'bg-slate-50 border-slate-200 text-slate-400 opacity-80'
+                 }`}
+              >
+                <div className={`w-2 h-2 rounded-full transition-all ${showWompi ? 'bg-blue-600 animate-pulse' : 'bg-slate-300'}`}></div>
+                <span className="text-[9px] font-black uppercase tracking-widest">
+                  {showWompi ? 'Botones de Pago: VISIBLES' : 'Botones de Pago: OCULTOS'}
+                </span>
+                <span className="text-xs">{showWompi ? '👁️' : '🚫'}</span>
+              </button>
+          </div>
         </div>
         
         <div className="flex bg-white p-1 rounded-2xl border border-slate-200 shadow-sm overflow-x-auto w-full lg:w-auto">

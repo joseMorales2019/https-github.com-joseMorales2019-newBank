@@ -86,6 +86,7 @@ export const DiagramConfigContext = React.createContext({
   highlightSectionId: null as string | null,
   equipmentSections: {} as Record<string, string>,
   sectionsMap: {} as Record<string, string>,
+  sections: [] as any[],
   equipment: [] as any[]
 });
 
@@ -135,7 +136,7 @@ const InlineEditable = ({ value, onUpdate, className, field }: { value: string, 
 };
 
 // Editable Dropdown component
-const EditableDropdown = ({ value, sections, onUpdate, className }: { value: string, sections: any[], onUpdate: (val: string) => void, className: string }) => {
+const EditableDropdown = ({ field, value, sections, onUpdate, className }: { field: string, value: string, sections: any[], onUpdate: (val: string) => void, className: string }) => {
     const [isEditing, setIsEditing] = useState(false);
     const sectionName = sections?.find(s => s.id === value)?.name || 'Sin Sección';
     

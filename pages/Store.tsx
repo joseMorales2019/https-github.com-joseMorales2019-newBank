@@ -95,6 +95,15 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
   const location = useLocation();
 
   useEffect(() => {
+    const handleStorageChange = () => {
+      const saved = localStorage.getItem('newbank_show_wompi');
+      setShowWompi(saved === null ? true : saved === 'true');
+    };
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
+
+  useEffect(() => {
     const params = new URLSearchParams(location.search);
     const q = params.get('search');
     if (q) {
@@ -124,6 +133,10 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
   const [cardQuantities, setCardQuantities] = useState<Record<string, number>>({});
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('Todo');
+  const [showWompi, setShowWompi] = useState(() => {
+    const saved = localStorage.getItem('newbank_show_wompi');
+    return saved === null ? true : saved === 'true';
+  });
   const [showLoginBanner, setShowLoginBanner] = useState(false);
   const [showHelpBanner, setShowHelpBanner] = useState(false);
   const [showSectionInfo, setShowSectionInfo] = useState(true);
@@ -810,7 +823,7 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
             Obtén <span className="text-blue-600 font-black">4 diamantes</span> para usar en la plataforma.
           </p>
           <div className="text-xl font-black text-blue-600 mb-3">$1.00</div>
-          <WompiWidget urlPago="https://pagos.wompi.sv/IntentoPago/Redirect?id=1e253dc2-8de0-4277-b55d-a8570a31177a&esWidget=1" />
+          {showWompi && <WompiWidget urlPago="https://pagos.wompi.sv/IntentoPago/Redirect?id=1e253dc2-8de0-4277-b55d-a8570a31177a&esWidget=1" />}
         </div>
 
         {/* DIAMANTE 20 */}
@@ -829,7 +842,7 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
             Obtén <span className="text-blue-600 font-black">20 diamantes</span> para usar en la plataforma.
           </p>
           <div className="text-xl font-black text-blue-600 mb-3">$5.00</div>
-          <WompiWidget urlPago="https://pagos.wompi.sv/IntentoPago/Redirect?id=bcc4870c-7acc-40f6-ac40-b27b782e64a5&esWidget=1" />
+          {showWompi && <WompiWidget urlPago="https://pagos.wompi.sv/IntentoPago/Redirect?id=bcc4870c-7acc-40f6-ac40-b27b782e64a5&esWidget=1" />}
         </div>
 
         {/* DIAMANTE */}
@@ -849,7 +862,7 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
             Habilita la opción de realizar un <span className="text-slate-900 font-black">de 25 dólares</span> con una tasa de interés del 20%.
           </p>
           <div className="text-xl font-black text-blue-600 mb-3">$25.00</div>
-          <WompiWidget urlPago="https://pagos.wompi.sv/IntentoPago/Redirect?id=0c791599-d163-4cde-b410-1865c1d7e04b&esWidget=1" />
+          {showWompi && <WompiWidget urlPago="https://pagos.wompi.sv/IntentoPago/Redirect?id=0c791599-d163-4cde-b410-1865c1d7e04b&esWidget=1" />}
         </div>
 
         {/* INSIGNIA DE PROYECTO */}
@@ -900,7 +913,7 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
             <span className="text-yellow-600 font-black">Se agregarán 100 puntos para Feedback.</span>
           </p>
           <div className="text-xl font-black text-yellow-600 mb-3">$10.00</div>
-          <WompiWidget urlPago="https://pagos.wompi.sv/IntentoPago/Redirect?id=48d3c8cf-dbfa-4af3-8f09-5d4baa4473a9&esWidget=1" />
+          {showWompi && <WompiWidget urlPago="https://pagos.wompi.sv/IntentoPago/Redirect?id=48d3c8cf-dbfa-4af3-8f09-5d4baa4473a9&esWidget=1" />}
         </div>
 
         {/* PODER DE VISION */}
@@ -988,7 +1001,7 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
                           actualmente solo disponible para solicitar por WhatsApp
                         </p>
                       </div>
-                    ) : (
+                    ) : showWompi && (
                       <button 
                         onClick={() => handlePurchase(hoveredProduct, purchaseQuantity)}
                         className="w-full py-3 bg-blue-600 text-white rounded-xl font-black uppercase text-[10px] tracking-[0.15em] shadow-lg shadow-blue-200 hover:bg-blue-700 transition-all flex items-center justify-center gap-2"
@@ -1004,7 +1017,7 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
                       }}
                       className="w-full py-3 bg-green-500 text-white rounded-xl font-black uppercase text-[10px] tracking-[0.15em] shadow-lg shadow-green-100 hover:bg-green-600 transition-all flex items-center justify-center gap-2"
                     >
-                      <span>💬</span> Solicitar por WhatsApp
+                      <span className="text-sm">💬</span> Solicitar por WhatsApp
                     </button>
                   </>
                 ) : (
@@ -1102,9 +1115,9 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-4 w-full">
+            <div className="flex flex-wrap gap-4 w-full">
               <div className="flex flex-wrap gap-4">
-                {['Todo', 'Estilo de vida', 'Hogar', 'Juguetes', 'Accesorios'].map(cat => (
+                 {['Todo', 'Estilo de vida', 'Hogar', 'Juguetes', 'Accesorios'].map(cat => (
                   <button
                     key={cat}
                     onClick={() => setCategoryFilter(cat)}
@@ -1221,19 +1234,24 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
                   </div>
 
                   {product.stock > 0 ? (
-                    <div className="flex gap-2">
-                      <button 
-                        onClick={() => handlePurchase(product, cardQuantities[product.id] || 1)}
-                        className="flex-1 py-2 bg-slate-900 text-white rounded-full font-bold uppercase text-[9px] tracking-widest hover:bg-blue-600 transition-all transform active:scale-95 shadow-sm"
-                      >
-                        Comprar
-                      </button>
+                    <div className={`flex gap-2 ${(!showWompi || product.wompi_link?.toLowerCase() === 'n/a') ? 'justify-center' : ''}`}>
+                      {showWompi && product.wompi_link?.toLowerCase() !== 'n/a' && (
+                          <button 
+                            onClick={() => handlePurchase(product, cardQuantities[product.id] || 1)}
+                            className="flex-1 py-2 bg-slate-900 text-white rounded-full font-bold uppercase text-[9px] tracking-widest hover:bg-blue-600 transition-all transform active:scale-95 shadow-sm"
+                          >
+                            Comprar
+                          </button>
+                      )}
                       <button 
                         onClick={() => handleWhatsAppShare(product, cardQuantities[product.id] || 1)}
-                        className="w-8 h-8 sm:w-9 sm:h-9 flex-shrink-0 flex items-center justify-center bg-green-500 text-white rounded-full hover:bg-green-600 transition-all transform active:scale-95 shadow-sm"
+                        className={`${(!showWompi || product.wompi_link?.toLowerCase() === 'n/a') ? 'flex-1 py-2 px-4' : 'w-8 h-8 sm:w-9 sm:h-9'} flex-shrink-0 flex items-center justify-center bg-green-500 text-white rounded-full hover:bg-green-600 transition-all transform active:scale-95 shadow-sm`}
                         title="Consultar por WhatsApp"
                       >
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+                        {(!showWompi || product.wompi_link?.toLowerCase() === 'n/a') && (
+                          <span className="ml-2 text-[10px] font-black uppercase tracking-widest">Consultar WhatsApp</span>
+                        )}
                       </button>
                     </div>
                   ) : (
@@ -1265,133 +1283,33 @@ const Store: React.FC<{ user: any }> = ({ user }) => {
             <p className="text-slate-400 font-black uppercase text-xs tracking-widest italic">No hay productos disponibles en este momento</p>
           </div>
         )}
+        <style dangerouslySetInnerHTML={{ __html: storeStyles }} />
       </div>
-
-      {/* SECCIÓN DE MI LISTA DE DESEOS */}
-      {wishlist.length > 0 && (
-        <div className="mt-12 animate-fade-in">
-          <h2 className="text-2xl font-black text-slate-900 uppercase italic tracking-tighter mb-6 flex items-center gap-2">
-            💖 Mi Lista de Deseos
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {wishlist.map(item => (
-              <div key={item.id} className="bg-white p-4 rounded-3xl shadow-lg border border-slate-100 flex flex-col relative group">
-                <button 
-                  onClick={() => handleRemoveFromWishlist(item.id)}
-                  className="absolute top-2 right-2 z-10 bg-red-50 text-red-500 p-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-500 hover:text-white"
-                  title="Eliminar de la lista"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
-                </button>
-                
-                <div className="aspect-square rounded-2xl overflow-hidden mb-3 bg-slate-50">
-                  <ProductCarousel images={item.product?.image_urls} name={item.product?.name} />
-                </div>
-                
-                <h3 className="text-xs font-black text-slate-900 uppercase mb-1 line-clamp-1">{item.product?.name}</h3>
-                {item.notes && (
-                  <p className="text-[9px] text-slate-500 italic mb-1 line-clamp-2">Nota: {item.notes}</p>
-                )}
-                <div className="flex items-center justify-between mt-auto pt-2">
-                  <span className="text-blue-600 font-black text-xs">${item.product?.price?.toFixed(2)}</span>
-                  <span className={`text-[8px] font-black uppercase px-2 py-0.5 rounded-full ${
-                    item.product?.stock > 0 ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
-                  }`}>
-                    {item.product?.stock > 0 ? 'Disponible' : 'Sin Stock'}
-                  </span>
-                </div>
-                
-                {item.product?.stock > 0 && (
-                  <button 
-                    onClick={() => {
-                      const cleanUrl = extractWompiUrl(item.product?.wompi_link);
-                      const width = 600;
-                      const height = 800;
-                      const left = (window.screen.width / 2) - (width / 2);
-                      const top = (window.screen.height / 2) - (height / 2);
-                      window.open(cleanUrl, 'WompiPayment', `width=${width},height=${height},top=${top},left=${left},scrollbars=yes,resizable=yes`);
-                    }}
-                    className="mt-3 w-full py-2 bg-blue-600 text-white rounded-xl font-black uppercase text-[10px] tracking-widest hover:bg-blue-700 transition"
-                  >
-                    Comprar Ahora
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-
-
-      <style>{`
-        img {
-          pointer-events: none;
-          user-select: none;
-          -webkit-user-drag: none;
-          user-drag: none;
-        }
-        @keyframes spin-slow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-        .animate-spin-slow { animation: spin-slow 10s linear infinite; }
-        .animate-fade-in { animation: fadeIn 0.8s ease-out forwards; }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
-        @keyframes bounce-short { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -10px); } }
-        .animate-bounce-short { animation: bounce-short 1s ease-in-out infinite; }
-        @keyframes float-up {
-          0% { transform: translateY(100vh) scale(0.5); opacity: 0; }
-          50% { opacity: 1; }
-          100% { transform: translateY(-10vh) scale(1.5); opacity: 0; }
-        }
-        .animate-float-up { animation: float-up 2s linear forwards; }
-      `}</style>
-      
-      {/* DIAMOND BURST OVERLAY */}
-      {showBurst && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="absolute inset-0 overflow-hidden pointer-events-none">
-             {/* Neon effects */}
-             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-blue-500/50 rounded-full blur-[100px] animate-pulse"></div>
-             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] h-[300px] bg-cyan-400/50 rounded-full blur-[60px] animate-ping" style={{ animationDuration: '2s' }}></div>
-             
-             {/* "Ráfaga" - Multiple diamonds floating */}
-             {[...Array(20)].map((_, i) => (
-               <img
-                 key={i}
-                 src={`https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newBankVideoDiamanteAnimado/videoDiamante_${(burstFrame + i * 3) % 62}.png`} 
-                 className="absolute w-16 h-16 object-contain animate-float-up"
-                 style={{
-                   left: `${Math.random() * 100}%`,
-                   top: `${Math.random() * 100}%`,
-                   animationDelay: `${Math.random()}s`,
-                   animationDuration: `${1 + Math.random()}s`
-                 }}
-               />
-             ))}
-          </div>
-          
-          <div className="relative z-10 flex flex-col items-center">
-            <img 
-              src={`https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newBankVideoDiamanteAnimado/videoDiamante_${burstFrame.toString().padStart(3, '0')}-removebg-preview.png`}
-              alt="Diamond Burst"
-              className="w-64 h-64 object-contain drop-shadow-[0_0_50px_rgba(59,130,246,1)]"
-            />
-            <h2 className="text-5xl font-black text-white uppercase italic tracking-tighter mt-8 animate-bounce">
-              ¡Diamantes Recibidos!
-            </h2>
-            <div className="text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-cyan-300 mt-4">
-              ¡LISTO! 💎
-            </div>
-          </div>
-        </div>
-      )}
-      <style>{`
-        .animate-fade-in { animation: fadeIn 0.3s ease-out forwards; }
-        .animate-scale-up { animation: scaleUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-        @keyframes scaleUp { from { opacity: 0; transform: scale(0.95) translateY(10px); } to { opacity: 1; transform: scale(1) translateY(0); } }
-      `}</style>
     </div>
   );
 };
+
+const storeStyles = `
+  img {
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+    user-drag: none;
+  }
+  @keyframes spin-slow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  .animate-spin-slow { animation: spin-slow 10s linear infinite; }
+  .animate-fade-in { animation: fadeIn 0.8s ease-out forwards; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes bounce-short { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -10px); } }
+  .animate-bounce-short { animation: bounce-short 1s ease-in-out infinite; }
+  @keyframes float-up {
+    0% { transform: translateY(100vh) scale(0.5); opacity: 0; }
+    50% { opacity: 1; }
+    100% { transform: translateY(-10vh) scale(1.5); opacity: 0; }
+  }
+  .animate-float-up { animation: float-up 2s linear forwards; }
+  @keyframes scaleUp { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+  .animate-scale-up { animation: scaleUp 0.3s ease-out forwards; }
+`;
 
 export default Store;
