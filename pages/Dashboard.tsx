@@ -742,7 +742,8 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
           
           <div className="relative z-20 bg-transparent invisible">
             <h1 className="text-4xl sm:text-7xl font-black text-slate-900/90 uppercase italic tracking-tighter leading-none mb-4 drop-shadow-md mix-blend-multiply">
-              NewBank Store <span className="text-blue-600/90">El Salvador</span>
+              NewBank. Store<br />
+              <span className="text-blue-600/90">El Salvador</span>
             </h1>
             <p className="sr-only">
               Artículos Tácticos, Militares y Microcréditos Rápidos

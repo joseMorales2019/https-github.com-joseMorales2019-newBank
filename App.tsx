@@ -116,6 +116,7 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
     { to: "/feedback-requests", label: "Feedback", icon: "📝", category: 'Comunidad', roles: ['admin', 'especialista'] },
     { to: "/help-requests", label: "Ayúdame", icon: "📄", category: 'Comunidad', roles: ['admin', 'ayudame', 'especialista'] },
     { to: "/store", label: "Tienda", icon: "💎", category: 'Navegación', roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'ayudame', 'aliado'] },
+    { to: "/it-tools", label: "Herramientas TI", icon: "🛠️", category: 'Navegación', roles: ['admin', 'invitado', 'estudiante', 'especialista', 'aliado'] },
     { to: "/games", label: "Juegos", icon: "🎰", category: 'Navegación', roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'ayudame', 'creditos'] },
     { to: "/morosos", label: "Lista pública", icon: "📋", category: 'Gestión', roles: ['admin'] },
     { to: "/comunidad", label: "Validaciones", icon: "🤝", category: 'Gestión', roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE'] },
@@ -127,8 +128,7 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
     { to: "/payments", label: "Mis Pagos", icon: "💳", category: 'Operaciones', roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE', 'creditos'] },
     { to: "/profile", label: "Mi Perfil", icon: "👤", category: 'Cuenta', roles: ['admin', 'especialista', 'estudiante', 'invitado', 'inversionista', 'MYPE', 'jugador', 'creditos', 'aliado'] },
     { to: "/payment-requests", label: "Cobros", icon: "💸", category: 'Operaciones', roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE', 'jugador'] },
-    { to: "/admin", label: "Gestión", icon: "⚙️", category: 'Gestión', roles: ['admin', 'aliado'] },
-    { to: "/it-tools", label: "Herramientas TI", icon: "🛠️", category: 'Gestión', roles: ['admin', 'invitado', 'estudiante', 'especialista', 'aliado'] }
+    { to: "/admin", label: "Gestión", icon: "⚙️", category: 'Gestión', roles: ['admin', 'aliado'] }
   ].filter(link => {
     if (!user) return link.to === "/" || link.to === "/games";
     // Si es administrador, tiene acceso a todas las rutas relevantes
@@ -150,7 +150,7 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
 
   return (
     <>
-      <nav className={`bg-white border-b border-slate-200 sticky top-0 z-40 h-16 flex items-center px-4 sm:px-6 lg:px-8 ${location.pathname === '/games' ? 'hidden md:flex' : ''}`}>
+      <nav className={`bg-white border-b border-slate-200 sticky top-0 z-40 h-[50px] flex items-center px-4 sm:px-6 lg:px-8 ${location.pathname === '/games' ? 'hidden md:flex' : ''}`}>
         <div className="flex justify-between w-full max-w-7xl mx-auto items-center">
           <div className="flex items-center space-x-4">
             <Link to="/" className="flex items-center space-x-2 flex-shrink-0">
@@ -161,8 +161,11 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
                 <span className="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600 leading-none">
                   NewBank.
                 </span>
-                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mt-0.5">
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mt-0.5" style={{ marginTop: '-3px' }}>
                   Store
+                </span>
+                <span className="text-[10px] font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600 leading-none" style={{ marginLeft: '0px', marginTop: '3px' }}>
+                  El Salvador
                 </span>
               </div>
             </Link>
@@ -277,6 +280,7 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
             <div className="flex flex-col">
               <span className="font-black text-slate-900 uppercase tracking-tighter leading-none">NewBank.</span>
               <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest leading-none mt-0.5">Store</span>
+              <span className="text-[8px] font-black text-slate-900 uppercase tracking-widest leading-none mt-0.5">El Salvador</span>
             </div>
           </div>
           <button 

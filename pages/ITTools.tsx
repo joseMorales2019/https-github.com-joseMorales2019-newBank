@@ -51,6 +51,8 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
   const [showAddSectionModal, setShowAddSectionModal] = useState(false);
   const [newCompanyName, setNewCompanyName] = useState('');
   const [newSectionName, setNewSectionName] = useState('');
+  const [editingCompany, setEditingCompany] = useState<string | null>(null);
+  const [editingCompanyName, setEditingCompanyName] = useState('');
 
   // Equipment Form State
   const [compType, setCompType] = useState('Impresora');
@@ -118,6 +120,25 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
       fetchCompanyData(selectedCompany);
     } else {
       alert("Error actualizando departamento");
+    }
+  };
+
+  const handleDeleteCompany = async (id: string) => {
+    if (!confirm('¿Seguro que deseas eliminar esta empresa? Esto eliminará departamentos y equipos asociados si está configurado en cascada.')) return;
+    const { error } = await supabase.from('it_companies').delete().eq('id', id);
+    if (!error) {
+      fetchCompanies();
+    } else {
+      alert("Error eliminando empresa. Verifica que no tenga departamentos o equipos asociados.");
+    }
+  };
+
+  const handleUpdateCompany = async (id: string, newName: string) => {
+    if (!newName) return;
+    const { error } = await supabase.from('it_companies').update({ name: newName }).eq('id', id);
+    if (!error) {
+      setEditingCompany(null);
+      fetchCompanies();
     }
   };
 
@@ -938,14 +959,26 @@ const ITTools: React.FC<{ user: any }> = ({ user }) => {
               <motion.div 
                 layoutId={company.id}
                 key={company.id} 
-                onClick={() => { setSelectedCompany(company); setView('company_details'); fetchCompanyData(company); }}
-                className="bg-white p-8 rounded-[2.5rem] shadow-xl shadow-slate-100 hover:shadow-2xl hover:scale-[1.02] transition-all cursor-pointer group relative overflow-hidden"
+                className="bg-white p-8 rounded-[2.5rem] shadow-xl shadow-slate-100 hover:shadow-2xl hover:scale-[1.02] transition-all group relative overflow-hidden"
               >
                 <div className="absolute top-0 right-0 w-32 h-32 bg-blue-50 rounded-full translate-x-16 -translate-y-16 group-hover:scale-110 transition-transform duration-500"></div>
                 <div className="relative z-10">
-                  <div className="w-16 h-16 bg-blue-100 rounded-3xl flex items-center justify-center text-3xl mb-6 group-hover:rotate-12 transition-transform">🏢</div>
-                  <h3 className="text-xl font-black text-slate-800 uppercase mb-2">{company.name}</h3>
-                  <div className="flex items-center gap-2 text-slate-400 font-bold text-[10px] tracking-widest uppercase">
+                  <div className="flex justify-between items-start mb-6">
+                    <div className="w-16 h-16 bg-blue-100 rounded-3xl flex items-center justify-center text-3xl group-hover:rotate-12 transition-transform">🏢</div>
+                    <div className="flex gap-2">
+                      <button onClick={(e) => { e.stopPropagation(); setEditingCompany(company.id); setEditingCompanyName(company.name); }} className="text-slate-400 hover:text-blue-600">✏️</button>
+                      <button onClick={(e) => { e.stopPropagation(); handleDeleteCompany(company.id); }} className="text-slate-400 hover:text-red-600">🗑️</button>
+                    </div>
+                  </div>
+                  {editingCompany === company.id ? (
+                      <div className="flex gap-2 mb-2">
+                          <input value={editingCompanyName} onChange={e => setEditingCompanyName(e.target.value)} className="w-full text-xl font-black text-slate-800 uppercase border-b-2 border-blue-600" autoFocus />
+                          <button onClick={(e) => { e.stopPropagation(); handleUpdateCompany(company.id, editingCompanyName); }} className="text-emerald-600 font-bold">✓</button>
+                      </div>
+                  ) : (
+                    <h3 onClick={() => { setSelectedCompany(company); setView('company_details'); fetchCompanyData(company); }} className="text-xl font-black text-slate-800 uppercase mb-2 cursor-pointer">{company.name}</h3>
+                  )}
+                  <div onClick={() => { setSelectedCompany(company); setView('company_details'); fetchCompanyData(company); }} className="flex items-center gap-2 text-slate-400 font-bold text-[10px] tracking-widest uppercase cursor-pointer">
                     <span>Gestionar Equipos</span>
                     <span className="group-hover:translate-x-2 transition-transform">→</span>
                   </div>
