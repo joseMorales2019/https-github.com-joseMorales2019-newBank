@@ -131,13 +131,30 @@ const LoanApplication: React.FC<{ user: any }> = ({ user }) => {
   }, [user.id]);
 
   const startCamera = async () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setError('Tu navegador no soporta el acceso a la cámara o micrófono.');
+      return;
+    }
+
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ 
+        video: {
+          width: { ideal: 640 },
+          height: { ideal: 480 },
+          facingMode: "user"
+        }, 
+        audio: true 
+      }).catch(async (err) => {
+        console.warn("Falló acceso con parámetros ideales, intentando básicos...", err);
+        return await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      });
+
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
       }
     } catch (err) {
-      setError('No se pudo acceder a la cámara o micrófono. Por favor, otorga los permisos.');
+      console.error("Error accessing media devices.", err);
+      setError('No se pudo acceder a la cámara o micrófono. Asegúrate de que no esté en uso por otra pestaña o app y otorga los permisos.');
     }
   };
 

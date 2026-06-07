@@ -50,8 +50,26 @@ export const VideoChat: React.FC<VideoChatProps> = ({ roomId, userId, isBackgrou
 
   useEffect(() => {
     const initWebRTC = async () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setError("Tu navegador no soporta el acceso a la cámara o micrófono.");
+        return;
+      }
+
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        // Try with ideal constraints first
+        const stream = await navigator.mediaDevices.getUserMedia({ 
+          video: {
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+            facingMode: "user"
+          }, 
+          audio: true 
+        }).catch(async (err) => {
+          console.warn("Falló acceso con parámetros ideales, intentando básicos...", err);
+          // Fallback to basic constraints
+          return await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        });
+
         localStream.current = stream;
         if (localVideoRef.current) {
           localVideoRef.current.srcObject = stream;

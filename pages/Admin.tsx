@@ -810,28 +810,30 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
           <h2 className="text-2xl sm:text-4xl font-black text-slate-900">Consola de Control</h2>
           <p className="text-xs sm:text-sm text-slate-500 font-medium">Administración de Préstamos y Ahorros.</p>
           
-          <div className="flex items-center gap-3 border-b pb-4 border-slate-200 w-fit mt-4">
-              <span className="text-[9px] font-black uppercase text-slate-400 tracking-tighter">Gestión de Tienda:</span>
-              <button 
-                 onClick={() => {
-                   const newValue = !showWompi;
-                   setShowWompi(newValue);
-                   localStorage.setItem('newbank_show_wompi', String(newValue));
-                   window.dispatchEvent(new Event('storage'));
-                 }}
-                 className={`px-3 py-1.5 rounded-xl border-2 transition-all flex items-center gap-2 group ${
-                   showWompi 
-                     ? 'bg-blue-50 border-blue-200 text-blue-600 shadow-sm' 
-                     : 'bg-slate-50 border-slate-200 text-slate-400 opacity-80'
-                 }`}
-              >
-                <div className={`w-2 h-2 rounded-full transition-all ${showWompi ? 'bg-blue-600 animate-pulse' : 'bg-slate-300'}`}></div>
-                <span className="text-[9px] font-black uppercase tracking-widest">
-                  {showWompi ? 'Botones de Pago: VISIBLES' : 'Botones de Pago: OCULTOS'}
-                </span>
-                <span className="text-xs">{showWompi ? '👁️' : '🚫'}</span>
-              </button>
-          </div>
+          {!showWompi && (
+            <div className="flex items-center gap-3 border-b pb-4 border-slate-200 w-fit mt-4">
+                <span className="text-[9px] font-black uppercase text-slate-400 tracking-tighter">Gestión de Tienda:</span>
+                <button 
+                   onClick={() => {
+                     const newValue = !showWompi;
+                     setShowWompi(newValue);
+                     localStorage.setItem('newbank_show_wompi', String(newValue));
+                     window.dispatchEvent(new Event('storage'));
+                   }}
+                   className={`px-3 py-1.5 rounded-xl border-2 transition-all flex items-center gap-2 group ${
+                     showWompi 
+                       ? 'bg-blue-50 border-blue-200 text-blue-600 shadow-sm' 
+                       : 'bg-slate-50 border-slate-200 text-slate-400 opacity-80'
+                   }`}
+                >
+                  <div className={`w-2 h-2 rounded-full transition-all ${showWompi ? 'bg-blue-600 animate-pulse' : 'bg-slate-300'}`}></div>
+                  <span className="text-[9px] font-black uppercase tracking-widest">
+                    {showWompi ? 'Botones de Pago: VISIBLES' : 'Botones de Pago: OCULTOS'}
+                  </span>
+                  <span className="text-xs">{showWompi ? '👁️' : '🚫'}</span>
+                </button>
+            </div>
+          )}
         </div>
         
         <div className="flex bg-white p-1 rounded-2xl border border-slate-200 shadow-sm overflow-x-auto w-full lg:w-auto">
@@ -1501,6 +1503,28 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
 
       {activeTab === 'store_admin' && (
         <div className="space-y-8 animate-fade-in">
+          {/* Botón de Gestión de Tienda (Visible solo cuando está activado) */}
+          {showWompi && (
+            <div className="flex items-center gap-3 border-b pb-4 border-slate-200 w-fit">
+                <span className="text-[9px] font-black uppercase text-slate-400 tracking-tighter">Gestión de Tienda:</span>
+                <button 
+                   onClick={() => {
+                     const newValue = !showWompi;
+                     setShowWompi(newValue);
+                     localStorage.setItem('newbank_show_wompi', String(newValue));
+                     window.dispatchEvent(new Event('storage'));
+                   }}
+                   className="px-3 py-1.5 rounded-xl border-2 transition-all flex items-center gap-2 group bg-blue-50 border-blue-200 text-blue-600 shadow-sm"
+                >
+                  <div className="w-2 h-2 rounded-full transition-all bg-blue-600 animate-pulse"></div>
+                  <span className="text-[9px] font-black uppercase tracking-widest">
+                    Botones de Pago: VISIBLES
+                  </span>
+                  <span className="text-xs">👁️</span>
+                </button>
+            </div>
+          )}
+
           {/* Formulario de Creación/Edición */}
           <div className="bg-white p-8 rounded-[2.5rem] shadow-xl border">
             <h3 className="text-xl font-black uppercase mb-8 border-b pb-4">
