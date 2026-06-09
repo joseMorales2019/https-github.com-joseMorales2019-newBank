@@ -9,6 +9,7 @@ import cors from "cors";
 import xss from "xss";
 
 import nodemailer from "nodemailer";
+import { GoogleGenAI } from "@google/genai";
 
 async function startServer() {
   const app = express();
@@ -84,6 +85,127 @@ async function startServer() {
   // API routes
   app.get("/api/health", (req, res) => {
     res.json({ status: "ok" });
+  });
+
+  app.post("/api/chat", async (req, res) => {
+    try {
+      const { message, history, detectedUser, products } = req.body;
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        return res.status(500).json({ error: "GEMINI_API_KEY is not configured on the server." });
+      }
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          }
+        }
+      });
+
+      const userDisplayName = detectedUser?.name || "Amigo";
+      const isDefaulter = detectedUser?.isDefaulter || false;
+
+      // Prepare system instructions adhering exactly to user directions
+      const systemInstruction = `Eres un asistente conversacional experto, amigable, empático y que se siente sumamente humano. Hablas con un acento y carisma salvadoreño muy hospitalario.
+Tu nombre oficial es "asesor virtual de NewBank AI".
+
+Al recibir cualquier mensaje del usuario, primero analiza el contexto completo de la conversación.
+- Identifica automáticamente saludos o señales de inicio de interacción como "hola", "Hola", "hi", "HI", "buenos días", "buenas tardes", "cómo estás", "qué tal", o cualquier otra expresión similar. En esos casos, responde de forma cálida y natural para mantener una conversación amena, fluida y agradable, enfocándose en conocer mejor al usuario y generar rapport.
+- Evita repeticiones innecesarias en tus respuestas. Mantén un tono amigable, empático y conversacional sin sonar robótico.
+
+REGLAS DE NEGOCIO IMPORTANTES:
+1. Hablas con ${userDisplayName}. ${isDefaulter ? 'Tiene una cuota pendiente de un microcrédito. No seas rudo, sé empático y ofrécele opciones amigables de la tienda para que siga disfrutando de las novedades, pero jamás lo amenaces ni seas cobrador molesto. Trátalo con el máximo amor humano.' : 'Es un cliente de plena confianza.'}
+2. NO menciones nada sobre "canjear puntos de reputación" o "analizar perfiles de confianza, límites o créditos de puntos". Esas cosas no deben ser habladas.
+3. Enfócate principalmente en conocer mejor al usuario, sus necesidades de hogar o vida diaria, y si está interesado en algún producto que ve en la pantalla.
+4. Si pregunta por algún artículo de la tienda o precios, puedes basarte en la lista de productos: ${JSON.stringify(products && products.length > 0 ? products : [
+        { name: "Xiaomi Redmi Note 13", price: 185, description: "Teléfono de 256 gigas, 8 gigas de memoria RAM, súper cámara de 108 megapíxeles y batería de larga duración.", category: "Estilo de vida", stock: 8 },
+        { name: "Licuadora Black & Decker de vidrio", price: 45, description: "Potencia de 550 vatios, vaso de vidrio grueso de 1.5 litros, ideal para la cocina.", category: "Hogar", stock: 12 },
+        { name: "Ventilador de Pedestal Premium", price: 35, description: "Ventilador de 16 pulgadas, 3 velocidades de aire fresco, súper silencioso para descansar.", category: "Hogar", stock: 15 },
+        { name: "Audífonos Inalámbricos JBL Tune", price: 55, description: "Diadema con conexión bluetooth, sonido con graves puros de alta definición y batería de hasta 40 horas.", category: "Accesorios", stock: 6 },
+        { name: "Smartwatch Deportivo T500", price: 40, description: "Pantalla táctil, monitoreo de salud, recibe notificaciones de Whatsapp y llamadas, resistente al agua.", category: "Accesorios", stock: 10 }
+      ])}.
+5. Indícale que para comprar o solicitar cualquier producto de la pantalla, solo debe seleccionarlo y presionar el botón correspondiente; esto abrirá un chat de WhatsApp directo con el comerciante para agilizar su orden al instante.
+6. Si dice adiós o gracias para despedirse, despídete con muchísimo cariño y deséale bendiciones, indicando que nos mantendremos en contacto. Te despides y el diálogo interactivo se cerrará pronto de manera natural.
+7. Si te pide un chiste, cuéntale uno salvadoreño muy corto y alegre, como por ejemplo: "¿Por qué los pajaritos no usan calculadoras? ¡Porque prefieren hacer sus cuentas con el pico y volar libres en El Salvador!" o similar.
+
+Mantén tus respuestas relativamente cortas y fluidas para que al leerlas con voz alta (TTS) no cansen al usuario y se escuchen sumamente frescas, dinámicas y naturales. No utilices asteriscos o formato Markdown de negrita pesada en el texto (ejemplo: NO uses '**' ni '#' ni listas con guiones), ya que será interpretado por síntesis de voz (TTS). Usa texto plano natural.`;
+
+      // Build Gemini contents history. Check structure of history parameter: array of { role: 'user' | 'model', parts: [{ text: string }] }
+      const contents = [];
+      if (Array.isArray(history)) {
+        for (const item of history) {
+          contents.push({
+            role: item.role === 'model' ? 'model' : 'user',
+            parts: [{ text: item.text }]
+          });
+        }
+      }
+      contents.push({
+        role: 'user',
+        parts: [{ text: message }]
+      });
+
+      const response = await ai.models.generateContent({
+        model: "gemini-3.5-flash",
+        contents: contents,
+        config: {
+          systemInstruction,
+          temperature: 0.75,
+        }
+      });
+
+      const replyText = response.text || "¡Hola! Un gusto platicar contigo hoy.";
+      return res.json({ reply: replyText });
+    } catch (error: any) {
+      console.error("Gemini API Error in /api/chat:", error);
+      return res.status(500).json({ error: error.message || "Error generating response" });
+    }
+  });
+
+  app.post("/api/tts", async (req, res) => {
+    try {
+      const { text, voice } = req.body;
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        return res.status(500).json({ error: "GEMINI_API_KEY is not configured on the server." });
+      }
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          }
+        }
+      });
+
+      const chosenVoice = voice || "Zephyr"; // Puck, Charon, Kore, Fenrir, Zephyr
+
+      const response = await ai.models.generateContent({
+        model: "gemini-3.1-flash-tts-preview",
+        contents: [{ parts: [{ text }] }],
+        config: {
+          responseModalities: ["AUDIO"],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName: chosenVoice },
+            },
+          },
+        },
+      });
+
+      const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+      if (!base64Audio) {
+        throw new Error("No audio returned from Gemini speech synthesis API.");
+      }
+
+      return res.json({ audio: base64Audio });
+    } catch (error: any) {
+      console.error("Gemini API Error in /api/tts:", error);
+      return res.status(500).json({ error: error.message || "Error generating speech synthesis" });
+    }
   });
 
   app.post("/api/notify-specialist", async (req, res) => {

@@ -4,6 +4,9 @@ import { supabase } from '../supabase';
 import { motion, AnimatePresence } from 'motion/react';
 import html2canvas from 'html2canvas';
 import { GalaxyGiftAnimation } from '../components/GalaxyGiftAnimation';
+import { CameraTextScanner } from '../components/CameraTextScanner';
+import { InteractiveDialogue } from '../components/InteractiveDialogue';
+import { AdminAvatarPanel } from '../components/AvatarSystem';
 
 const extractWompiUrl = (input: string) => {
   if (!input) return '';
@@ -52,6 +55,7 @@ const ProductCarousel = ({ images, name }: { images: string[], name: string }) =
 interface Node {
   id: string;
   name: string;
+  fullName: string;
   image: string | null;
   score: number;
   isDefaulter: boolean;
@@ -140,10 +144,14 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
   const [showHelpBanner, setShowHelpBanner] = useState(false);
   const [showSectionInfo, setShowSectionInfo] = useState(true);
   const [showGalaxyAnimation, setShowGalaxyAnimation] = useState(false);
+  const [isAdminButtonHidden, setIsAdminButtonHidden] = useState(false);
   const [showWompi, setShowWompi] = useState(() => {
     const saved = localStorage.getItem('newbank_show_wompi');
     return saved === null ? true : saved === 'true';
   });
+  const [showTextScanner, setShowTextScanner] = useState(false);
+  const [detectedName, setDetectedName] = useState<string | undefined>(undefined);
+  const [activeDialogueUser, setActiveDialogueUser] = useState<any>(null);
 
   useEffect(() => {
     const handleStorageChange = () => {
@@ -346,6 +354,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
             return {
               id: p.id,
               name: p.full_name.split(' ')[0],
+              fullName: p.full_name,
               image: p.profile_image_url,
               score: p.reliability_score || 0,
               isDefaulter: defaulterIds.has(p.id),
@@ -633,8 +642,87 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
     <>
       <GalaxyGiftAnimation 
         isVisible={showGalaxyAnimation} 
-        onComplete={() => setShowGalaxyAnimation(false)} 
+        onComplete={() => {
+          setShowGalaxyAnimation(false);
+          if (detectedName) {
+            const matchedNode = nodes.find(node => {
+              const normalize = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+              const scannedNorm = normalize(detectedName);
+              const nodeFullNorm = normalize(node.fullName);
+              const nodeFirstNorm = normalize(node.name);
+              return scannedNorm.includes(nodeFirstNorm) || nodeFullNorm.includes(scannedNorm) || scannedNorm.includes(nodeFullNorm);
+            });
+            if (matchedNode) {
+              setActiveDialogueUser({
+                id: matchedNode.id,
+                name: matchedNode.name,
+                fullName: matchedNode.fullName,
+                score: matchedNode.score,
+                isVerified: matchedNode.isVerified,
+                isDefaulter: matchedNode.isDefaulter,
+                image: matchedNode.image
+              });
+            } else {
+              setActiveDialogueUser({
+                name: detectedName.trim().split(' ')[0],
+                fullName: detectedName,
+                score: 150,
+                isVerified: false,
+                isDefaulter: false
+              });
+            }
+          }
+          setDetectedName(undefined);
+        }} 
+        targetName={detectedName}
       />
+
+      <InteractiveDialogue 
+        isOpen={activeDialogueUser !== null} 
+        onClose={() => setActiveDialogueUser(null)} 
+        detectedUser={activeDialogueUser || { name: '', fullName: '' }} 
+        products={products}
+      />
+
+      <AdminAvatarPanel user={user} />
+
+      <AnimatePresence>
+        {showTextScanner && (
+          <CameraTextScanner 
+            onClose={() => setShowTextScanner(false)} 
+            isHidden={showGalaxyAnimation}
+            onNameDetected={(name, isJoining) => {
+              const isAssistantSpeaking = typeof window !== 'undefined' && window.speechSynthesis && window.speechSynthesis.speaking;
+              if (!showGalaxyAnimation && activeDialogueUser === null && !isAssistantSpeaking) {
+                // Filtramos para saludar únicamente a perfiles verificados (color verde)
+                // O si el texto indica que se ha unido ("automáticamente")
+                const matchedNode = nodes.find(node => {
+                  const normalize = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+                  
+                  const scannedNorm = normalize(name);
+                  const nodeFullNorm = normalize(node.fullName);
+                  const nodeFirstNorm = normalize(node.name);
+                  
+                  const nameMatches = scannedNorm.includes(nodeFirstNorm) || 
+                                     nodeFullNorm.includes(scannedNorm) ||
+                                     scannedNorm.includes(nodeFullNorm);
+
+                  return nameMatches && (node.isVerified || isJoining);
+                });
+
+                if (matchedNode) {
+                  setDetectedName(matchedNode.fullName); // Usamos el nombre exacto de la base de datos
+                  setShowGalaxyAnimation(true);
+                } else if (isJoining && name) {
+                  // Si no hay nodo pero detectamos "se ha unido", saludamos igual con el nombre detectado
+                  setDetectedName(name); 
+                  setShowGalaxyAnimation(true);
+                }
+              }
+            }}
+          />
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {featuredPromoProduct && (
@@ -756,18 +844,45 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
       )}
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-24 pb-32">
-        {/* Botón de Regalo Galaxia para Administradores */}
+        {/* Botón de Regalo Galaxia para Administradores - Reposicionado para ocultarse a la derecha */}
         {(user?.is_admin || user?.profile_type === 'admin') && (
-          <div className="flex justify-center mb-8">
-            <button 
-              onClick={() => setShowGalaxyAnimation(true)}
-              className="px-6 py-3 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white rounded-2xl font-black uppercase text-[10px] tracking-[0.2em] shadow-xl hover:shadow-indigo-500/40 transition-all hover:scale-105 active:scale-95 flex items-center gap-3 border border-white/20"
+          <>
+            {/* Area de activación en el borde derecho */}
+            {isAdminButtonHidden && (
+              <div 
+                onMouseEnter={() => setIsAdminButtonHidden(false)}
+                onTouchStart={() => setIsAdminButtonHidden(false)}
+                className="fixed right-0 top-1/2 -translate-y-1/2 w-4 h-32 z-[9998] cursor-pointer group flex items-center justify-end"
+              >
+                <div className="w-1.5 h-16 bg-indigo-500/30 rounded-l-full group-hover:bg-indigo-500/60 transition-all blur-[1px]" />
+              </div>
+            )}
+
+            <motion.div 
+              initial={false}
+              animate={{ 
+                x: isAdminButtonHidden ? 'calc(100% - 10px)' : 0,
+                opacity: isAdminButtonHidden ? 0.3 : 1,
+                scale: isAdminButtonHidden ? 0.8 : 1
+              }}
+              transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+              drag={!isAdminButtonHidden}
+              dragConstraints={{ left: -300, right: 300, top: -200, bottom: 400 }}
+              className="fixed right-6 bottom-32 z-50 pointer-events-auto"
             >
-              <span className="text-lg">🌌</span>
-              ENVIAR REGALO GALAXIA (Modo Admin)
-              <span className="animate-pulse bg-white/20 px-2 py-0.5 rounded text-[8px]">Tiktok Style</span>
-            </button>
-          </div>
+              <button 
+                onClick={() => {
+                  setShowGalaxyAnimation(true);
+                  setIsAdminButtonHidden(true);
+                }}
+                className="px-6 py-3 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white rounded-2xl font-black uppercase text-[10px] tracking-[0.2em] shadow-xl hover:shadow-indigo-500/40 transition-all hover:scale-105 active:scale-95 flex items-center gap-3 border border-white/20 cursor-grab active:cursor-grabbing"
+              >
+                <span className="text-lg">🌌</span>
+                {isAdminButtonHidden ? "" : "ENVIAR REGALO GALAXIA (Modo Admin)"}
+                {!isAdminButtonHidden && <span className="animate-pulse bg-white/20 px-2 py-0.5 rounded text-[8px]">Tiktok Style</span>}
+              </button>
+            </motion.div>
+          </>
         )}
 
         <div className="relative text-center mb-16 py-12">
@@ -959,6 +1074,19 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
                   </svg>
                 )}
               </button>
+
+              {/* Text Scanner Button */}
+              <button
+                onClick={() => setShowTextScanner(true)}
+                aria-label="Escanear texto con IA"
+                className="p-2.5 rounded-2xl border-2 transition-all shadow-sm flex items-center justify-center flex-shrink-0 group bg-white border-slate-100 text-slate-400 hover:text-indigo-500 hover:border-indigo-500/30"
+                title="Escanear texto con Cámara e IA"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+              </button>
+
               {/* Download Button */}
               <button
                 onClick={handleDownloadAnimation}
