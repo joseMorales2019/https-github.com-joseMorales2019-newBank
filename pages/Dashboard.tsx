@@ -385,6 +385,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
         isVerified: true,
         isDefaulter: false
       });
+      startIdleCycle();
     };
     window.addEventListener('open-avatar-dialogue', handleOpenDialogue);
     return () => window.removeEventListener('open-avatar-dialogue', handleOpenDialogue);

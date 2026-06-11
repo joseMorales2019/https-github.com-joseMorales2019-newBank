@@ -1518,52 +1518,7 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
     ? currentImageFromSeq
     : null;
 
-  // Identify initial video, main loop, and final video in a recursive loop sequence
-  const sequenceList = useMemo(() => {
-    const list: string[] = [];
-    const isUrlVideo = (url?: string) => {
-      if (!url) return false;
-      return Boolean(url.match(/\.(mp4|webm|ogg)$/i) || url.includes('VideoAnimadoAvatar') || url.includes('/storage/v1/object/public/'));
-    };
-
-    if (isUrlVideo(config.initial_image_url)) {
-      list.push(config.initial_image_url!);
-    } else if (isUrlVideo(config.image_url)) {
-      list.push(config.image_url);
-    }
-
-    if (config.video_url && isUrlVideo(config.video_url) && !list.includes(config.video_url)) {
-      list.push(config.video_url);
-    }
-
-    if (isUrlVideo(config.final_image_url) && !list.includes(config.final_image_url)) {
-      list.push(config.final_image_url!);
-    }
-
-    return list;
-  }, [config.initial_image_url, config.image_url, config.video_url, config.final_image_url]);
-
-  const [customVideoSource, setCustomVideoSource] = useState<string | null>(() => {
-    if (sequenceList.length > 1) {
-      return sequenceList[0];
-    }
-    return activeSource;
-  });
-
-  useEffect(() => {
-    if (sequenceList.length > 1) {
-      setCustomVideoSource(prev => {
-        if (prev && sequenceList.includes(prev)) {
-          return prev;
-        }
-        return sequenceList[0];
-      });
-    } else {
-      setCustomVideoSource(activeSource);
-    }
-  }, [activeSource, sequenceList]);
-
-  const finalVideoSource = customVideoSource || activeSource;
+  const finalVideoSource = activeSource;
 
   // Play video with sound automatically when speaking or active, watching the actual video source
   useEffect(() => {
@@ -1677,29 +1632,18 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
 
     const shouldLoop = videoSettings.loop !== false;
 
-    if (sequenceList.length > 1) {
-      const currentIndex = sequenceList.indexOf(videoUrl);
-      if (currentIndex !== -1) {
-        const nextIndex = (currentIndex + 1) % sequenceList.length;
-        const nextVideo = sequenceList[nextIndex];
-        
-        console.log(`Bucle de videos (secuenciador): transicionando de ${videoUrl} (Clip A) a ${nextVideo} (Clip B)`);
-        
-        // This will update finalVideoSource and trigger the transition smoothly
-        triggerCrossfade(videoUrl, nextVideo);
-        setCustomVideoSource(nextVideo);
-        return;
-      }
-    }
-
     if (shouldLoop) {
-      console.log("Repetir video con transición cruzada dissolve:", videoUrl);
-      triggerCrossfade(videoUrl, videoUrl);
-      const videoEl = e.currentTarget;
-      videoEl.currentTime = 0;
-      videoEl.play().catch(err => {
-        console.warn("Falla en reproducción de bucle con transición cruzada:", err);
-      });
+      setTimeout(() => {
+        const videoEl = e.currentTarget as HTMLVideoElement;
+        if (videoEl.isConnected && videoEl.src.includes(videoUrl)) {
+          console.log("Repetir video con transición cruzada dissolve:", videoUrl);
+          triggerCrossfade(videoUrl, videoUrl);
+          videoEl.currentTime = 0;
+          videoEl.play().catch(err => {
+            console.warn("Falla en reproducción de bucle con transición cruzada:", err);
+          });
+        }
+      }, 50);
     }
   };
 
@@ -1796,33 +1740,14 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
               />
             )}
             {/* The photographic face physical layer (Image or Autoplay Video) */}
-            {config.video_url && !(currentImageFromSeq.match(/\.(mp4|webm|ogg)$/i) || currentImageFromSeq.includes('VideoAnimadoAvatar')) ? (
+            {finalVideoSource ? (
               <video
+                key={finalVideoSource}
                 ref={videoRef}
-                src={finalVideoSource || config.video_url}
+                src={finalVideoSource}
                 autoPlay
                 loop={false}
-                onEnded={(e) => handleVideoEnded(finalVideoSource || config.video_url, e)}
-                playsInline
-                controls={false}
-                style={{ 
-                  filter: activeFilter,
-                  transform: activeCameraStyle.transform
-                }}
-                className={`w-full h-full object-cover transition-all ease-out transition-opacity duration-[1500ms] ease-in-out ${currentOpacityClass}`}
-                onClick={(e) => {
-                  // Direct bypass click on the bubble itself to unmute
-                  const video = e.currentTarget;
-                  video.muted = !video.muted;
-                }}
-              />
-            ) : currentImageFromSeq.match(/\.(mp4|webm|ogg)$/i) || currentImageFromSeq.includes('VideoAnimadoAvatar') ? (
-              <video
-                ref={videoRef}
-                src={finalVideoSource || currentImageFromSeq}
-                autoPlay
-                loop={false}
-                onEnded={(e) => handleVideoEnded(finalVideoSource || currentImageFromSeq, e)}
+                onEnded={(e) => handleVideoEnded(finalVideoSource, e)}
                 muted={!isSpeaking}
                 playsInline
                 controls={false}
