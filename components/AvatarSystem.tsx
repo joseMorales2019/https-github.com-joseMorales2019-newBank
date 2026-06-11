@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../supabase';
 import { Play, RotateCcw, VolumeX, Shuffle, Zap, Terminal } from 'lucide-react';
@@ -1456,26 +1456,7 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
 
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  // Play video with sound automatically when speaking or active
-  useEffect(() => {
-    if (videoRef.current) {
-      videoRef.current.muted = false;
-      const playPromise = videoRef.current.play();
-      if (playPromise !== undefined) {
-        playPromise.catch(error => {
-          console.log("Autoplay with audio deferred by browser protection. Playing muted first.", error);
-          if (videoRef.current) {
-            videoRef.current.muted = true;
-            videoRef.current.play().catch(e => {
-              if (videoRef.current?.src) {
-                console.warn("Failed muted play:", e);
-              }
-            });
-          }
-        });
-      }
-    }
-  }, [config.video_url, isSpeaking]);
+  // Moved video autoplay logic closer to the dynamic finalVideoSource definition below to trigger play on active video transition or initialization.
 
   // Unmute and play audio as soon as a user interacts with the app (Requirement 3 bypass)
   useEffect(() => {
@@ -1537,6 +1518,74 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
     ? currentImageFromSeq
     : null;
 
+  // Identify initial video, main loop, and final video in a recursive loop sequence
+  const sequenceList = useMemo(() => {
+    const list: string[] = [];
+    const isUrlVideo = (url?: string) => {
+      if (!url) return false;
+      return Boolean(url.match(/\.(mp4|webm|ogg)$/i) || url.includes('VideoAnimadoAvatar') || url.includes('/storage/v1/object/public/'));
+    };
+
+    if (isUrlVideo(config.initial_image_url)) {
+      list.push(config.initial_image_url!);
+    } else if (isUrlVideo(config.image_url)) {
+      list.push(config.image_url);
+    }
+
+    if (config.video_url && isUrlVideo(config.video_url) && !list.includes(config.video_url)) {
+      list.push(config.video_url);
+    }
+
+    if (isUrlVideo(config.final_image_url) && !list.includes(config.final_image_url)) {
+      list.push(config.final_image_url!);
+    }
+
+    return list;
+  }, [config.initial_image_url, config.image_url, config.video_url, config.final_image_url]);
+
+  const [customVideoSource, setCustomVideoSource] = useState<string | null>(() => {
+    if (sequenceList.length > 1) {
+      return sequenceList[0];
+    }
+    return activeSource;
+  });
+
+  useEffect(() => {
+    if (sequenceList.length > 1) {
+      setCustomVideoSource(prev => {
+        if (prev && sequenceList.includes(prev)) {
+          return prev;
+        }
+        return sequenceList[0];
+      });
+    } else {
+      setCustomVideoSource(activeSource);
+    }
+  }, [activeSource, sequenceList]);
+
+  const finalVideoSource = customVideoSource || activeSource;
+
+  // Play video with sound automatically when speaking or active, watching the actual video source
+  useEffect(() => {
+    if (videoRef.current) {
+      videoRef.current.muted = false;
+      const playPromise = videoRef.current.play();
+      if (playPromise !== undefined) {
+        playPromise.catch(error => {
+          console.log("Autoplay with audio deferred by browser protection. Playing muted first.", error);
+          if (videoRef.current) {
+            videoRef.current.muted = true;
+            videoRef.current.play().catch(e => {
+              if (videoRef.current?.src) {
+                console.warn("Failed muted play:", e);
+              }
+            });
+          }
+        });
+      }
+    }
+  }, [finalVideoSource, isSpeaking]);
+
   const [transitionState, setTransitionState] = useState<{
     prevUrl: string | null;
     currentUrl: string | null;
@@ -1545,7 +1594,7 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
     transitionKey: number;
   }>({
     prevUrl: null,
-    currentUrl: activeSource || null,
+    currentUrl: finalVideoSource || null,
     prevTime: 0,
     transitionActive: false,
     transitionKey: 0,
@@ -1596,13 +1645,13 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
   }, []);
 
   useEffect(() => {
-    if (activeSource) {
-      if (transitionState.currentUrl && transitionState.currentUrl !== activeSource) {
-        triggerCrossfade(transitionState.currentUrl, activeSource);
+    if (finalVideoSource) {
+      if (transitionState.currentUrl && transitionState.currentUrl !== finalVideoSource) {
+        triggerCrossfade(transitionState.currentUrl, finalVideoSource);
       } else if (!transitionState.currentUrl) {
         setTransitionState(prev => ({
           ...prev,
-          currentUrl: activeSource,
+          currentUrl: finalVideoSource,
           transitionActive: false,
           transitionKey: prev.transitionKey,
         }));
@@ -1612,7 +1661,7 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
         triggerCrossfade(transitionState.currentUrl, null);
       }
     }
-  }, [activeSource]);
+  }, [finalVideoSource]);
 
   const currentOpacityClass = transitionState.prevUrl
     ? (transitionState.transitionActive ? "opacity-100" : "opacity-0")
@@ -1627,6 +1676,22 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
     }));
 
     const shouldLoop = videoSettings.loop !== false;
+
+    if (sequenceList.length > 1) {
+      const currentIndex = sequenceList.indexOf(videoUrl);
+      if (currentIndex !== -1) {
+        const nextIndex = (currentIndex + 1) % sequenceList.length;
+        const nextVideo = sequenceList[nextIndex];
+        
+        console.log(`Bucle de videos (secuenciador): transicionando de ${videoUrl} (Clip A) a ${nextVideo} (Clip B)`);
+        
+        // This will update finalVideoSource and trigger the transition smoothly
+        triggerCrossfade(videoUrl, nextVideo);
+        setCustomVideoSource(nextVideo);
+        return;
+      }
+    }
+
     if (shouldLoop) {
       console.log("Repetir video con transición cruzada dissolve:", videoUrl);
       triggerCrossfade(videoUrl, videoUrl);
@@ -1734,10 +1799,10 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
             {config.video_url && !(currentImageFromSeq.match(/\.(mp4|webm|ogg)$/i) || currentImageFromSeq.includes('VideoAnimadoAvatar')) ? (
               <video
                 ref={videoRef}
-                src={config.video_url}
+                src={finalVideoSource || config.video_url}
                 autoPlay
                 loop={false}
-                onEnded={(e) => handleVideoEnded(config.video_url, e)}
+                onEnded={(e) => handleVideoEnded(finalVideoSource || config.video_url, e)}
                 playsInline
                 controls={false}
                 style={{ 
@@ -1754,10 +1819,10 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
             ) : currentImageFromSeq.match(/\.(mp4|webm|ogg)$/i) || currentImageFromSeq.includes('VideoAnimadoAvatar') ? (
               <video
                 ref={videoRef}
-                src={currentImageFromSeq}
+                src={finalVideoSource || currentImageFromSeq}
                 autoPlay
                 loop={false}
-                onEnded={(e) => handleVideoEnded(currentImageFromSeq, e)}
+                onEnded={(e) => handleVideoEnded(finalVideoSource || currentImageFromSeq, e)}
                 muted={!isSpeaking}
                 playsInline
                 controls={false}
