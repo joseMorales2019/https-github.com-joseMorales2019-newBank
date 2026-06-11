@@ -1540,11 +1540,13 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
   const [transitionState, setTransitionState] = useState<{
     prevUrl: string | null;
     currentUrl: string | null;
+    prevTime: number;
     transitionActive: boolean;
     transitionKey: number;
   }>({
     prevUrl: null,
     currentUrl: activeSource || null,
+    prevTime: 0,
     transitionActive: false,
     transitionKey: 0,
   });
@@ -1558,9 +1560,12 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
     if (transitionTimersRef.current.trigger) clearTimeout(transitionTimersRef.current.trigger);
     if (transitionTimersRef.current.clean) clearTimeout(transitionTimersRef.current.clean);
 
+    const capturedTime = videoRef.current ? videoRef.current.currentTime : 0;
+
     setTransitionState(old => ({
       prevUrl: prev,
       currentUrl: current,
+      prevTime: capturedTime,
       transitionActive: false,
       transitionKey: old.transitionKey + 1,
     }));
@@ -1698,12 +1703,24 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
             {/* Previous Video Transition Layer for Seamless Crossfading */}
             {transitionState.prevUrl && (
               <video
+                key={`prev-video-${transitionState.transitionKey}`}
                 src={transitionState.prevUrl}
-                autoPlay
-                loop
+                autoPlay={false}
+                loop={false}
                 muted
                 playsInline
                 controls={false}
+                ref={(el) => {
+                  if (el) {
+                    el.currentTime = transitionState.prevTime;
+                    el.pause();
+                    const handlePlayBypass = () => el.pause();
+                    el.addEventListener('play', handlePlayBypass);
+                    if (el.currentTime !== transitionState.prevTime) {
+                      el.currentTime = transitionState.prevTime;
+                    }
+                  }
+                }}
                 style={{ 
                   filter: activeFilter,
                   transform: activeCameraStyle.transform,
