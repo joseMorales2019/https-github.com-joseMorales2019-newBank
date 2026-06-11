@@ -328,7 +328,15 @@ async function startServer() {
         });
       }
 
-      const finalPrompt = prompt || "A professional friendly Salvadoran banker matching reference model detail, moving naturally, smiling slightly, looking at camera, solid white background, high definition video, starting and ending in the same neutral posture for a perfect seamless seamless loop with smooth matching start and end keyframes, avoiding abrupt transitions.";
+      let finalPrompt = prompt || "A professional friendly Salvadoran banker matching reference model detail, moving naturally, smiling slightly, looking at camera, solid white background, high definition video, starting and ending in the same neutral posture for a perfect seamless seamless loop with smooth matching start and end keyframes, avoiding abrupt transitions.";
+
+      // Ensure the character's language is always strictly Spanish
+      const spanishInstruction = "El personaje del video debe hablar, expresarse o gesticular única y exclusivamente en idioma español (Spanish language dialog/audio/lip-sync). El personaje habla español.";
+      if (!finalPrompt.toLowerCase().includes("español") && !finalPrompt.toLowerCase().includes("spanish")) {
+        finalPrompt = `${finalPrompt}. ${spanishInstruction}`;
+      } else {
+        finalPrompt = `${finalPrompt}. Asegurar que el idioma gesticulado sea siempre español de El Salvador.`;
+      }
 
       const createResponse = await fetch(`${XAI_API_URL}/videos/generations`, {
         method: "POST",

@@ -1530,6 +1530,88 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
     : userBaseImage;
   const currentImageFromSeq = resolveImageUrl(rawImageFromSeq, config, userBaseImage);
 
+  // Crossfade and transition tracking to avoid abrupt transitions between videos
+  const activeSource = (config.video_url && !(currentImageFromSeq.match(/\.(mp4|webm|ogg)$/i) || currentImageFromSeq.includes('VideoAnimadoAvatar')))
+    ? config.video_url
+    : (currentImageFromSeq.match(/\.(mp4|webm|ogg)$/i) || currentImageFromSeq.includes('VideoAnimadoAvatar'))
+    ? currentImageFromSeq
+    : null;
+
+  const [transitionState, setTransitionState] = useState<{
+    prevUrl: string | null;
+    currentUrl: string | null;
+    transitionActive: boolean;
+  }>({
+    prevUrl: null,
+    currentUrl: activeSource || null,
+    transitionActive: false,
+  });
+
+  useEffect(() => {
+    if (activeSource) {
+      if (transitionState.currentUrl && transitionState.currentUrl !== activeSource) {
+        setTransitionState({
+          prevUrl: transitionState.currentUrl,
+          currentUrl: activeSource,
+          transitionActive: false,
+        });
+
+        // Trigger the transition in the next frame to allow the element to render at initial opacity
+        const triggerTimer = setTimeout(() => {
+          setTransitionState(prev => ({
+            ...prev,
+            transitionActive: true
+          }));
+        }, 50);
+
+        // Fully clean transition state after 1.5 seconds transition + safe delay of 100ms
+        const cleanTimer = setTimeout(() => {
+          setTransitionState(prev => ({
+            ...prev,
+            prevUrl: null,
+            transitionActive: false,
+          }));
+        }, 1600);
+
+        return () => {
+          clearTimeout(triggerTimer);
+          clearTimeout(cleanTimer);
+        };
+      } else if (!transitionState.currentUrl) {
+        setTransitionState({
+          prevUrl: null,
+          currentUrl: activeSource,
+          transitionActive: false,
+        });
+      }
+    } else {
+      if (transitionState.currentUrl) {
+        setTransitionState({
+          prevUrl: transitionState.currentUrl,
+          currentUrl: null,
+          transitionActive: false,
+        });
+        
+        const triggerTimer = setTimeout(() => {
+          setTransitionState(prev => ({ ...prev, transitionActive: true }));
+        }, 50);
+
+        const cleanTimer = setTimeout(() => {
+          setTransitionState({ prevUrl: null, currentUrl: null, transitionActive: false });
+        }, 1600);
+
+        return () => {
+          clearTimeout(triggerTimer);
+          clearTimeout(cleanTimer);
+        };
+      }
+    }
+  }, [activeSource]);
+
+  const currentOpacityClass = transitionState.prevUrl
+    ? (transitionState.transitionActive ? "opacity-100" : "opacity-0")
+    : "opacity-100";
+
   // Frame timer for speaker mouth/glow oscillations (loops over precisely 5 photograms for the requested action transition)
   useEffect(() => {
     if (!isSpeaking) {
@@ -1592,6 +1674,24 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
           )}
 
           <div className="w-full h-full rounded-full overflow-hidden flex items-center justify-center relative bg-white">
+            {/* Previous Video Transition Layer for Seamless Crossfading */}
+            {transitionState.prevUrl && (
+              <video
+                src={transitionState.prevUrl}
+                autoPlay
+                loop
+                muted
+                playsInline
+                controls={false}
+                style={{ 
+                  filter: activeFilter,
+                  transform: activeCameraStyle.transform,
+                }}
+                className={`absolute inset-0 w-full h-full object-cover z-30 pointer-events-none transition-opacity duration-[1500ms] ease-in-out ${
+                  transitionState.transitionActive ? "opacity-0" : "opacity-100"
+                }`}
+              />
+            )}
             {/* The photographic face physical layer (Image or Autoplay Video) */}
             {config.video_url && !(currentImageFromSeq.match(/\.(mp4|webm|ogg)$/i) || currentImageFromSeq.includes('VideoAnimadoAvatar')) ? (
               <video
@@ -1613,7 +1713,7 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
                   filter: activeFilter,
                   transform: activeCameraStyle.transform
                 }}
-                className="w-full h-full object-cover transition-all duration-500 ease-out transition-opacity duration-500 opacity-100"
+                className={`w-full h-full object-cover transition-all ease-out transition-opacity duration-[1500ms] ease-in-out ${currentOpacityClass}`}
                 onClick={(e) => {
                   // Direct bypass click on the bubble itself to unmute
                   const video = e.currentTarget;
@@ -1641,7 +1741,7 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
                   filter: activeFilter,
                   transform: activeCameraStyle.transform
                 }}
-                className="w-full h-full object-cover transition-all duration-500 ease-out"
+                className={`w-full h-full object-cover transition-all ease-out transition-opacity duration-[1500ms] ease-in-out ${currentOpacityClass}`}
                 onClick={(e) => {
                   const video = e.currentTarget;
                   video.muted = !video.muted;
@@ -1655,7 +1755,7 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
                   filter: activeFilter,
                   transform: activeCameraStyle.transform
                 }}
-                className="w-full h-full object-cover transition-all duration-500 ease-out"
+                className={`w-full h-full object-cover transition-all ease-out transition-opacity duration-[1500ms] ease-in-out ${currentOpacityClass}`}
                 referrerPolicy="no-referrer"
               />
             )}

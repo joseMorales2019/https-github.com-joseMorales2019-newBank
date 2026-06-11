@@ -186,7 +186,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ 
-        prompt: `Friendly greeting video for ${name}, smiling, waving at camera, warm, professional, high definition.`
+        prompt: `Friendly greeting video for ${name} speaking in Spanish ("Hola ${name}, bienvenido a NewBank"), smiling, waving at camera, warm, professional, high definition.`
       })
     });
     const data = await res.json();
@@ -267,10 +267,11 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
     localStorage.setItem('show_greeting_indicator', 'true');
     window.dispatchEvent(new Event('avatar-config-updated'));
 
+    const finalPrompt = `${instructions}. El personaje del video debe hablar, expresarse o gesticular únicamente en idioma español (Spanish).`;
     const res = await fetch("/api/video-start", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt: instructions })
+      body: JSON.stringify({ prompt: finalPrompt })
     });
     const data = await res.json();
     
