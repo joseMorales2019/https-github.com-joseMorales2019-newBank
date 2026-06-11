@@ -2,7 +2,6 @@ import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { Camera, X, Scan, Check, RefreshCw, Type, ExternalLink, Move, Minimize2 } from 'lucide-react';
 import { createWorker } from 'tesseract.js';
 import { motion, AnimatePresence } from 'motion/react';
-import { NAMES } from './GalaxyGiftAnimation';
 
 interface CameraTextScannerProps {
   onTextFound?: (text: string) => void;
@@ -11,7 +10,7 @@ interface CameraTextScannerProps {
   isHidden?: boolean;
 }
 
-export const CameraTextScanner: React.FC<CameraTextScannerProps> = ({ onClose, onNameDetected, isHidden }) => {
+export const CameraTextScanner: React.FC<CameraTextScannerProps> = ({ onTextFound, onClose, onNameDetected, isHidden }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pipCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -220,6 +219,7 @@ export const CameraTextScanner: React.FC<CameraTextScannerProps> = ({ onClose, o
       
       const { data: { text } } = await worker.recognize(inputData);
       setRecognizedText(text);
+      if (onTextFound) onTextFound(text);
       
       // Auto-detect names from the recognized text
       const fullTextCleaned = text.replace(/\s+/g, ' ').trim();
@@ -230,7 +230,7 @@ export const CameraTextScanner: React.FC<CameraTextScannerProps> = ({ onClose, o
       const normalizedLowerText = normalizeAccents(lowerText);
       
       // Robust detection of "se ha unido" with flexibility for OCR errors
-      const joinRegex = /(se\s*ha\s*unido|se\s*ha\s*unid|ha\s*unido|ha\s*unid|se\s*ha\s*un|se\s*ha)/i;
+      const joinRegex = /(se\s*ha\s*unid[aoe]|se\s*ha\s*unid|ha\s*unid[aoe]|ha\s*unid|se\s*ha\s*un|se\s*ha|se\s*ha\s*undo)/i;
       const joinMatch = normalizedLowerText.match(joinRegex);
       const isJoining = !!joinMatch;
       const joinedIndex = joinMatch?.index ?? -1;
@@ -246,17 +246,7 @@ export const CameraTextScanner: React.FC<CameraTextScannerProps> = ({ onClose, o
         if (words.length > 0) textToAnalyze = words[0];
       }
 
-      let foundName = NAMES.find(name => {
-        const normalize = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z\s]/g, '').trim();
-        const normalizedName = normalize(name);
-        const normalizedAnalyze = normalize(textToAnalyze);
-
-        if (!normalizedAnalyze || normalizedAnalyze.length < 3) return false;
-        
-        return normalizedAnalyze.includes(normalizedName) || 
-               normalizedName.includes(normalizedAnalyze) ||
-               (normalizedAnalyze.split(' ').some(word => word.length > 3 && normalizedName.includes(word)));
-      });
+      let foundName = (/9999/i.test(textToAnalyze) ? "9999" : null);
 
       // Fallback: Use raw text before phrase, but capitalize it nicely
       const capitalize = (s: string) => s.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { SmartAvatarBubble } from './AvatarSystem';
+import { SmartAvatarBubble, getStoredConfig } from './AvatarSystem';
 
 interface InteractiveDialogueProps {
   isOpen: boolean;
@@ -37,6 +37,7 @@ export const InteractiveDialogue: React.FC<InteractiveDialogueProps> = ({
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [activeScenario, setActiveScenario] = useState<'greeting' | 'interaction' | 'scanner'>('interaction');
   const [currentSubtitle, setCurrentSubtitle] = useState('');
+  const [ttsMode, setTtsMode] = useState<'ai' | 'device'>('ai');
   
   // Audio state for high-fidelity mouth/extremities sync
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -94,8 +95,21 @@ export const InteractiveDialogue: React.FC<InteractiveDialogueProps> = ({
   // Welcome message when dialogue opens
   useEffect(() => {
     if (isOpen && detectedUser) {
+      // CLEAR any background text reading immediately when avatar appears
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+
       setActiveScenario('greeting');
       const isDefaulter = detectedUser.isDefaulter ?? false;
+      const config = getStoredConfig();
+      
+      // If there's a video running, skip the automatic textual greeting to avoid overlapping sounds 
+      // or "background reading" that distracts from the video.
+      if (config.video_url) {
+        console.log("Video active, skipping automatic text greeting to avoid distraction.");
+        return;
+      }
       
       let welcomeText = `¡Hola, ${detectedUser.name}! Qué gusto saludarte de manera personal. Te habla el asesor virtual de NewBank AI. Me encantaría conocerte de forma más cercana y humana. ¿Desde qué bello departamento de El Salvador, o de qué parte del mundo nos estás sintonizando y viendo hoy?`;
       
@@ -157,18 +171,18 @@ export const InteractiveDialogue: React.FC<InteractiveDialogueProps> = ({
             silenceCountRef.current += 1;
             console.log(`Silence count incremented: ${silenceCountRef.current}`);
             
-            if (silenceCountRef.current >= 2) {
-              const farewell = "Parece que estás un poco ocupado por el momento. Regresaré al modo de escaneo automático en pantalla para buscar nuevos perfiles y saludarlos. ¡Que tengas un excelente día, nos escuchamos pronto!";
-              speakText(farewell);
-              setTimeout(() => {
-                if (isOpenRef.current) {
-                  onClose();
-                }
-              }, 6000);
+            if (silenceCountRef.current >= 4) {
+              // Wait quietly after multiple silences rather than closing
               return;
-            } else {
-              // Soft poke for one more chance, and then restart listening
-              const pokeText = "¿Sigues por ahí? Me encantaría platicar contigo y saber de dónde nos ves o si estás interesado en algún producto de la pantalla.";
+            } else if (silenceCountRef.current === 2) {
+              const waitText = "Parece que estás un poco ocupado por el momento. Me quedaré por aquí en la pantalla para cuando desees conversar. Para cerrarme, solo arrástrame hacia el borde izquierdo de la pantalla.";
+              speakText(waitText);
+              return;
+            } else if (silenceCountRef.current === 1 || silenceCountRef.current === 3) {
+              // Soft poke
+              const pokeText = silenceCountRef.current === 1 
+                ? "¿Sigues por ahí? Me encantaría platicar contigo y saber de dónde nos ves o si estás interesado en algún producto de la pantalla."
+                : "Recuerda que si necesitas algo o quieres pedir información de algún producto, estoy a las órdenes. Puedes cerrarme arrastrándome a la izquierda.";
               speakText(pokeText);
               return;
             }
@@ -247,6 +261,8 @@ export const InteractiveDialogue: React.FC<InteractiveDialogueProps> = ({
         throw new Error("No audio payload returned from TTS endpoint");
       }
 
+      setTtsMode('ai');
+
       if (!audioCtxRef.current) {
         audioCtxRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
       }
@@ -304,6 +320,7 @@ export const InteractiveDialogue: React.FC<InteractiveDialogueProps> = ({
 
     } catch (err) {
       console.warn("AI Speech Synthesis failed, falling back to local fallback voice:", err);
+      setTtsMode('device');
       
       // Native custom speaking fallback
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -400,7 +417,7 @@ export const InteractiveDialogue: React.FC<InteractiveDialogueProps> = ({
       });
       if (response.ok) {
         const data = await response.json();
-        const reply = data.reply;
+        let reply = data.reply;
         
         // Append history for multi-turn conversational context
         conversationHistoryRef.current.push({ role: 'user', text: userMsg });
@@ -416,11 +433,9 @@ export const InteractiveDialogue: React.FC<InteractiveDialogueProps> = ({
         speakText(reply);
 
         if (isFarewell) {
-          setTimeout(() => {
-            if (isOpenRef.current) {
-              onClose();
-            }
-          }, 6000);
+          reply = `¡Muchas gracias! Para cerrar esta conversación, por favor arrástrame hacia el borde izquierdo de la pantalla.`;
+          speakText(reply);
+          return;
         }
         return;
       }
@@ -472,13 +487,8 @@ export const InteractiveDialogue: React.FC<InteractiveDialogueProps> = ({
 
     // Determine the response based on the combination of flags for conversational flow
     if (isFarewell) {
-      reply = `¡Muchas gracias a ti por platicar conmigo, ${detectedUser.name}! Ha sido un verdadero honor conocerte y saber sobre ti. Recuerda que en NewBank AI estamos para servirle a la gente de forma muy cálida. ¡Un saludo afectuoso y hasta pronto!`;
+      reply = `¡Muchas gracias a ti por platicar conmigo, ${detectedUser.name}! Ha sido un verdadero honor conocerte. Para despedirme, por favor arrástrame hacia el borde izquierdo de la pantalla.`;
       speakText(reply);
-      setTimeout(() => {
-        if (isOpenRef.current) {
-          onClose();
-        }
-      }, 5000);
       return;
     }
 
@@ -596,84 +606,26 @@ export const InteractiveDialogue: React.FC<InteractiveDialogueProps> = ({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+      <div className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none">
         <motion.div
-          initial={{ opacity: 0, scale: 0.9, y: 50 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.9, y: 50 }}
-          className="bg-white/95 backdrop-blur-md rounded-[2.5rem] border border-slate-100 shadow-[0_20px_50px_rgba(0,0,0,0.15)] w-full max-w-lg overflow-hidden flex flex-col p-6 md:p-8"
+           drag
+           onDragEnd={(event, info) => {
+             // Si se arrastra significativamente hacia la izquierda, cerrar (gesto de despedida)
+             if (info.offset.x < -150) {
+               onClose();
+             }
+           }}
+           initial={{ opacity: 0, scale: 0.8, y: 50 }}
+           animate={{ opacity: 1, scale: 1, y: 0 }}
+           exit={{ opacity: 0, scale: 0.8, y: 50, x: -500 }}
+           className="pointer-events-auto"
         >
-          {/* Header section with user indicators */}
-          <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-            <div className="flex items-center gap-3">
-              <div className="w-2.5 h-2.5 rounded-full bg-green-500 animate-pulse"></div>
-              <div>
-                <h4 className="font-black text-slate-800 text-sm uppercase tracking-tight">Asesor Virtual NewBank AI</h4>
-                <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
-                  {detectedUser.isDefaulter ? "Atención Personalizada Especial" : "Cliente Conectado Activo"}
-                </p>
-              </div>
-            </div>
-            
-            <button
-              onClick={onClose}
-              className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 font-bold transition flex items-center justify-center hover:rotate-90 duration-300 text-xs"
-              title="Cerrar diálogo"
-            >
-              ✕
-            </button>
-          </div>
-
-          {/* Interactive visual body */}
-          <div className="flex flex-col sm:flex-row items-center gap-6 py-6 border-b border-slate-100">
-            {/* Visual smart avatar with animations and live amplitude levels */}
-            <div className="flex-shrink-0">
-              <SmartAvatarBubble
-                detectedUser={detectedUser}
-                scenario={activeScenario}
-                isSpeaking={isSpeaking}
-                audioLevel={audioLevel}
-              />
-            </div>
-
-            {/* Subtitles & Captions reader */}
-            <div className="flex-grow text-center sm:text-left space-y-2.5 w-full">
-              <span className="text-[9px] font-black uppercase text-blue-600 tracking-wider">Traductor & Transcripción</span>
-              <div className="min-h-[90px] bg-slate-50/70 p-4 rounded-2xl border border-slate-100/50 flex items-center justify-center text-center">
-                <p className="text-slate-700 text-xs md:text-sm font-semibold leading-relaxed italic">
-                  "{currentSubtitle || 'Iniciando conversación cálida...'}"
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Micro visualizer and actions */}
-          <div className="pt-4 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex gap-1 items-center h-5">
-                {isListening ? (
-                  <>
-                    <span className="w-1 bg-blue-500 h-3 rounded-full animate-bounce"></span>
-                    <span className="w-1 bg-blue-400 h-4.5 rounded-full animate-bounce delay-75"></span>
-                    <span className="w-1 bg-blue-500 h-2.5 rounded-full animate-bounce delay-150"></span>
-                    <span className="text-[9px] font-black text-blue-600 uppercase tracking-widest ml-1 animate-pulse">Te escucho...</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
-                    <span className="text-[8px] font-bold text-slate-400 uppercase tracking-widest">Espera</span>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <button
-              onClick={onClose}
-              className="px-5 py-2.5 bg-slate-900 hover:bg-black text-white rounded-full text-[10px] font-black uppercase tracking-widest transition-all duration-300 transform active:scale-95 shadow-md"
-            >
-              Cerrar Diálogo
-            </button>
-          </div>
+          <SmartAvatarBubble
+            detectedUser={detectedUser}
+            scenario={activeScenario}
+            isSpeaking={isSpeaking}
+            audioLevel={audioLevel}
+          />
         </motion.div>
       </div>
     </AnimatePresence>

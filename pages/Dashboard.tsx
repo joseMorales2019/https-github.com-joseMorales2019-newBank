@@ -3,10 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../supabase';
 import { motion, AnimatePresence } from 'motion/react';
 import html2canvas from 'html2canvas';
-import { GalaxyGiftAnimation } from '../components/GalaxyGiftAnimation';
 import { CameraTextScanner } from '../components/CameraTextScanner';
 import { InteractiveDialogue } from '../components/InteractiveDialogue';
-import { AdminAvatarPanel } from '../components/AvatarSystem';
+import { AdminAvatarPanel, getStoredConfig, saveStoredConfig } from '../components/AvatarSystem';
 
 const extractWompiUrl = (input: string) => {
   if (!input) return '';
@@ -143,7 +142,6 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
   const [showLoginBanner, setShowLoginBanner] = useState(false);
   const [showHelpBanner, setShowHelpBanner] = useState(false);
   const [showSectionInfo, setShowSectionInfo] = useState(true);
-  const [showGalaxyAnimation, setShowGalaxyAnimation] = useState(false);
   const [isAdminButtonHidden, setIsAdminButtonHidden] = useState(false);
   const [showWompi, setShowWompi] = useState(() => {
     const saved = localStorage.getItem('newbank_show_wompi');
@@ -152,6 +150,221 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
   const [showTextScanner, setShowTextScanner] = useState(false);
   const [detectedName, setDetectedName] = useState<string | undefined>(undefined);
   const [activeDialogueUser, setActiveDialogueUser] = useState<any>(null);
+  const lastTriggerTimeRef = useRef<number>(Date.now());
+  const [lastScannedText, setLastScannedText] = useState("");
+  const [showGreetingIndicator, setShowGreetingIndicator] = useState(false);
+
+  const generateGreetingVideo = async (name: string) => {
+    console.log("generateGreetingVideo called for:", name);
+    
+    // Check if greeting exists in DB (skip for 9999 to force regeneration)
+    if (name !== "9999") {
+      try {
+        const resCheck = await fetch(`/api/greeting-video/${encodeURIComponent(name)}`);
+        const dataCheck = await resCheck.json();
+        console.log("Greeting check in DB result:", dataCheck);
+        if (dataCheck.exists) {
+          const url = dataCheck.video_url;
+          const config = getStoredConfig();
+          const newConfig = { ...config, video_url: url };
+          saveStoredConfig(newConfig);
+          window.dispatchEvent(new Event('avatar-config-updated'));
+          return;
+        }
+      } catch (e) {
+        console.error("Error checking greeting video:", e);
+      }
+    }
+
+    setShowGreetingIndicator(true); // Signal to AvatarSystem to show indicator
+    localStorage.setItem('show_greeting_indicator', 'true');
+    window.dispatchEvent(new Event('avatar-config-updated')); // Sync indicator state
+
+    // Call the API endpoint directly
+    console.log("Calling /api/video-start for:", name);
+    const res = await fetch("/api/video-start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ 
+        prompt: `Friendly greeting video for ${name}, smiling, waving at camera, warm, professional, high definition.`
+      })
+    });
+    const data = await res.json();
+    console.log("API response from /api/video-start:", data);
+    
+    if (data.success) {
+      const poll = async () => {
+        console.log("Polling /api/video-status for id:", data.id);
+        const sRes = await fetch(`/api/video-status/${data.id}?username=${encodeURIComponent(name)}`);
+        const sData = await sRes.json();
+        console.log("Poll status:", sData.status);
+        if (sData.status === "completed") {
+          const url = sData.video_url;
+          setShowGreetingIndicator(false);
+          localStorage.setItem('show_greeting_indicator', 'false');
+
+          const config = getStoredConfig();
+          const newConfig = { ...config, video_url: url };
+          saveStoredConfig(newConfig);
+          window.dispatchEvent(new Event('avatar-config-updated'));
+        } else {
+          setTimeout(poll, 3000);
+        }
+      };
+      poll();
+    } else {
+      console.error("Failed to start video generation");
+      setShowGreetingIndicator(false);
+      localStorage.setItem('show_greeting_indicator', 'false');
+    }
+  };
+
+  const handleUserDetected = (name: string) => {
+    const matchedNode = nodes.find(node => {
+      const normalize = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+      const scannedNorm = normalize(name);
+      const nodeFullNorm = normalize(node.fullName);
+      const nodeFirstNorm = normalize(node.name);
+      return scannedNorm.includes(nodeFirstNorm) || nodeFullNorm.includes(scannedNorm) || scannedNorm.includes(nodeFullNorm);
+    });
+
+    if (matchedNode) {
+      setActiveDialogueUser({
+        id: matchedNode.id,
+        name: matchedNode.name,
+        fullName: matchedNode.fullName,
+        score: matchedNode.score,
+        isVerified: matchedNode.isVerified,
+        isDefaulter: matchedNode.isDefaulter,
+        image: matchedNode.image
+      });
+    } else {
+      setActiveDialogueUser({
+        name: name.trim().split(' ')[0],
+        fullName: name,
+        score: 150,
+        isVerified: false,
+        isDefaulter: false
+      });
+    }
+    setDetectedName(undefined);
+  };
+
+  const generateEffectVideo = async (instructions: string) => {
+    console.log("generateEffectVideo called for:", instructions);
+    // Check if effect already exists in cache
+    const existingEffects = JSON.parse(localStorage.getItem('effect_videos') || '{}');
+    if (existingEffects[instructions]) {
+      const url = existingEffects[instructions];
+      const config = getStoredConfig();
+      const newConfig = { ...config, video_url: url };
+      saveStoredConfig(newConfig);
+      window.dispatchEvent(new Event('avatar-config-updated'));
+      return;
+    }
+
+    setShowGreetingIndicator(true);
+    localStorage.setItem('show_greeting_indicator', 'true');
+    window.dispatchEvent(new Event('avatar-config-updated'));
+
+    const res = await fetch("/api/video-start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt: instructions })
+    });
+    const data = await res.json();
+    
+    if (data.success) {
+      const poll = async () => {
+        const sRes = await fetch(`/api/video-status/${data.id}?username=${encodeURIComponent("effect_" + instructions)}`);
+        const sData = await sRes.json();
+        if (sData.status === "completed") {
+          const url = sData.video_url;
+          setShowGreetingIndicator(false);
+          localStorage.setItem('show_greeting_indicator', 'false');
+          
+          const newEffects = { ...existingEffects, [instructions]: url };
+          localStorage.setItem('effect_videos', JSON.stringify(newEffects));
+
+          const config = getStoredConfig();
+          const newConfig = { ...config, video_url: url };
+          saveStoredConfig(newConfig);
+          window.dispatchEvent(new Event('avatar-config-updated'));
+        } else {
+          setTimeout(poll, 3000);
+        }
+      };
+      poll();
+    } else {
+      setShowGreetingIndicator(false);
+      localStorage.setItem('show_greeting_indicator', 'false');
+    }
+  };
+
+  // Helper function to start an idle cycle
+  const startIdleCycle = () => {
+    const config = getStoredConfig();
+    const idleVideos = config.is_tiktoker_mode_enabled
+      ? Object.entries(config.video_settings || {})
+      : Object.entries(config.video_settings || {})
+          .filter(([_, settings]) => settings.is_idle === true);
+
+    if (idleVideos.length > 0) {
+      if (localStorage.getItem('show_greeting_indicator') === 'true') return;
+      const currentVideoName = config.video_url?.split('/').pop() || "";
+      
+      // Try to pick a different video to prevent stalling if possible
+      let eligibleVideos = idleVideos;
+      if (idleVideos.length > 1) {
+        eligibleVideos = idleVideos.filter(([name]) => name !== currentVideoName);
+      }
+
+      let selectedIdle = "";
+      if (config.is_tiktoker_mode_enabled) {
+        const pool: string[] = [];
+        eligibleVideos.forEach(([name, settings]) => {
+          const weight = settings.tiktoker_priority ? 5 : 1;
+          for (let i = 0; i < weight; i++) pool.push(name);
+        });
+        selectedIdle = pool[Math.floor(Math.random() * pool.length)] || idleVideos[0][0]; // Fallback to first if pool empty
+      } else {
+        const idleNames = eligibleVideos.map(([name]) => name);
+        selectedIdle = idleNames[Math.floor(Math.random() * idleNames.length)] || idleVideos[0][0]; // Fallback to first
+      }
+
+      console.log(`Starting idle cycle (${config.is_tiktoker_mode_enabled ? 'TikToker' : 'Normal'}): ${selectedIdle}`);
+      const videoUrl = `https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newbankVideoAnimadoAvatar/${selectedIdle}`;
+      
+      // Force update by including timestamp or just forcing a config change
+      const newConfig = { ...config, video_url: videoUrl };
+      saveStoredConfig(newConfig);
+      window.dispatchEvent(new Event('avatar-config-updated'));
+      lastTriggerTimeRef.current = Date.now();
+    }
+  };
+
+  // Handle sequential playback of idle videos or fallback for continuous interaction
+  useEffect(() => {
+    const handleVideoEnded = (e: any) => {
+      // Always try to start idle cycle after a video ends, ensuring continuity
+      startIdleCycle();
+    };
+
+    window.addEventListener('avatar-video-ended', handleVideoEnded);
+    return () => window.removeEventListener('avatar-video-ended', handleVideoEnded);
+  }, []);
+
+  // Background idle check to start cycle if nothing happens for 15s
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const now = Date.now();
+      if (now - lastTriggerTimeRef.current > 15000) {
+        startIdleCycle();
+        lastTriggerTimeRef.current = now;
+      }
+    }, 5000);
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     const handleStorageChange = () => {
@@ -161,6 +374,20 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
     window.addEventListener('storage', handleStorageChange);
     return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
+
+  useEffect(() => {
+    const handleOpenDialogue = () => {
+      setActiveDialogueUser({
+        name: user?.full_name?.split(' ')[0] || 'Cliente',
+        fullName: user?.full_name || 'Cliente Conectado Activo',
+        score: user?.reliability_score || 100,
+        isVerified: true,
+        isDefaulter: false
+      });
+    };
+    window.addEventListener('open-avatar-dialogue', handleOpenDialogue);
+    return () => window.removeEventListener('open-avatar-dialogue', handleOpenDialogue);
+  }, [user]);
 
   // Animation state
   const [isPlaying, setIsPlaying] = useState(false);
@@ -640,43 +867,6 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
 
   return (
     <>
-      <GalaxyGiftAnimation 
-        isVisible={showGalaxyAnimation} 
-        onComplete={() => {
-          setShowGalaxyAnimation(false);
-          if (detectedName) {
-            const matchedNode = nodes.find(node => {
-              const normalize = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
-              const scannedNorm = normalize(detectedName);
-              const nodeFullNorm = normalize(node.fullName);
-              const nodeFirstNorm = normalize(node.name);
-              return scannedNorm.includes(nodeFirstNorm) || nodeFullNorm.includes(scannedNorm) || scannedNorm.includes(nodeFullNorm);
-            });
-            if (matchedNode) {
-              setActiveDialogueUser({
-                id: matchedNode.id,
-                name: matchedNode.name,
-                fullName: matchedNode.fullName,
-                score: matchedNode.score,
-                isVerified: matchedNode.isVerified,
-                isDefaulter: matchedNode.isDefaulter,
-                image: matchedNode.image
-              });
-            } else {
-              setActiveDialogueUser({
-                name: detectedName.trim().split(' ')[0],
-                fullName: detectedName,
-                score: 150,
-                isVerified: false,
-                isDefaulter: false
-              });
-            }
-          }
-          setDetectedName(undefined);
-        }} 
-        targetName={detectedName}
-      />
-
       <InteractiveDialogue 
         isOpen={activeDialogueUser !== null} 
         onClose={() => setActiveDialogueUser(null)} 
@@ -690,10 +880,43 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
         {showTextScanner && (
           <CameraTextScanner 
             onClose={() => setShowTextScanner(false)} 
-            isHidden={showGalaxyAnimation}
+            isHidden={activeDialogueUser !== null}
+            onTextFound={(text) => {
+              const config = getStoredConfig();
+              const now = Date.now();
+              let triggerMatched = false;
+
+              if (config.video_triggers) {
+                const lowerText = text.toLowerCase();
+                for (const [videoName, triggers] of Object.entries(config.video_triggers)) {
+                  if (!triggers) continue;
+                  const triggerList = triggers.split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
+                  const matchedTrigger = triggerList.find(t => lowerText.includes(t));
+                  if (matchedTrigger) {
+                    console.log(`Video trigger found: ${matchedTrigger} -> ${videoName}`);
+                    const videoUrl = `https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newbankVideoAnimadoAvatar/${videoName}`;
+                    
+                    // Only update if it's a different video or it's been a while
+                    if (config.video_url !== videoUrl) {
+                      const newConfig = { ...config, video_url: videoUrl };
+                      saveStoredConfig(newConfig);
+                      window.dispatchEvent(new Event('avatar-config-updated'));
+                    }
+                    
+                    lastTriggerTimeRef.current = now;
+                    triggerMatched = true;
+                    break; 
+                  }
+                }
+              }
+            }}
             onNameDetected={(name, isJoining) => {
+              console.log("Scanner onNameDetected triggered:", { name, isJoining });
               const isAssistantSpeaking = typeof window !== 'undefined' && window.speechSynthesis && window.speechSynthesis.speaking;
-              if (!showGalaxyAnimation && activeDialogueUser === null && !isAssistantSpeaking) {
+              const canTrigger = (activeDialogueUser === null || name === "9999") && !isAssistantSpeaking;
+              
+              if (canTrigger) {
+                console.log("Proceeding with detection for:", name);
                 // Filtramos para saludar únicamente a perfiles verificados (color verde)
                 // O si el texto indica que se ha unido ("automáticamente")
                 const matchedNode = nodes.find(node => {
@@ -710,14 +933,61 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
                   return nameMatches && (node.isVerified || isJoining);
                 });
 
-                if (matchedNode) {
-                  setDetectedName(matchedNode.fullName); // Usamos el nombre exacto de la base de datos
-                  setShowGalaxyAnimation(true);
-                } else if (isJoining && name) {
-                  // Si no hay nodo pero detectamos "se ha unido", saludamos igual con el nombre detectado
-                  setDetectedName(name); 
-                  setShowGalaxyAnimation(true);
+                // Verificación de cache para economía de recursos
+                const greetedUsers = JSON.parse(localStorage.getItem('greeted_users') || '[]');
+                
+                const normalize = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+                const normalizedName = normalize(name);
+                
+                let detectedNameOnly = name;
+                // Detectar variaciones como "se ha unido", "se ha undo", etc.
+                if (/se ha (unid[aoe]|undo)/i.test(normalizedName) || /se ha unido/i.test(normalizedName)) {
+                  detectedNameOnly = name.replace(/se ha (unid[aoe]|undo|unido)/i, '').trim();
                 }
+                
+                console.log(`Detected: "${name}", processing as: "${detectedNameOnly}" (normalized: "${normalizedName}")`);
+                if (greetedUsers.includes(detectedNameOnly) && detectedNameOnly !== "9999") {
+                  console.log(`User ${detectedNameOnly} already greeted, skipping.`);
+                  return;
+                }
+
+                if (matchedNode) {
+                  console.log("Matched database node:", matchedNode.fullName);
+                  setDetectedName(matchedNode.fullName); // Usamos el nombre exacto de la base de datos
+                  handleUserDetected(matchedNode.fullName);
+                  localStorage.setItem('greeted_users', JSON.stringify([...greetedUsers.slice(-50), detectedNameOnly]));
+                  generateGreetingVideo(matchedNode.fullName); // <--- Added to ensure videos for DB nodes too
+                } else if (name && (isJoining || /se ha (unido|undo)/i.test(name))) {
+                  console.log("Triggering greeting for joining user:", detectedNameOnly);
+                  // Si no hay nodo pero detectamos "se ha unido" o el formato "nombre se ha unido", saludamos igual con el nombre detectado
+                  setDetectedName(detectedNameOnly); 
+                  handleUserDetected(detectedNameOnly);
+                  localStorage.setItem('greeted_users', JSON.stringify([...greetedUsers.slice(-50), detectedNameOnly]));
+                  generateGreetingVideo(detectedNameOnly);
+                } else if (/efecto:(.+)/i.test(name)) {
+                  console.log("Triggering effect for:", name);
+                  // Si detectamos efecto, saludamos igual con las instrucciones
+                  const instructions = name.match(/efecto:(.+)/i)[1].trim();
+                  setDetectedName("Efecto"); 
+                  localStorage.setItem('greeted_users', JSON.stringify([...greetedUsers.slice(-50), "effect_" + instructions]));
+                  generateEffectVideo(instructions);
+                } else if (/corazon/i.test(name)) {
+                  console.log("Triggering heart effect");
+                  // Si detectamos corazon, crear efecto corazones
+                  const heartInstructions = "hearts flying upwards animation, 3d, vibrant, tiktok live style";
+                  setDetectedName("Corazon");
+                  generateEffectVideo(heartInstructions);
+                } else if (/9999/i.test(name)) {
+                  console.log("Triggering 9999 override generation");
+                  // Si detectamos 9999, crear saludo
+                  setDetectedName("9999");
+                  handleUserDetected("9999");
+                  generateGreetingVideo("9999");
+                } else {
+                  console.log("No specific trigger matched for:", name);
+                }
+              } else {
+                console.log("Detection blocked by state:", { hasActiveDialogue: activeDialogueUser !== null, isAssistantSpeaking });
               }
             }}
           />
@@ -844,46 +1114,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
       )}
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-24 pb-32">
-        {/* Botón de Regalo Galaxia para Administradores - Reposicionado para ocultarse a la derecha */}
-        {(user?.is_admin || user?.profile_type === 'admin') && (
-          <>
-            {/* Area de activación en el borde derecho */}
-            {isAdminButtonHidden && (
-              <div 
-                onMouseEnter={() => setIsAdminButtonHidden(false)}
-                onTouchStart={() => setIsAdminButtonHidden(false)}
-                className="fixed right-0 top-1/2 -translate-y-1/2 w-4 h-32 z-[9998] cursor-pointer group flex items-center justify-end"
-              >
-                <div className="w-1.5 h-16 bg-indigo-500/30 rounded-l-full group-hover:bg-indigo-500/60 transition-all blur-[1px]" />
-              </div>
-            )}
 
-            <motion.div 
-              initial={false}
-              animate={{ 
-                x: isAdminButtonHidden ? 'calc(100% - 10px)' : 0,
-                opacity: isAdminButtonHidden ? 0.3 : 1,
-                scale: isAdminButtonHidden ? 0.8 : 1
-              }}
-              transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-              drag={!isAdminButtonHidden}
-              dragConstraints={{ left: -300, right: 300, top: -200, bottom: 400 }}
-              className="fixed right-6 bottom-32 z-50 pointer-events-auto"
-            >
-              <button 
-                onClick={() => {
-                  setShowGalaxyAnimation(true);
-                  setIsAdminButtonHidden(true);
-                }}
-                className="px-6 py-3 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white rounded-2xl font-black uppercase text-[10px] tracking-[0.2em] shadow-xl hover:shadow-indigo-500/40 transition-all hover:scale-105 active:scale-95 flex items-center gap-3 border border-white/20 cursor-grab active:cursor-grabbing"
-              >
-                <span className="text-lg">🌌</span>
-                {isAdminButtonHidden ? "" : "ENVIAR REGALO GALAXIA (Modo Admin)"}
-                {!isAdminButtonHidden && <span className="animate-pulse bg-white/20 px-2 py-0.5 rounded text-[8px]">Tiktok Style</span>}
-              </button>
-            </motion.div>
-          </>
-        )}
 
         <div className="relative text-center mb-16 py-12">
           {/* Banner de productos dinámico de fondo */}

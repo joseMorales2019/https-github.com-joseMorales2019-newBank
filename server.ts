@@ -10,17 +10,25 @@ import xss from "xss";
 
 import nodemailer from "nodemailer";
 import { GoogleGenAI } from "@google/genai";
+import { createClient } from "@supabase/supabase-js";
 
 async function startServer() {
   const app = express();
   
+  // Fix for express-rate-limit validation error: trust proxy must be configured
+  app.set('trust proxy', 1);
+  
   // Security Middlewares
   app.use(helmet({
-    contentSecurityPolicy: false, // Disable CSP for development/preview compatibility
-    crossOriginEmbedderPolicy: false
+    contentSecurityPolicy: false,
+    crossOriginEmbedderPolicy: false,
+    crossOriginOpenerPolicy: false,
+    crossOriginResourcePolicy: false,
+    xFrameOptions: false,
   }));
   app.use(cors());
-  app.use(express.json({ limit: '10kb' })); // Limit body size
+  app.use(express.json({ limit: '50mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '50mb' }));
   
   // Custom XSS Protection Middleware for Express 5
   const xssMiddleware = (req: express.Request, res: express.Response, next: express.NextFunction) => {
@@ -66,9 +74,10 @@ async function startServer() {
 
   // Rate Limiting
   const limiter = rateLimit({
-    windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 100, // Limit each IP to 100 requests per windowMs
-    message: "Too many requests from this IP, please try again after 15 minutes"
+    windowMs: 15 * 60 * 1000,
+    max: 100,
+    message: "Too many requests from this IP, please try again after 15 minutes",
+    validate: false
   });
   app.use("/api/", limiter);
 
@@ -85,6 +94,357 @@ async function startServer() {
   // API routes
   app.get("/api/health", (req, res) => {
     res.json({ status: "ok" });
+  });
+
+  // ========================================
+  // XAI GROK IMAGINE VIDEO API INTENT
+  // ========================================
+  const XAI_API_URL = "https://api.x.ai/v1";
+
+  // Supabase connection client specifically for backend Storage uploads (Requirement 1 fallback)
+  const supabaseUrl = "https://stqthrzbvuqcavtsonba.supabase.co";
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "sb_publishable_wCWbStazCktCFs1_RPAHuA_uQeg3CD5";
+  const supabaseAdmin = createClient(supabaseUrl, supabaseKey);
+
+  const uploadVideoToSupabase = async (videoUrlOrBuffer: string | Buffer, file_name?: string): Promise<string> => {
+    try {
+      let buffer: Buffer;
+      if (typeof videoUrlOrBuffer === "string" && videoUrlOrBuffer.startsWith("http")) {
+        console.log(`📥 Descargando video generado por Grok para guardado automático en Supabase: ${videoUrlOrBuffer}`);
+        const response = await fetch(videoUrlOrBuffer);
+        if (!response.ok) {
+          throw new Error(`Falla al descargar archivo temporal de video de Grok: ${response.statusText}`);
+        }
+        const arrayBuffer = await response.arrayBuffer();
+        buffer = Buffer.from(arrayBuffer);
+      } else if (typeof videoUrlOrBuffer === "string") {
+        return videoUrlOrBuffer;
+      } else {
+        buffer = videoUrlOrBuffer;
+      }
+
+      const fileName = file_name || `avatar-video-${Date.now()}.mp4`;
+      console.log(`📡 Subiendo ${buffer.length} bytes de video a Supabase Storage bucket 'newbankVideoAnimadoAvatar' como ${fileName}...`);
+
+      const { data, error } = await supabaseAdmin.storage
+        .from('newbankVideoAnimadoAvatar')
+        .upload(fileName, buffer, {
+          contentType: 'video/mp4',
+          upsert: true
+        });
+
+      if (error) {
+        console.warn("⚠️ Error con SDK supabase, intentando subir mediante API REST directo para máxima resiliencia...", error);
+        const restRes = await fetch(`${supabaseUrl}/storage/v1/object/newbankVideoAnimadoAvatar/${fileName}`, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${supabaseKey}`,
+            "Content-Type": "video/mp4",
+            "x-upsert": "true"
+          },
+          body: buffer
+        });
+
+        if (!restRes.ok) {
+          console.error("❌ Falló de igual manera la subida directa por REST API:", await restRes.text());
+          throw error;
+        }
+      }
+
+      const savedUrl = `${supabaseUrl}/storage/v1/object/public/newbankVideoAnimadoAvatar/${fileName}`;
+      console.log(`✅ [Éxito] Video guardado automáticamente en: ${savedUrl}`);
+      return savedUrl;
+    } catch (err: any) {
+      console.error("❌ Error en guardado de video a Supabase:", err);
+      return typeof videoUrlOrBuffer === "string" ? videoUrlOrBuffer : "";
+    }
+  };
+
+  const handleVideoGeneration = async (req: express.Request, res: express.Response) => {
+    console.log("🎬 ENTRÓ A /video - Grok Imagine Video");
+    try {
+      const { imageUrl, prompt, duration } = req.body;
+      const finalImg = imageUrl || "https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newbankAvatarImagen/modelo%20final.png";
+      const key = process.env.XAI_API_KEY;
+
+      if (!key) {
+        console.log("⚠️ XAI_API_KEY no encontrada. Iniciando simulación de video de avatar con Grok.");
+        await new Promise(resolve => setTimeout(resolve, 3500));
+        const mockVideoUrl = "https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newbankVideoAnimadoAvatar/avatar-default-loop.mp4";
+        return res.json({
+          ok: true,
+          provider: "xAI Grok Imagine (Simulation)",
+          videoUrl: mockVideoUrl,
+          isMock: true,
+          message: "Modo simulación Grok (grok-imagine-video) activado. No se detectó XAI_API_KEY."
+        });
+      }
+
+      const finalPrompt = prompt || "A professional friendly Salvadoran banker matching reference model detail, moving naturally, smiling slightly, looking at camera, solid white background, high definition video, starting and ending in the same neutral posture for a perfect seamless seamless loop with smooth matching start and end keyframes, avoiding abrupt transitions.";
+      console.log(`📡 Enviando petición a Grok con la imagen: ${finalImg}`);
+
+      const createResponse = await fetch(`${XAI_API_URL}/videos/generations`, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${key}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          model: "grok-imagine-video",
+          prompt: finalPrompt,
+          image: {
+            url: finalImg
+          },
+          duration: duration || 5
+        })
+      });
+
+      if (!createResponse.ok) {
+        const errText = await createResponse.text();
+        throw new Error(`xAI Grok API error: ${createResponse.status} - ${errText}`);
+      }
+
+      const createData = (await createResponse.json()) as any;
+      const requestId = createData.request_id;
+      if (!requestId) {
+        throw new Error("No se recibió request_id de la API de xAI.");
+      }
+
+      console.log(`🎥 Grok Task de video iniciada con ID: ${requestId}`);
+
+      let completed = false;
+      let failed = false;
+      let videoUrl: string | null = null;
+      let attempts = 0;
+      const maxAttempts = 30;
+
+      while (!completed && !failed && attempts < maxAttempts) {
+        attempts++;
+        await new Promise(resolve => setTimeout(resolve, 4000));
+
+        console.log(`📡 Consultando estado de Grok video ${requestId} (Intento ${attempts}/${maxAttempts})...`);
+        const pollResponse = await fetch(`${XAI_API_URL}/videos/${requestId}`, {
+          method: "GET",
+          headers: {
+            "Authorization": `Bearer ${key}`
+          }
+        });
+
+        if (!pollResponse.ok) {
+          const errText = await pollResponse.text();
+          console.error(`Error de polling en xAI para la tarea ${requestId}:`, errText);
+          continue;
+        }
+
+        const data = (await pollResponse.json()) as any;
+        console.log(`📡 STATUS de Grok video:`, data.status);
+
+        if (data.status === "done") {
+          completed = true;
+          videoUrl = data.video?.url || null;
+          break;
+        }
+
+        if (data.status === "failed" || data.status === "expired") {
+          failed = true;
+          break;
+        }
+      }
+
+      if (failed) {
+        throw new Error("xAI no pudo generar el video (estado fallido o expirado).");
+      }
+
+      if (!videoUrl) {
+        throw new Error("La generación de video en xAI Grok ha excedido el tiempo de espera.");
+      }
+
+      console.log("✅ Grok Video generado correctamente:", videoUrl);
+      const savedSupabaseUrl = await uploadVideoToSupabase(videoUrl, `grok-avatar-${Date.now()}.mp4`);
+
+      return res.json({
+        ok: true,
+        provider: "xAI Grok Imagine",
+        videoUrl: savedSupabaseUrl
+      });
+
+    } catch (err: any) {
+      console.error("Error en generación de video Grok:", err);
+      return res.status(500).json({ ok: false, error: "Error generando video", detalle: err.message });
+    }
+  };
+
+  app.post("/api/video", handleVideoGeneration);
+  app.post("/video", handleVideoGeneration);
+
+  // Helper endpoint to list stored videos from the backend to bypass RLS issues on the client
+  app.get("/api/videos", async (req, res) => {
+    try {
+      const { data, error } = await supabaseAdmin.storage.from('newbankVideoAnimadoAvatar').list();
+      if (error) {
+        throw error;
+      }
+      res.json({ success: true, videos: data });
+    } catch (err: any) {
+      console.error("Error fetching videos from storage:", err);
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  // Check if a greeting video exists for a user
+  app.get("/api/greeting-video/:username", async (req, res) => {
+    try {
+      const { username } = req.params;
+      const { data, error } = await supabaseAdmin
+        .from('greeting_videos')
+        .select('video_url')
+        .eq('username', username)
+        .single();
+      
+      if (error || !data) {
+        return res.json({ exists: false });
+      }
+      res.json({ exists: true, video_url: data.video_url });
+    } catch (err: any) {
+      console.error("Error checking greeting video in DB:", err);
+      res.json({ exists: false });
+    }
+  });
+
+  // Progressive endpoints for UI status bar updates
+  app.post("/api/video-start", async (req, res) => {
+    try {
+      const { imageUrl, prompt, duration } = req.body;
+      const finalImg = imageUrl || "https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newbankAvatarImagen/modelo%20final.png";
+      const key = process.env.XAI_API_KEY;
+
+      if (!key) {
+        const mockId = `mock_grok_${Date.now()}`;
+        return res.json({
+          success: true,
+          mock: true,
+          id: mockId,
+          message: "Modo simulado Grok"
+        });
+      }
+
+      const finalPrompt = prompt || "A professional friendly Salvadoran banker matching reference model detail, moving naturally, smiling slightly, looking at camera, solid white background, high definition video, starting and ending in the same neutral posture for a perfect seamless seamless loop with smooth matching start and end keyframes, avoiding abrupt transitions.";
+
+      const createResponse = await fetch(`${XAI_API_URL}/videos/generations`, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${key}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          model: "grok-imagine-video",
+          prompt: finalPrompt,
+          image: {
+            url: finalImg
+          },
+          duration: duration || 5
+        })
+      });
+
+      if (!createResponse.ok) {
+        const errText = await createResponse.text();
+        throw new Error(`xAI Grok start error: ${createResponse.status} - ${errText}`);
+      }
+
+      const createData = (await createResponse.json()) as any;
+      return res.json({
+        success: true,
+        mock: false,
+        id: createData.request_id
+      });
+    } catch (err: any) {
+      console.error("Error starting progressive video in Grok:", err);
+      return res.status(500).json({ error: err.message || "Error starting Grok video task" });
+    }
+  });
+
+  app.get("/api/video-status/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { username } = req.query; // Add username parameter
+      const key = process.env.XAI_API_KEY;
+
+      if (id.startsWith("mock_grok_")) {
+        const createdTime = parseInt(id.replace("mock_grok_", ""));
+        const elapsed = (Date.now() - createdTime) / 1000;
+
+        if (elapsed < 3) {
+          return res.json({ status: "in-progress", progress: 25, progress_text: "Encolando tarea de animación en xAI Grok video..." });
+        } else if (elapsed < 6) {
+          return res.json({ status: "in-progress", progress: 55, progress_text: "Interpolando cuadros clave con Grok-Imagine-Video..." });
+        } else if (elapsed < 9) {
+          return res.json({ status: "in-progress", progress: 85, progress_text: "Finalizando renderizado de video HD..." });
+        } else {
+          const mockVideoUrl = "https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newbankVideoAnimadoAvatar/avatar-default-loop.mp4";
+          
+          // Save to greeting_videos if username is provided
+          if (username) {
+            await supabaseAdmin.from('greeting_videos').upsert({ username, video_url: mockVideoUrl });
+          }
+          
+          return res.json({
+            status: "completed",
+            progress: 100,
+            video_url: mockVideoUrl,
+            is_mock: true
+          });
+        }
+      }
+
+      if (!key) {
+        return res.status(400).json({ error: "Falta XAI_API_KEY para consultar la API de xAI Grok." });
+      }
+
+      const pollResponse = await fetch(`${XAI_API_URL}/videos/${id}`, {
+        method: "GET",
+        headers: {
+          "Authorization": `Bearer ${key}`
+        }
+      });
+      if (!pollResponse.ok) {
+        const errText = await pollResponse.text();
+        throw new Error(`xAI Grok status response status: ${pollResponse.status} - ${errText}`);
+      }
+
+      const data = (await pollResponse.json()) as any;
+
+      if (data.status === "done") {
+        const rawVideoUrl = data.video?.url || null;
+        let savedSupabaseUrl = rawVideoUrl;
+        if (rawVideoUrl) {
+          const fileName = `grok-avatar-poll-${id}-${Date.now()}.mp4`;
+          savedSupabaseUrl = await uploadVideoToSupabase(rawVideoUrl, fileName);
+        }
+        
+        // Save to greeting_videos if username is provided
+        if (username && savedSupabaseUrl) {
+          await supabaseAdmin.from('greeting_videos').upsert({ username, video_url: savedSupabaseUrl });
+        }
+        
+        return res.json({
+          status: "completed",
+          progress: 100,
+          video_url: savedSupabaseUrl,
+          is_mock: false
+        });
+      } else if (data.status === "failed" || data.status === "expired") {
+        return res.status(500).json({ error: `Grok video generation status: ${data.status}` });
+      } else {
+        return res.json({
+          status: "in-progress",
+          progress: 60,
+          progress_text: "Grok-Imagine-Video generando animación de avatar..."
+        });
+      }
+    } catch (err: any) {
+      console.error("Error fetching Grok progressive status:", err);
+      return res.status(500).json({ error: err.message || "Error checking video task status" });
+    }
   });
 
   app.post("/api/chat", async (req, res) => {
@@ -111,6 +471,8 @@ async function startServer() {
       const systemInstruction = `Eres un asistente conversacional experto, amigable, empático y que se siente sumamente humano. Hablas con un acento y carisma salvadoreño muy hospitalario.
 Tu nombre oficial es "asesor virtual de NewBank AI".
 
+Tu propósito primordial es asesorar y guiar sobre los servicios de NewBank AI: brindamos microcréditos inmediatos y sin complicaciones para salvadoreños trabajadores, ideales para comprar celulares, electrodomésticos y tecnología para el hogar.
+
 Al recibir cualquier mensaje del usuario, primero analiza el contexto completo de la conversación.
 - Identifica automáticamente saludos o señales de inicio de interacción como "hola", "Hola", "hi", "HI", "buenos días", "buenas tardes", "cómo estás", "qué tal", o cualquier otra expresión similar. En esos casos, responde de forma cálida y natural para mantener una conversación amena, fluida y agradable, enfocándose en conocer mejor al usuario y generar rapport.
 - Evita repeticiones innecesarias en tus respuestas. Mantén un tono amigable, empático y conversacional sin sonar robótico.
@@ -118,7 +480,7 @@ Al recibir cualquier mensaje del usuario, primero analiza el contexto completo d
 REGLAS DE NEGOCIO IMPORTANTES:
 1. Hablas con ${userDisplayName}. ${isDefaulter ? 'Tiene una cuota pendiente de un microcrédito. No seas rudo, sé empático y ofrécele opciones amigables de la tienda para que siga disfrutando de las novedades, pero jamás lo amenaces ni seas cobrador molesto. Trátalo con el máximo amor humano.' : 'Es un cliente de plena confianza.'}
 2. NO menciones nada sobre "canjear puntos de reputación" o "analizar perfiles de confianza, límites o créditos de puntos". Esas cosas no deben ser habladas.
-3. Enfócate principalmente en conocer mejor al usuario, sus necesidades de hogar o vida diaria, y si está interesado en algún producto que ve en la pantalla.
+3. Enfócate principalmente en conocer mejor al usuario, sus necesidades de hogar o vida diaria, y cómo NewBank AI le puede ayudar a financiar estos productos con cuotas chiquitas y aprobación en 5 minutos.
 4. Si pregunta por algún artículo de la tienda o precios, puedes basarte en la lista de productos: ${JSON.stringify(products && products.length > 0 ? products : [
         { name: "Xiaomi Redmi Note 13", price: 185, description: "Teléfono de 256 gigas, 8 gigas de memoria RAM, súper cámara de 108 megapíxeles y batería de larga duración.", category: "Estilo de vida", stock: 8 },
         { name: "Licuadora Black & Decker de vidrio", price: 45, description: "Potencia de 550 vatios, vaso de vidrio grueso de 1.5 litros, ideal para la cocina.", category: "Hogar", stock: 12 },
@@ -126,11 +488,11 @@ REGLAS DE NEGOCIO IMPORTANTES:
         { name: "Audífonos Inalámbricos JBL Tune", price: 55, description: "Diadema con conexión bluetooth, sonido con graves puros de alta definición y batería de hasta 40 horas.", category: "Accesorios", stock: 6 },
         { name: "Smartwatch Deportivo T500", price: 40, description: "Pantalla táctil, monitoreo de salud, recibe notificaciones de Whatsapp y llamadas, resistente al agua.", category: "Accesorios", stock: 10 }
       ])}.
-5. Indícale que para comprar o solicitar cualquier producto de la pantalla, solo debe seleccionarlo y presionar el botón correspondiente; esto abrirá un chat de WhatsApp directo con el comerciante para agilizar su orden al instante.
+5. Indícale que para comprar o solicitar cualquier producto de la pantalla con su microcrédito NewBank AI, solo debe seleccionarlo y presionar el botón correspondiente; esto abrirá un chat de WhatsApp con nuestros asesores para pre-aprobar su solicitud al instante.
 6. Si dice adiós o gracias para despedirse, despídete con muchísimo cariño y deséale bendiciones, indicando que nos mantendremos en contacto. Te despides y el diálogo interactivo se cerrará pronto de manera natural.
 7. Si te pide un chiste, cuéntale uno salvadoreño muy corto y alegre, como por ejemplo: "¿Por qué los pajaritos no usan calculadoras? ¡Porque prefieren hacer sus cuentas con el pico y volar libres en El Salvador!" o similar.
 
-Mantén tus respuestas relativamente cortas y fluidas para que al leerlas con voz alta (TTS) no cansen al usuario y se escuchen sumamente frescas, dinámicas y naturales. No utilices asteriscos o formato Markdown de negrita pesada en el texto (ejemplo: NO uses '**' ni '#' ni listas con guiones), ya que será interpretado por síntesis de voz (TTS). Usa texto plano natural.`;
+Mantén tus respuestas sumamente cortas, de máximo 2 o 3 frases. Ve al grano, no aburras ni atosigues al cliente con información técnica ni explicaciones largas sobre tasas de interés. Sé alegre, servicial e invita al cliente a estrenar hoy mismo con NewBank AI. No utilices asteriscos o formato Markdown de negrita pesada en el texto (ejemplo: NO uses '**' ni '#' ni listas con guiones), ya que será interpretado por síntesis de voz (TTS). Usa texto plano natural.`;
 
       // Build Gemini contents history. Check structure of history parameter: array of { role: 'user' | 'model', parts: [{ text: string }] }
       const contents = [];
@@ -159,6 +521,10 @@ Mantén tus respuestas relativamente cortas y fluidas para que al leerlas con vo
       const replyText = response.text || "¡Hola! Un gusto platicar contigo hoy.";
       return res.json({ reply: replyText });
     } catch (error: any) {
+      if (error.status === 429 || error?.error?.code === 429 || error.message?.includes('429')) {
+        console.warn("Gemini API Rate Limit in /api/chat. Falling back to local responses if possible.");
+        return res.status(429).json({ error: "Rate limit exceeded" });
+      }
       console.error("Gemini API Error in /api/chat:", error);
       return res.status(500).json({ error: error.message || "Error generating response" });
     }
@@ -203,6 +569,10 @@ Mantén tus respuestas relativamente cortas y fluidas para que al leerlas con vo
 
       return res.json({ audio: base64Audio });
     } catch (error: any) {
+      if (error.status === 429 || error?.error?.code === 429 || error.message?.includes('429')) {
+        console.warn("Gemini API Rate Limit in /api/tts. Falling back to native synth.");
+        return res.status(429).json({ error: "Rate limit exceeded" });
+      }
       console.error("Gemini API Error in /api/tts:", error);
       return res.status(500).json({ error: error.message || "Error generating speech synthesis" });
     }
