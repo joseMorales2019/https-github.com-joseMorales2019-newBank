@@ -1541,69 +1541,70 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
     prevUrl: string | null;
     currentUrl: string | null;
     transitionActive: boolean;
+    transitionKey: number;
   }>({
     prevUrl: null,
     currentUrl: activeSource || null,
     transitionActive: false,
+    transitionKey: 0,
   });
+
+  const transitionTimersRef = useRef<{ trigger: NodeJS.Timeout | null; clean: NodeJS.Timeout | null }>({
+    trigger: null,
+    clean: null,
+  });
+
+  const triggerCrossfade = (prev: string | null, current: string | null) => {
+    if (transitionTimersRef.current.trigger) clearTimeout(transitionTimersRef.current.trigger);
+    if (transitionTimersRef.current.clean) clearTimeout(transitionTimersRef.current.clean);
+
+    setTransitionState(old => ({
+      prevUrl: prev,
+      currentUrl: current,
+      transitionActive: false,
+      transitionKey: old.transitionKey + 1,
+    }));
+
+    const trigger = setTimeout(() => {
+      setTransitionState(prev => ({
+        ...prev,
+        transitionActive: true
+      }));
+    }, 50);
+
+    const clean = setTimeout(() => {
+      setTransitionState(prev => ({
+        ...prev,
+        prevUrl: null,
+        transitionActive: false,
+      }));
+    }, 1600);
+
+    transitionTimersRef.current = { trigger, clean };
+  };
+
+  useEffect(() => {
+    return () => {
+      if (transitionTimersRef.current.trigger) clearTimeout(transitionTimersRef.current.trigger);
+      if (transitionTimersRef.current.clean) clearTimeout(transitionTimersRef.current.clean);
+    };
+  }, []);
 
   useEffect(() => {
     if (activeSource) {
       if (transitionState.currentUrl && transitionState.currentUrl !== activeSource) {
-        setTransitionState({
-          prevUrl: transitionState.currentUrl,
-          currentUrl: activeSource,
-          transitionActive: false,
-        });
-
-        // Trigger the transition in the next frame to allow the element to render at initial opacity
-        const triggerTimer = setTimeout(() => {
-          setTransitionState(prev => ({
-            ...prev,
-            transitionActive: true
-          }));
-        }, 50);
-
-        // Fully clean transition state after 1.5 seconds transition + safe delay of 100ms
-        const cleanTimer = setTimeout(() => {
-          setTransitionState(prev => ({
-            ...prev,
-            prevUrl: null,
-            transitionActive: false,
-          }));
-        }, 1600);
-
-        return () => {
-          clearTimeout(triggerTimer);
-          clearTimeout(cleanTimer);
-        };
+        triggerCrossfade(transitionState.currentUrl, activeSource);
       } else if (!transitionState.currentUrl) {
-        setTransitionState({
-          prevUrl: null,
+        setTransitionState(prev => ({
+          ...prev,
           currentUrl: activeSource,
           transitionActive: false,
-        });
+          transitionKey: prev.transitionKey,
+        }));
       }
     } else {
       if (transitionState.currentUrl) {
-        setTransitionState({
-          prevUrl: transitionState.currentUrl,
-          currentUrl: null,
-          transitionActive: false,
-        });
-        
-        const triggerTimer = setTimeout(() => {
-          setTransitionState(prev => ({ ...prev, transitionActive: true }));
-        }, 50);
-
-        const cleanTimer = setTimeout(() => {
-          setTransitionState({ prevUrl: null, currentUrl: null, transitionActive: false });
-        }, 1600);
-
-        return () => {
-          clearTimeout(triggerTimer);
-          clearTimeout(cleanTimer);
-        };
+        triggerCrossfade(transitionState.currentUrl, null);
       }
     }
   }, [activeSource]);
@@ -1611,6 +1612,26 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
   const currentOpacityClass = transitionState.prevUrl
     ? (transitionState.transitionActive ? "opacity-100" : "opacity-0")
     : "opacity-100";
+
+  const handleVideoEnded = (videoUrl: string, e: React.SyntheticEvent<HTMLVideoElement>) => {
+    if (videoSettings.mute_at_end && videoRef.current) {
+      videoRef.current.muted = true;
+    }
+    window.dispatchEvent(new CustomEvent('avatar-video-ended', { 
+      detail: { videoUrl } 
+    }));
+
+    const shouldLoop = videoSettings.loop !== false;
+    if (shouldLoop) {
+      console.log("Repetir video con transición cruzada dissolve:", videoUrl);
+      triggerCrossfade(videoUrl, videoUrl);
+      const videoEl = e.currentTarget;
+      videoEl.currentTime = 0;
+      videoEl.play().catch(err => {
+        console.warn("Falla en reproducción de bucle con transición cruzada:", err);
+      });
+    }
+  };
 
   // Frame timer for speaker mouth/glow oscillations (loops over precisely 5 photograms for the requested action transition)
   useEffect(() => {
@@ -1698,15 +1719,8 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
                 ref={videoRef}
                 src={config.video_url}
                 autoPlay
-                loop={videoSettings.loop !== false}
-                onEnded={() => {
-                  if (videoSettings.mute_at_end && videoRef.current) {
-                    videoRef.current.muted = true;
-                  }
-                  window.dispatchEvent(new CustomEvent('avatar-video-ended', { 
-                    detail: { videoUrl: config.video_url } 
-                  }));
-                }}
+                loop={false}
+                onEnded={(e) => handleVideoEnded(config.video_url, e)}
                 playsInline
                 controls={false}
                 style={{ 
@@ -1725,15 +1739,8 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
                 ref={videoRef}
                 src={currentImageFromSeq}
                 autoPlay
-                loop={videoSettings.loop !== false}
-                onEnded={() => {
-                  if (videoSettings.mute_at_end && videoRef.current) {
-                    videoRef.current.muted = true;
-                  }
-                  window.dispatchEvent(new CustomEvent('avatar-video-ended', { 
-                    detail: { videoUrl: currentImageFromSeq } 
-                  }));
-                }}
+                loop={false}
+                onEnded={(e) => handleVideoEnded(currentImageFromSeq, e)}
                 muted={!isSpeaking}
                 playsInline
                 controls={false}
