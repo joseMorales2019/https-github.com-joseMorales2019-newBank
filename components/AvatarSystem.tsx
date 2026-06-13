@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../supabase';
-import { Play, RotateCcw, VolumeX, Shuffle, Zap, Terminal } from 'lucide-react';
+import { Play, RotateCcw, VolumeX, Shuffle, Zap, Terminal, Send, Eye, EyeOff } from 'lucide-react';
 
 // System configuration and structures
 export interface AvatarConfig {
@@ -26,6 +26,7 @@ export interface AvatarConfig {
   video_settings?: Record<string, { loop?: boolean; mute_at_end?: boolean; is_idle?: boolean; tiktoker_priority?: boolean }>;
   video_triggers?: Record<string, string>;
   is_tiktoker_mode_enabled?: boolean;
+  is_avatar_visible_to_users?: boolean;
 }
 
 export interface AvatarSequence {
@@ -120,7 +121,8 @@ export const getStoredConfig = (): AvatarConfig => {
     frame_1_url: DEFAULT_AVATAR_IMAGE,
     frame_2_url: DEFAULT_AVATAR_IMAGE,
     frame_3_url: DEFAULT_AVATAR_IMAGE,
-    frame_4_url: DEFAULT_AVATAR_IMAGE
+    frame_4_url: DEFAULT_AVATAR_IMAGE,
+    is_avatar_visible_to_users: true
   };
 
   try {
@@ -818,6 +820,37 @@ export const AdminAvatarPanel: React.FC<AdminAvatarPanelProps> = ({ user, onConf
                   </button>
                 </div>
 
+                {/* Visibilidad del Avatar para otros perfiles de usuario */}
+                <div className="flex items-center justify-between p-4 rounded-2xl border border-slate-100 bg-gradient-to-br from-slate-50 to-white shadow-sm">
+                  <div className="flex items-center gap-3">
+                    <div className={`p-2 rounded-lg ${config.is_avatar_visible_to_users !== false ? 'bg-emerald-100 text-emerald-600' : 'bg-rose-100 text-rose-600'}`}>
+                      {config.is_avatar_visible_to_users !== false ? <Eye size={14} /> : <EyeOff size={14} />}
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">Visibilidad del Avatar</p>
+                      <p className="text-[9px] text-slate-400 font-medium italic">
+                        {config.is_avatar_visible_to_users !== false ? 'Visible para todos los perfiles' : 'Oculto para perfiles de usuario'}
+                      </p>
+                    </div>
+                  </div>
+                  <button 
+                    type="button"
+                    onClick={() => {
+                      const currentVal = config.is_avatar_visible_to_users !== false;
+                      const newConfig = { ...config, is_avatar_visible_to_users: !currentVal };
+                      setConfig(newConfig);
+                      saveStoredConfig(newConfig);
+                      window.dispatchEvent(new Event('avatar-config-updated'));
+                    }}
+                    className={`w-9 h-5 rounded-full transition-all duration-300 relative ${config.is_avatar_visible_to_users !== false ? 'bg-emerald-500' : 'bg-slate-200'}`}
+                  >
+                    <motion.div 
+                      layout
+                      className={`absolute top-1 w-3 h-3 bg-white rounded-full transition-all ${config.is_avatar_visible_to_users !== false ? 'right-1' : 'left-1'}`} 
+                    />
+                  </button>
+                </div>
+
                 {/* Mostrar al detectar las o las palabras */}
                 <div>
                   <label className="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1">Mostrar al detectar las o las palabras:</label>
@@ -1446,6 +1479,41 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
   const [frameIndex, setFrameIndex] = useState(0);
   const [verificationPassed, setVerificationPassed] = useState(true);
   const [showGreetingIndicator, setShowGreetingIndicator] = useState(false);
+  const [question, setQuestion] = useState("");
+
+  const handleSendQuestion = () => {
+    if (!question.trim()) return;
+    const lowerText = question.toLowerCase();
+    let bestMatchVideo: string | null = null;
+    let matchScore = 0;
+
+    if (config.video_triggers) {
+      for (const [videoName, triggers] of Object.entries(config.video_triggers)) {
+        if (!triggers) continue;
+        const triggerList = triggers.split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
+        for (const t of triggerList) {
+          if (lowerText.includes(t)) {
+            if (t.length > matchScore) {
+              matchScore = t.length;
+              bestMatchVideo = videoName;
+            }
+          }
+        }
+      }
+    }
+
+    if (bestMatchVideo) {
+      console.log(`Manual trigger match found: ${bestMatchVideo}`);
+      const videoUrl = `https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newbankVideoAnimadoAvatar/${bestMatchVideo}`;
+      
+      const newConfig = { ...config, video_url: videoUrl };
+      saveStoredConfig(newConfig);
+      window.dispatchEvent(new Event('avatar-config-updated'));
+    } else {
+      console.log("No video triggers matched for question:", question);
+    }
+    setQuestion("");
+  };
 
   useEffect(() => {
     const checkIndicator = () => setShowGreetingIndicator(localStorage.getItem('show_greeting_indicator') === 'true');
@@ -1776,6 +1844,29 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
           </div>
 
           {/* Audio Wave Modulation Bars Overlay removed */}
+        </div>
+
+        {/* Custom Question Analyzer Controls */}
+        <div className="mt-4 w-64 md:w-80 bg-white/95 backdrop-blur-sm p-3 rounded-2xl shadow-lg border border-slate-100 flex flex-col gap-2 z-30 pointer-events-auto">
+          <textarea
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleSendQuestion();
+              }
+            }}
+            placeholder="Escribe tu pregunta aquí..."
+            className="w-full h-16 px-3 py-2 text-xs md:text-sm text-slate-700 bg-slate-50/50 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 resize-none"
+          />
+          <button
+            onClick={handleSendQuestion}
+            className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-md flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]"
+          >
+            <Send size={14} />
+            <span>Enviar Pregunta</span>
+          </button>
         </div>
 
       </div>

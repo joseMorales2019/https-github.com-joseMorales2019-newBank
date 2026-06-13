@@ -387,8 +387,33 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
       });
       startIdleCycle();
     };
+
+    const checkAndAutoOpen = () => {
+      const config = getStoredConfig();
+      const isVisible = config.is_avatar_visible_to_users !== false;
+      if (isVisible) {
+        setActiveDialogueUser(prev => {
+          if (prev !== null) return prev;
+          return {
+            name: user?.full_name?.split(' ')[0] || 'Invitado',
+            fullName: user?.full_name || 'Visitante Invitado',
+            score: user?.reliability_score || 100,
+            isVerified: true,
+            isDefaulter: false
+          };
+        });
+        startIdleCycle();
+      }
+    };
+
+    checkAndAutoOpen();
+
     window.addEventListener('open-avatar-dialogue', handleOpenDialogue);
-    return () => window.removeEventListener('open-avatar-dialogue', handleOpenDialogue);
+    window.addEventListener('avatar-config-updated', checkAndAutoOpen);
+    return () => {
+      window.removeEventListener('open-avatar-dialogue', handleOpenDialogue);
+      window.removeEventListener('avatar-config-updated', checkAndAutoOpen);
+    };
   }, [user]);
 
   // Animation state
@@ -874,6 +899,7 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
         onClose={() => setActiveDialogueUser(null)} 
         detectedUser={activeDialogueUser || { name: '', fullName: '' }} 
         products={products}
+        user={user}
       />
 
       <AdminAvatarPanel user={user} />

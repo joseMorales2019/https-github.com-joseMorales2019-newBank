@@ -16,6 +16,7 @@ interface InteractiveDialogueProps {
     profile_image_url?: string;
   };
   products?: any[];
+  user?: any;
 }
 
 const FALLBACK_PRODUCTS = [
@@ -30,8 +31,19 @@ export const InteractiveDialogue: React.FC<InteractiveDialogueProps> = ({
   isOpen, 
   onClose, 
   detectedUser,
-  products = []
+  products = [],
+  user
 }) => {
+  const [avatarConfig, setAvatarConfig] = useState(getStoredConfig());
+
+  useEffect(() => {
+    const handleSync = () => {
+      setAvatarConfig(getStoredConfig());
+    };
+    window.addEventListener('avatar-config-updated', handleSync);
+    return () => window.removeEventListener('avatar-config-updated', handleSync);
+  }, []);
+
   const [isMuted] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -602,7 +614,10 @@ export const InteractiveDialogue: React.FC<InteractiveDialogueProps> = ({
     speakText(reply);
   };
 
-  if (!isOpen) return null;
+  const isVisible = avatarConfig.is_avatar_visible_to_users !== false;
+  const isAdmin = user?.is_admin === true;
+
+  if (!isOpen || (!isVisible && !isAdmin)) return null;
 
   return (
     <AnimatePresence>
