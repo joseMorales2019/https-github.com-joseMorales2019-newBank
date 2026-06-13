@@ -37,6 +37,10 @@ const ProductCarousel = ({ images, name }: { images: string[], name: string }) =
         referrerPolicy="no-referrer"
         onContextMenu={(e) => e.preventDefault()}
         onDragStart={(e) => e.preventDefault()}
+        onError={(e) => {
+          e.currentTarget.onerror = null;
+          e.currentTarget.src = 'https://picsum.photos/seed/product/800/800';
+        }}
       />
       {validImages.length > 1 && (
         <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1 z-10">

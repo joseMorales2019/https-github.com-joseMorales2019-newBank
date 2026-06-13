@@ -36,6 +36,10 @@ const ProductCarousel = ({ images, name }: { images: string[], name: string }) =
         alt={name}
         className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
         referrerPolicy="no-referrer"
+        onError={(e) => {
+          e.currentTarget.onerror = null;
+          e.currentTarget.src = 'https://picsum.photos/seed/product/800/800';
+        }}
       />
       {validImages.length > 1 && (
         <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1 z-10">
@@ -1060,6 +1064,10 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
                   alt={featuredPromoProduct.name}
                   className="w-full h-full object-cover"
                   referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = 'https://picsum.photos/seed/product/800/800';
+                  }}
                 />
               </div>
               <h3 className="text-2xl font-black text-slate-900 uppercase italic mb-2 text-center">{featuredPromoProduct.name}</h3>
