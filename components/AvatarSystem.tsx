@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../supabase';
-import { Play, RotateCcw, VolumeX, Shuffle, Zap, Terminal, Send, Eye, EyeOff } from 'lucide-react';
+import { Play, RotateCcw, VolumeX, Shuffle, Zap, Terminal, Send } from 'lucide-react';
 
 // System configuration and structures
 export interface AvatarConfig {
@@ -26,7 +26,6 @@ export interface AvatarConfig {
   video_settings?: Record<string, { loop?: boolean; mute_at_end?: boolean; is_idle?: boolean; tiktoker_priority?: boolean }>;
   video_triggers?: Record<string, string>;
   is_tiktoker_mode_enabled?: boolean;
-  is_avatar_visible_to_users?: boolean;
 }
 
 export interface AvatarSequence {
@@ -121,8 +120,7 @@ export const getStoredConfig = (): AvatarConfig => {
     frame_1_url: DEFAULT_AVATAR_IMAGE,
     frame_2_url: DEFAULT_AVATAR_IMAGE,
     frame_3_url: DEFAULT_AVATAR_IMAGE,
-    frame_4_url: DEFAULT_AVATAR_IMAGE,
-    is_avatar_visible_to_users: true
+    frame_4_url: DEFAULT_AVATAR_IMAGE
   };
 
   try {
@@ -820,37 +818,6 @@ export const AdminAvatarPanel: React.FC<AdminAvatarPanelProps> = ({ user, onConf
                   </button>
                 </div>
 
-                {/* Visibilidad del Avatar para otros perfiles de usuario */}
-                <div className="flex items-center justify-between p-4 rounded-2xl border border-slate-100 bg-gradient-to-br from-slate-50 to-white shadow-sm">
-                  <div className="flex items-center gap-3">
-                    <div className={`p-2 rounded-lg ${config.is_avatar_visible_to_users !== false ? 'bg-emerald-100 text-emerald-600' : 'bg-rose-100 text-rose-600'}`}>
-                      {config.is_avatar_visible_to_users !== false ? <Eye size={14} /> : <EyeOff size={14} />}
-                    </div>
-                    <div>
-                      <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">Visibilidad del Avatar</p>
-                      <p className="text-[9px] text-slate-400 font-medium italic">
-                        {config.is_avatar_visible_to_users !== false ? 'Visible para todos los perfiles' : 'Oculto para perfiles de usuario'}
-                      </p>
-                    </div>
-                  </div>
-                  <button 
-                    type="button"
-                    onClick={() => {
-                      const currentVal = config.is_avatar_visible_to_users !== false;
-                      const newConfig = { ...config, is_avatar_visible_to_users: !currentVal };
-                      setConfig(newConfig);
-                      saveStoredConfig(newConfig);
-                      window.dispatchEvent(new Event('avatar-config-updated'));
-                    }}
-                    className={`w-9 h-5 rounded-full transition-all duration-300 relative ${config.is_avatar_visible_to_users !== false ? 'bg-emerald-500' : 'bg-slate-200'}`}
-                  >
-                    <motion.div 
-                      layout
-                      className={`absolute top-1 w-3 h-3 bg-white rounded-full transition-all ${config.is_avatar_visible_to_users !== false ? 'right-1' : 'left-1'}`} 
-                    />
-                  </button>
-                </div>
-
                 {/* Mostrar al detectar las o las palabras */}
                 <div>
                   <label className="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1">Mostrar al detectar las o las palabras:</label>
@@ -1480,9 +1447,12 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
   const [verificationPassed, setVerificationPassed] = useState(true);
   const [showGreetingIndicator, setShowGreetingIndicator] = useState(false);
   const [question, setQuestion] = useState("");
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [generationProgress, setGenerationProgress] = useState(0);
+  const [generationText, setGenerationText] = useState("");
 
-  const handleSendQuestion = () => {
-    if (!question.trim()) return;
+  const handleSendQuestion = async () => {
+    if (!question.trim() || isGenerating) return;
     const lowerText = question.toLowerCase();
     let bestMatchVideo: string | null = null;
     let matchScore = 0;
@@ -1509,10 +1479,111 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
       const newConfig = { ...config, video_url: videoUrl };
       saveStoredConfig(newConfig);
       window.dispatchEvent(new Event('avatar-config-updated'));
+      setQuestion("");
     } else {
       console.log("No video triggers matched for question:", question);
+      setIsGenerating(true);
+      setGenerationProgress(10);
+      setGenerationText("Analizando pregunta con IA avanzada...");
+      
+      try {
+        const promptToAi = `Analiza semánticamente esta pregunta en relación con la empresa NewBank Store (que ofrece microcréditos rápidos/inmediatos en El Salvador en 5 minutos por WhatsApp para comprar celulares, electrodomésticos y artículos militares/tácticos en https://www.newbank.store/#/). Brinda una respuesta natural, profesional, muy breve y coherente basada exclusivamente en esta información empresarial. IMPORTANTE: Resume al máximo la respuesta, limitándola a un máximo de 8 a 12 palabras (aproximadamente una frase sumamente corta) para que la lectura por voz quepa perfectamente en un video de exactamente 4 segundos de duración. No agregues introducciones ni explicaciones de relleno. \n\nPregunta: ${question}`;
+        
+        const response = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: promptToAi,
+            detectedUser,
+            history: []
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error("No se pudo obtener respuesta de la IA.");
+        }
+
+        const data = await response.json();
+        const respuestaGenerada = data.reply || "¡Hola! Obtén tu microcrédito NewBank rápido por WhatsApp en minutos.";
+        console.log("Respuesta semántica generada (respuestaGenerada):", respuestaGenerada);
+
+        setGenerationProgress(40);
+        setGenerationText("Sincronizando clonación de video de respuesta...");
+
+        const videoPrompt = `Asesor virtual o representante oficial de NewBank. El personaje principal de la imagen responde de forma natural y conversacional, diciendo: "${respuestaGenerada}". Debe mantener movimientos corporales realistas, sincronizar expresiones faciales con el contenido de la respuesta, mirar hacia la cámara como si estuviera interactuando directamente con el usuario, utilizar un tono profesional, amigable y persuasivo en español de El Salvador.`;
+
+        const activeImg = config.initial_image_url || config.image_url || DEFAULT_AVATAR_IMAGE;
+        const initRes = await fetch("/api/video-start", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ 
+            imageUrl: activeImg,
+            prompt: videoPrompt
+          })
+        });
+
+        if (!initRes.ok) {
+          throw new Error("No se pudo iniciar la síntesis de video.");
+        }
+
+        const initData = await initRes.json();
+        if (!initData.success) {
+          throw new Error(initData.error || "Falla al registrar ticket de animación.");
+        }
+
+        const generationId = initData.id;
+        setGenerationProgress(50);
+        setGenerationText("Modelando gestos y renderizando video...");
+
+        // Start Polling
+        const pollInterval = setInterval(async () => {
+          try {
+            const statusRes = await fetch(`/api/video-status/${generationId}`);
+            if (!statusRes.ok) {
+              throw new Error("Error consultando estado del video.");
+            }
+
+            const statusData = await statusRes.json();
+            if (statusData.error) {
+              throw new Error(statusData.error);
+            }
+
+            if (statusData.status === "completed") {
+              clearInterval(pollInterval);
+              setGenerationProgress(100);
+              setGenerationText("¡Video generado exitosamente!");
+
+              // Dynamically play this video automatically & immediately
+              const updatedConfig = { ...config, video_url: statusData.video_url };
+              setConfig(updatedConfig);
+              saveStoredConfig(updatedConfig);
+              window.dispatchEvent(new Event('avatar-config-updated'));
+
+              // Reset question and generation state
+              setQuestion("");
+              setIsGenerating(false);
+            } else if (statusData.status === "in-progress") {
+              setGenerationProgress(statusData.progress || 60);
+              setGenerationText(statusData.progress_text || "Generando animación de avatar...");
+            }
+          } catch (pollErr: any) {
+            clearInterval(pollInterval);
+            setGenerationProgress(0);
+            setGenerationText(`Error: ${pollErr.message}`);
+            setTimeout(() => {
+              setIsGenerating(false);
+            }, 3000);
+          }
+        }, 3000);
+
+      } catch (err: any) {
+        setGenerationProgress(0);
+        setGenerationText(`Error: ${err.message}`);
+        setTimeout(() => {
+          setIsGenerating(false);
+        }, 3000);
+      }
     }
-    setQuestion("");
   };
 
   useEffect(() => {
@@ -1701,9 +1772,9 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
     const shouldLoop = videoSettings.loop !== false;
 
     if (shouldLoop) {
+      const videoEl = e.currentTarget as HTMLVideoElement;
       setTimeout(() => {
-        const videoEl = e.currentTarget as HTMLVideoElement;
-        if (videoEl.isConnected && videoEl.src.includes(videoUrl)) {
+        if (videoEl && videoEl.isConnected && videoEl.src.includes(videoUrl)) {
           console.log("Repetir video con transición cruzada dissolve:", videoUrl);
           triggerCrossfade(videoUrl, videoUrl);
           videoEl.currentTime = 0;
@@ -1848,25 +1919,43 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
 
         {/* Custom Question Analyzer Controls */}
         <div className="mt-4 w-64 md:w-80 bg-white/95 backdrop-blur-sm p-3 rounded-2xl shadow-lg border border-slate-100 flex flex-col gap-2 z-30 pointer-events-auto">
-          <textarea
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                handleSendQuestion();
-              }
-            }}
-            placeholder="Escribe tu pregunta aquí..."
-            className="w-full h-16 px-3 py-2 text-xs md:text-sm text-slate-700 bg-slate-50/50 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 resize-none"
-          />
-          <button
-            onClick={handleSendQuestion}
-            className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-md flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]"
-          >
-            <Send size={14} />
-            <span>Enviar Pregunta</span>
-          </button>
+          {isGenerating ? (
+            <div className="flex flex-col gap-2 py-3 px-1 animate-fadeIn">
+              <div className="flex justify-between items-center text-[10px] font-bold text-slate-500">
+                <span className="truncate max-w-[80%]">{generationText}</span>
+                <span className="font-mono text-emerald-600 shrink-0">{generationProgress}%</span>
+              </div>
+              <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div 
+                  className="h-full bg-gradient-to-r from-emerald-500 to-teal-600 transition-all duration-500 rounded-full"
+                  style={{ width: `${generationProgress}%` }}
+                />
+              </div>
+              <span className="text-[9px] text-slate-400 italic text-center mt-1">El clon digital se está animando...</span>
+            </div>
+          ) : (
+            <>
+              <textarea
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSendQuestion();
+                  }
+                }}
+                placeholder="Escribe tu pregunta aquí..."
+                className="w-full h-16 px-3 py-2 text-xs md:text-sm text-slate-700 bg-slate-50/50 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 resize-none"
+              />
+              <button
+                onClick={handleSendQuestion}
+                className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-md flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]"
+              >
+                <Send size={14} />
+                <span>Enviar Pregunta</span>
+              </button>
+            </>
+          )}
         </div>
 
       </div>
