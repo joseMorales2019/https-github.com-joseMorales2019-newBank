@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { supabase } from '../supabase';
 import AliadoOrders from './AliadoOrders';
+import { AdminAvatarPanel } from '../components/AvatarSystem';
 
 const Admin: React.FC<{ user: any }> = ({ user }) => {
   const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'disputes' | 'approvals' | 'active_loans' | 'verify_payments' | 'saving_vouchers' | 'active_savings' | 'return_vouchers' | 'validacion_pagos' | 'all_loans' | 'control_total' | 'control_global_pagos' | 'projects' | 'payment_requests' | 'store_admin' | 'orders_admin'>(user?.profile_type === 'aliado' ? 'store_admin' : 'dashboard');
@@ -805,6 +806,7 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8 sm:py-12">
+      <AdminAvatarPanel user={user} />
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-8 gap-6">
         <div>
           <h2 className="text-2xl sm:text-4xl font-black text-slate-900">Consola de Control</h2>

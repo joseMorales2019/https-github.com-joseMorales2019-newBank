@@ -1,11 +1,11 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../supabase';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useAnimation } from 'motion/react';
 import html2canvas from 'html2canvas';
 import { CameraTextScanner } from '../components/CameraTextScanner';
 import { InteractiveDialogue } from '../components/InteractiveDialogue';
-import { AdminAvatarPanel, getStoredConfig, saveStoredConfig } from '../components/AvatarSystem';
+import { AdminAvatarPanel, getStoredConfig, saveStoredConfig, SmartAvatarBubble } from '../components/AvatarSystem';
 
 const extractWompiUrl = (input: string) => {
   if (!input) return '';
@@ -153,6 +153,15 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
   const lastTriggerTimeRef = useRef<number>(Date.now());
   const [lastScannedText, setLastScannedText] = useState("");
   const [showGreetingIndicator, setShowGreetingIndicator] = useState(false);
+  const [avatarConfig, setAvatarConfig] = useState(getStoredConfig());
+  const avatarControls = useAnimation();
+  const [isAvatarCollapsed, setIsAvatarCollapsed] = useState(false);
+
+  useEffect(() => {
+    const handleSync = () => setAvatarConfig(getStoredConfig());
+    window.addEventListener('avatar-config-updated', handleSync);
+    return () => window.removeEventListener('avatar-config-updated', handleSync);
+  }, []);
 
   const generateGreetingVideo = async (name: string) => {
     console.log("generateGreetingVideo called for:", name);
@@ -877,6 +886,45 @@ const Dashboard: React.FC<{ user: any }> = ({ user }) => {
       />
 
       <AdminAvatarPanel user={user} />
+
+      {(avatarConfig?.show_on_home !== false || user?.is_admin || user?.profile_type === 'admin') && (
+        <motion.div
+           drag
+           dragMomentum={false}
+           animate={avatarControls}
+           onDragEnd={async (event, info) => {
+             const { point } = info;
+             // Si el mouse/dedo se suelta cerca del borde derecho
+             if (point.x > window.innerWidth - 150) {
+               setIsAvatarCollapsed(true);
+               // Asumiendo que el offset inicial es 0 (ubicado right-4 y bottom-4).
+               // Lo movemos a la derecha para ocultarlo parcialmente.
+               await avatarControls.start({ x: window.innerWidth > 768 ? 240 : 180, transition: { type: 'spring', bounce: 0.2, duration: 0.6 } });
+             } else {
+               setIsAvatarCollapsed(false);
+             }
+           }}
+           className="fixed bottom-4 right-4 z-[9999] pointer-events-auto cursor-grab active:cursor-grabbing flex flex-col items-center justify-center overflow-visible"
+        >
+          {isAvatarCollapsed && (
+            <div 
+              className="absolute -left-12 top-1/2 -translate-y-1/2 bg-white/90 p-3 rounded-l-xl shadow-xl cursor-pointer border border-slate-200"
+              onClick={() => {
+                setIsAvatarCollapsed(false);
+                avatarControls.start({ x: 0, y: 0, transition: { type: 'spring', bounce: 0.2, duration: 0.6 } });
+              }}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-emerald-600"><path d="m15 18-6-6 6-6"/></svg>
+            </div>
+          )}
+          <div className={`transition-opacity duration-300 ${isAvatarCollapsed ? 'opacity-40 pointer-events-none' : 'opacity-100'}`}>
+            <SmartAvatarBubble 
+              detectedUser={user || { name: 'Visitante', fullName: 'Visitante Invitado' }} 
+              scenario="greeting" 
+            />
+          </div>
+        </motion.div>
+      )}
 
       <AnimatePresence>
         {showTextScanner && (

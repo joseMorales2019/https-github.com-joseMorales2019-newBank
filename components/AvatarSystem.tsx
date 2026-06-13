@@ -9,6 +9,7 @@ export interface AvatarConfig {
   image_url: string;
   prompt: string;
   show_after_greeting: boolean;
+  show_on_home?: boolean;
   trigger_keywords: string;
   selected_personality: string;
   selected_behavior: string;
@@ -111,6 +112,7 @@ export const getStoredConfig = (): AvatarConfig => {
     image_url: DEFAULT_AVATAR_IMAGE,
     prompt: "A polished digital clone, highly realistic face, smiling professional banker, solid white background, Salvadoran aesthetic, highly detailed, 4k",
     show_after_greeting: true,
+    show_on_home: true,
     trigger_keywords: "newbank, tarjeta, precio, hola, celular, comprar, whatsapp",
     selected_personality: "hospitalaria",
     selected_behavior: "proactivo",
@@ -464,7 +466,7 @@ export const AdminAvatarPanel: React.FC<AdminAvatarPanelProps> = ({ user, onConf
     return () => clearInterval(interval);
   }, [previewScenario, sequences]);
 
-  if (!user || !user.is_admin) {
+  if (!user || (!user.is_admin && user.profile_type !== 'admin')) {
     return null; // strictly visible only to administrator
   }
 
@@ -479,6 +481,7 @@ export const AdminAvatarPanel: React.FC<AdminAvatarPanelProps> = ({ user, onConf
         prompt: config.prompt,
         image_url: config.image_url,
         show_after_greeting: config.show_after_greeting,
+        show_on_home: config.show_on_home,
         trigger_keywords: config.trigger_keywords,
         selected_personality: config.selected_personality,
         selected_behavior: config.selected_behavior,
@@ -642,6 +645,7 @@ export const AdminAvatarPanel: React.FC<AdminAvatarPanelProps> = ({ user, onConf
           prompt: updatedConfig.prompt,
           image_url: updatedConfig.image_url,
           show_after_greeting: updatedConfig.show_after_greeting,
+          show_on_home: updatedConfig.show_on_home,
           trigger_keywords: updatedConfig.trigger_keywords,
           selected_personality: updatedConfig.selected_personality,
           selected_behavior: updatedConfig.selected_behavior
@@ -993,6 +997,15 @@ export const AdminAvatarPanel: React.FC<AdminAvatarPanelProps> = ({ user, onConf
 
                 {/* Extra Options checkboxes */}
                 <div className="p-3 bg-slate-50 rounded-xl space-y-2.5">
+                  <label className="flex items-center gap-3 cursor-pointer text-xs font-semibold text-slate-700 select-none">
+                    <input
+                      type="checkbox"
+                      checked={config.show_on_home !== false}
+                      onChange={(e) => setConfig({ ...config, show_on_home: e.target.checked })}
+                      className="w-4 h-4 accent-slate-950"
+                    />
+                    Mostrar avatar en el inicio
+                  </label>
                   <label className="flex items-center gap-3 cursor-pointer text-xs font-semibold text-slate-700 select-none">
                     <input
                       type="checkbox"
