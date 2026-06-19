@@ -2075,8 +2075,7 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
         <div className="mt-4 w-64 md:w-80 bg-white/95 backdrop-blur-sm p-3 rounded-2xl shadow-lg border border-slate-100 flex flex-col gap-2 z-30 pointer-events-auto">
           {isGenerating ? (
             <div className="flex flex-col gap-2 py-3 px-1 animate-fadeIn">
-              <div className="flex justify-between items-center text-[10px] font-bold text-slate-500">
-                <span className="truncate max-w-[80%]">{generationText}</span>
+              <div className="flex justify-center items-center text-[10px] font-bold text-slate-500">
                 <span className="font-mono text-emerald-600 shrink-0">{generationProgress}%</span>
               </div>
               <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
