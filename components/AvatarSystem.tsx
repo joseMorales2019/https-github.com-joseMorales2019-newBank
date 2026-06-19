@@ -1177,34 +1177,88 @@ export const AdminAvatarPanel: React.FC<AdminAvatarPanelProps> = ({ user, onConf
                                 v.currentTime = 0;
                               }}
                             />
-                            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent p-2">
+                            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent p-2 flex justify-between items-center">
                                <p className="text-[7px] text-white/80 font-mono truncate">{video.name}</p>
+                               {config.video_url === video.url && (
+                                 <span className="bg-emerald-500 text-white text-[6px] font-black uppercase px-1.5 py-0.5 rounded animate-pulse">En Espera</span>
+                               )}
                             </div>
-                            
-                            <button 
-                              onClick={() => {
+                          </div>
+                          
+                          <div className="p-3 space-y-2.5">
+                            {/* Standby Video Selector Button */}
+                            <button
+                              onClick={async () => {
                                 const newConfig = { ...config, video_url: video.url };
                                 setConfig(newConfig);
                                 saveStoredConfig(newConfig);
                                 window.dispatchEvent(new Event('avatar-config-updated'));
+                                
+                                // Direct persistent save/upsert to supabase DB
+                                try {
+                                  const { data: existing } = await supabase.from('avatar_configs').select('id').limit(1).single();
+                                  await supabase.from('avatar_configs').upsert({
+                                    id: existing?.id || (newConfig.id || crypto.randomUUID()),
+                                    prompt: newConfig.prompt,
+                                    image_url: newConfig.image_url,
+                                    show_after_greeting: newConfig.show_after_greeting,
+                                    show_on_home: newConfig.show_on_home,
+                                    trigger_keywords: newConfig.trigger_keywords,
+                                    selected_personality: newConfig.selected_personality,
+                                    selected_behavior: newConfig.selected_behavior,
+                                    permanent_animation_prompt: newConfig.permanent_animation_prompt,
+                                    video_emotions: newConfig.video_emotions,
+                                    video_settings: newConfig.video_settings,
+                                    video_triggers: newConfig.video_triggers,
+                                    is_tiktoker_mode_enabled: newConfig.is_tiktoker_mode_enabled,
+                                    video_url: video.url
+                                  });
+                                } catch (err) {
+                                  console.warn("Direct standby DB sync failed:", err);
+                                }
                               }}
-                              className="absolute top-2 right-2 bg-white/90 text-blue-600 hover:bg-blue-600 hover:text-white w-7 h-7 rounded-full flex items-center justify-center transition-all duration-300 shadow-lg scale-0 group-hover:scale-100 active:scale-90"
-                              title="Usar Video"
+                              className={`w-full py-1.5 px-2.5 rounded-xl text-[9px] font-black uppercase border tracking-wider transition-all flex items-center justify-center gap-1.5 ${
+                                config.video_url === video.url
+                                  ? "bg-emerald-500 border-emerald-500 text-white shadow-md shadow-emerald-500/10 cursor-default"
+                                  : "bg-slate-50 border-slate-100 text-slate-700 hover:bg-slate-100 hover:border-slate-200 active:scale-[0.98]"
+                              }`}
                             >
-                              <Play size={12} fill="currentColor" />
+                              <Play size={9} fill={config.video_url === video.url ? "white" : "currentColor"} className={config.video_url === video.url ? "animate-pulse" : ""} />
+                              <span>{config.video_url === video.url ? "Video de Espera Activo" : "Fijar como Espera"}</span>
                             </button>
-                          </div>
-                          
-                          <div className="p-3 space-y-2.5">
+
                             <div className="space-y-1.5">
                               <input
                                 type="text"
                                 value={config.video_emotions?.[video.name] || ""}
-                                onChange={(e) => {
+                                onChange={async (e) => {
                                   const newEmotions = { ...(config.video_emotions || {}), [video.name]: e.target.value };
                                   const newConfig = { ...config, video_emotions: newEmotions };
                                   setConfig(newConfig);
                                   saveStoredConfig(newConfig);
+                                  
+                                  // Directly update database with the action text
+                                  try {
+                                    const { data: existing } = await supabase.from('avatar_configs').select('id').limit(1).single();
+                                    await supabase.from('avatar_configs').upsert({
+                                      id: existing?.id || (newConfig.id || crypto.randomUUID()),
+                                      prompt: newConfig.prompt,
+                                      image_url: newConfig.image_url,
+                                      show_after_greeting: newConfig.show_after_greeting,
+                                      show_on_home: newConfig.show_on_home,
+                                      trigger_keywords: newConfig.trigger_keywords,
+                                      selected_personality: newConfig.selected_personality,
+                                      selected_behavior: newConfig.selected_behavior,
+                                      permanent_animation_prompt: newConfig.permanent_animation_prompt,
+                                      video_emotions: newConfig.video_emotions,
+                                      video_settings: newConfig.video_settings,
+                                      video_triggers: newConfig.video_triggers,
+                                      is_tiktoker_mode_enabled: newConfig.is_tiktoker_mode_enabled,
+                                      video_url: newConfig.video_url
+                                    });
+                                  } catch (err) {
+                                    console.warn("Direct DB sync for video emotions failed:", err);
+                                  }
                                 }}
                                 className="w-full px-2.5 py-1.5 text-[9px] rounded-lg border-none bg-slate-50 text-slate-600 outline-none focus:ring-1 focus:ring-blue-400 placeholder:text-slate-300 font-medium transition-all"
                                 placeholder="Emoción / Acción..."
@@ -1212,11 +1266,34 @@ export const AdminAvatarPanel: React.FC<AdminAvatarPanelProps> = ({ user, onConf
                               <input
                                 type="text"
                                 value={config.video_triggers?.[video.name] || ""}
-                                onChange={(e) => {
+                                onChange={async (e) => {
                                   const newTriggers = { ...(config.video_triggers || {}), [video.name]: e.target.value };
                                   const newConfig = { ...config, video_triggers: newTriggers };
                                   setConfig(newConfig);
                                   saveStoredConfig(newConfig);
+
+                                  // Directly update database with the video triggers
+                                  try {
+                                    const { data: existing } = await supabase.from('avatar_configs').select('id').limit(1).single();
+                                    await supabase.from('avatar_configs').upsert({
+                                      id: existing?.id || (newConfig.id || crypto.randomUUID()),
+                                      prompt: newConfig.prompt,
+                                      image_url: newConfig.image_url,
+                                      show_after_greeting: newConfig.show_after_greeting,
+                                      show_on_home: newConfig.show_on_home,
+                                      trigger_keywords: newConfig.trigger_keywords,
+                                      selected_personality: newConfig.selected_personality,
+                                      selected_behavior: newConfig.selected_behavior,
+                                      permanent_animation_prompt: newConfig.permanent_animation_prompt,
+                                      video_emotions: newConfig.video_emotions,
+                                      video_settings: newConfig.video_settings,
+                                      video_triggers: newConfig.video_triggers,
+                                      is_tiktoker_mode_enabled: newConfig.is_tiktoker_mode_enabled,
+                                      video_url: newConfig.video_url
+                                    });
+                                  } catch (err) {
+                                    console.warn("Direct DB sync for video triggers failed:", err);
+                                  }
                                 }}
                                 className="w-full px-2.5 py-1.5 text-[9px] rounded-lg border-none bg-emerald-50 text-emerald-700 outline-none focus:ring-1 focus:ring-emerald-400 placeholder:text-emerald-300 font-bold transition-all"
                                 placeholder="Triggers..."
@@ -1481,6 +1558,7 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
   const [generationText, setGenerationText] = useState("");
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [tempVideoUrl, setTempVideoUrl] = useState<string | null>(null);
   const recognitionRef = useRef<any>(null);
   const transcriptRef = useRef("");
 
@@ -1588,10 +1666,7 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
     if (bestMatchVideo) {
       console.log(`Manual trigger match found: ${bestMatchVideo}`);
       const videoUrl = `https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newbankVideoAnimadoAvatar/${bestMatchVideo}`;
-      
-      const newConfig = { ...config, video_url: videoUrl };
-      saveStoredConfig(newConfig);
-      window.dispatchEvent(new Event('avatar-config-updated'));
+      setTempVideoUrl(videoUrl);
       setQuestion("");
     } else {
       console.log("No video triggers matched for question:", currentQuestion);
@@ -1666,10 +1741,47 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
               setGenerationProgress(100);
               setGenerationText("¡Video generado exitosamente!");
 
-              // Dynamically play this video automatically & immediately
-              const updatedConfig = { ...config, video_url: statusData.video_url };
+              // Dynamically play this video automatically & immediately without losing standby video config
+              setTempVideoUrl(statusData.video_url);
+
+              // Extract video name to map action and trigger
+              const videoName = statusData.video_url.split('/').pop() || "";
+              const newEmotions = { ...(config.video_emotions || {}), [videoName]: respuestaGenerada };
+              const newTriggers = { ...(config.video_triggers || {}), [videoName]: currentQuestion };
+
+              const updatedConfig = {
+                ...config,
+                video_emotions: newEmotions,
+                video_triggers: newTriggers
+              };
+
+              // Save in state & local storage
               setConfig(updatedConfig);
               saveStoredConfig(updatedConfig);
+
+              // Auto-sync action and triggers for this new video directly to the Supabase database
+              try {
+                const { data: existing } = await supabase.from('avatar_configs').select('id').limit(1).single();
+                await supabase.from('avatar_configs').upsert({
+                  id: existing?.id || (updatedConfig.id || crypto.randomUUID()),
+                  prompt: updatedConfig.prompt,
+                  image_url: updatedConfig.image_url,
+                  show_after_greeting: updatedConfig.show_after_greeting,
+                  show_on_home: updatedConfig.show_on_home,
+                  trigger_keywords: updatedConfig.trigger_keywords,
+                  selected_personality: updatedConfig.selected_personality,
+                  selected_behavior: updatedConfig.selected_behavior,
+                  permanent_animation_prompt: updatedConfig.permanent_animation_prompt,
+                  video_emotions: updatedConfig.video_emotions,
+                  video_settings: updatedConfig.video_settings,
+                  video_triggers: updatedConfig.video_triggers,
+                  is_tiktoker_mode_enabled: updatedConfig.is_tiktoker_mode_enabled,
+                  video_url: updatedConfig.video_url // retain the active standby video unchanged
+                });
+              } catch (dbErr) {
+                console.warn("Could not save new generated video triggers/emotions to DB:", dbErr);
+              }
+
               window.dispatchEvent(new Event('avatar-config-updated'));
 
               // Reset question and generation state
@@ -1752,7 +1864,8 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
     };
   }, [scenario]);
 
-  const currentVideoName = config.video_url ? config.video_url.split('/').pop() || "" : "";
+  const currentActiveVideoUrl = tempVideoUrl || config.video_url;
+  const currentVideoName = currentActiveVideoUrl ? currentActiveVideoUrl.split('/').pop() || "" : "";
   const videoSettings = config.video_settings?.[currentVideoName] || { loop: true, mute_at_end: false };
 
   // Determine image to show
@@ -1764,8 +1877,8 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
   const currentImageFromSeq = resolveImageUrl(rawImageFromSeq, config, userBaseImage);
 
   // Crossfade and transition tracking to avoid abrupt transitions between videos
-  const activeSource = (config.video_url && !(currentImageFromSeq.match(/\.(mp4|webm|ogg)$/i) || currentImageFromSeq.includes('VideoAnimadoAvatar')))
-    ? config.video_url
+  const activeSource = (currentActiveVideoUrl && !(currentImageFromSeq.match(/\.(mp4|webm|ogg)$/i) || currentImageFromSeq.includes('VideoAnimadoAvatar')))
+    ? currentActiveVideoUrl
     : (currentImageFromSeq.match(/\.(mp4|webm|ogg)$/i) || currentImageFromSeq.includes('VideoAnimadoAvatar'))
     ? currentImageFromSeq
     : null;
@@ -1881,6 +1994,11 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
     window.dispatchEvent(new CustomEvent('avatar-video-ended', { 
       detail: { videoUrl } 
     }));
+
+    if (tempVideoUrl && videoUrl === tempVideoUrl) {
+      setTempVideoUrl(null);
+      return;
+    }
 
     const shouldLoop = videoSettings.loop !== false;
 
