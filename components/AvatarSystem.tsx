@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../supabase';
-import { Play, RotateCcw, VolumeX, Shuffle, Zap, Terminal, Send, Maximize2, Minimize2 } from 'lucide-react';
+import { Play, RotateCcw, VolumeX, Shuffle, Zap, Terminal, Send, Maximize2, Minimize2, Mic, MicOff } from 'lucide-react';
 
 const getApiUrl = (path: string): string => {
   if (path.startsWith("http://") || path.startsWith("https://")) {
@@ -1480,10 +1480,93 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
   const [generationProgress, setGenerationProgress] = useState(0);
   const [generationText, setGenerationText] = useState("");
   const [isFullScreen, setIsFullScreen] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const recognitionRef = useRef<any>(null);
+  const transcriptRef = useRef("");
 
-  const handleSendQuestion = async () => {
-    if (!question.trim() || isGenerating) return;
-    const lowerText = question.toLowerCase();
+  const startListening = () => {
+    setIsListening(true);
+    transcriptRef.current = "";
+    setQuestion("");
+    
+    const SpeechRecognitionObject = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognitionObject) {
+      alert("Su navegador no soporta el reconocimiento de voz. Pruebe con Google Chrome.");
+      setIsListening(false);
+      return;
+    }
+    
+    try {
+      const rec = new SpeechRecognitionObject();
+      rec.continuous = false;
+      rec.interimResults = true;
+      rec.lang = "es-SV";
+      
+      rec.onresult = (event: any) => {
+        let interimTranscript = '';
+        let finalTranscript = '';
+        
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          if (event.results[i].isFinal) {
+            finalTranscript += event.results[i][0].transcript;
+          } else {
+            interimTranscript += event.results[i][0].transcript;
+          }
+        }
+        
+        const currentText = finalTranscript || interimTranscript;
+        if (currentText) {
+          setQuestion(currentText);
+          transcriptRef.current = currentText;
+        }
+      };
+      
+      rec.onerror = (event: any) => {
+        console.error("Speech recognition error:", event.error);
+        setIsListening(false);
+      };
+      
+      rec.onend = () => {
+        setIsListening(false);
+        const textToSend = transcriptRef.current.trim();
+        if (textToSend) {
+          handleSendQuestion(textToSend);
+        }
+      };
+      
+      recognitionRef.current = rec;
+      rec.start();
+    } catch (e) {
+      console.error("Failed to start SpeechRecognition:", e);
+      setIsListening(false);
+    }
+  };
+
+  const stopListening = () => {
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch (e) {
+        console.error("Error stopping voice recognition:", e);
+      }
+    }
+    setIsListening(false);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch (e) {}
+      }
+    };
+  }, []);
+
+  const handleSendQuestion = async (textToUse?: string) => {
+    const currentQuestion = textToUse !== undefined ? textToUse : question;
+    if (!currentQuestion.trim() || isGenerating) return;
+    const lowerText = currentQuestion.toLowerCase();
     let bestMatchVideo: string | null = null;
     let matchScore = 0;
 
@@ -1511,13 +1594,13 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
       window.dispatchEvent(new Event('avatar-config-updated'));
       setQuestion("");
     } else {
-      console.log("No video triggers matched for question:", question);
+      console.log("No video triggers matched for question:", currentQuestion);
       setIsGenerating(true);
       setGenerationProgress(10);
       setGenerationText("Analizando pregunta con IA avanzada...");
       
       try {
-        const promptToAi = `Analiza semánticamente esta pregunta en relación con la empresa NewBank Store (que ofrece microcréditos rápidos/inmediatos en El Salvador en 5 minutos por WhatsApp para comprar celulares, electrodomésticos y artículos militares/tácticos en https://www.newbank.store/#/). Brinda una respuesta natural, profesional, muy breve y coherente basada exclusivamente en esta información empresarial. IMPORTANTE: Resume al máximo la respuesta, limitándola a un máximo de 8 a 12 palabras (aproximadamente una frase sumamente corta) para que la lectura por voz quepa perfectamente en un video de exactamente 4 segundos de duración. No agregues introducciones ni explicaciones de relleno. \n\nPregunta: ${question}`;
+        const promptToAi = `Analiza semánticamente esta pregunta en relación con la empresa NewBank Store (que ofrece microcréditos rápidos/inmediatos en El Salvador en 5 minutos por WhatsApp para comprar celulares, electrodomésticos y artículos militares/tácticos en https://www.newbank.store/#/). Brinda una respuesta natural, profesional, muy breve y coherente basada exclusivamente en esta información empresarial. IMPORTANTE: Resume al máximo la respuesta, limitándola a un máximo de 8 a 12 palabras (aproximadamente una frase sumamente corta) para que la lectura por voz quepa perfectamente en un video de exactamente 4 segundos de duración. No agregues introducciones ni explicaciones de relleno. \n\nPregunta: ${currentQuestion}`;
         
         const response = await fetch(getApiUrl("/api/chat"), {
           method: "POST",
@@ -2097,16 +2180,34 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
                     handleSendQuestion();
                   }
                 }}
-                placeholder="Escribe tu pregunta aquí..."
-                className="w-full h-16 px-3 py-2 text-xs md:text-sm text-slate-700 bg-slate-50/50 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 resize-none"
+                placeholder={isListening ? "Escuchando... Habla ahora..." : "Escribe tu pregunta aquí..."}
+                className={`w-full h-16 px-3 py-2 text-xs md:text-sm text-slate-700 rounded-xl border focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 resize-none transition-all ${
+                  isListening 
+                    ? "bg-red-50/20 border-red-300 ring-2 ring-red-500/20" 
+                    : "bg-slate-50/50 border-slate-200"
+                }`}
               />
-              <button
-                onClick={handleSendQuestion}
-                className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-md flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]"
-              >
-                <Send size={14} />
-                <span>Enviar Pregunta</span>
-              </button>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => handleSendQuestion()}
+                  className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-md flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]"
+                >
+                  <Send size={14} />
+                  <span>Enviar Pregunta</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={isListening ? stopListening : startListening}
+                  className={`px-3 py-2 rounded-xl text-xs font-semibold shadow-md flex items-center justify-center transition-all active:scale-[0.98] ${
+                    isListening 
+                      ? "bg-red-500 hover:bg-red-600 text-white animate-pulse" 
+                      : "bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200"
+                  }`}
+                  title={isListening ? "Detener grabación de voz" : "Preguntar con tu voz"}
+                >
+                  {isListening ? <MicOff size={15} /> : <Mic size={15} />}
+                </button>
+              </div>
             </>
           )}
         </div>
