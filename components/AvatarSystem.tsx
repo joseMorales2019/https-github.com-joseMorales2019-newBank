@@ -1865,28 +1865,28 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
 
   if (typeof window !== 'undefined' && isFullScreen) {
     return createPortal(
-      <div className="fixed inset-0 bg-white z-[999999] flex flex-col items-center justify-center overflow-y-auto p-4 md:p-8 select-none animate-fadeIn">
+      <div className="fixed inset-0 w-full h-[100dvh] bg-white z-[999999] flex flex-col items-center justify-center p-4 md:p-8 select-none animate-fadeIn overflow-hidden">
         {/* Fullscreen Close/Exit Button at top-right of screen */}
         <button
           onClick={(e) => {
             e.stopPropagation();
             setIsFullScreen(false);
           }}
-          className="fixed top-6 right-6 p-3 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-full shadow-lg z-[1000000] hover:scale-110 active:scale-90 transition-all flex items-center gap-2 font-bold text-xs border border-slate-200/50 cursor-pointer"
+          className="absolute top-4 right-4 md:top-6 md:right-6 p-2.5 sm:p-3 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-full shadow-lg z-[1000000] hover:scale-110 active:scale-90 transition-all flex items-center gap-2 font-bold text-xs border border-slate-200/50 cursor-pointer"
           title="Salir de Pantalla Completa"
         >
-          <Minimize2 size={18} />
+          <Minimize2 size={16} />
           <span className="hidden sm:inline font-bold">Salir</span>
         </button>
 
-        <div className="relative flex flex-col items-center max-w-full">
-          {/* Avatar Head Capsule and Vector Speech Sync Mouth Area */}
-          <div className="relative w-64 h-64 sm:w-[320px] sm:h-[320px] md:w-[450px] md:h-[450px] rounded-full transition-all duration-500 overflow-hidden z-20 bg-white shadow-2xl border border-slate-100 mb-6">
+        <div className="relative flex flex-col items-center justify-center">
+          {/* Avatar Head Capsule and Vector Speech Sync Mouth Area (Standard size preserved) */}
+          <div className="relative w-48 h-48 md:w-72 md:h-72 rounded-full transition-all duration-500 overflow-hidden z-20 bg-white shadow-2xl border border-slate-100 flex-shrink-0">
             
             {showGreetingIndicator && (
                 <div className="absolute inset-0 z-50 flex items-center justify-center pointer-events-none">
-                   <div className="absolute w-[300px] h-[300px] sm:w-[400px] sm:h-[400px] md:w-[500px] md:h-[500px] rounded-full border-4 border-green-400 animate-ping opacity-75"></div>
-                   <div className="absolute w-[350px] h-[350px] sm:w-[450px] sm:h-[450px] md:w-[550px] md:h-[550px] rounded-full border-2 border-green-400 animate-pulse opacity-50"></div>
+                   <div className="absolute w-56 h-56 rounded-full border-4 border-green-400 animate-ping opacity-75"></div>
+                   <div className="absolute w-64 h-64 rounded-full border-2 border-green-400 animate-pulse opacity-50"></div>
                 </div>
             )}
 
@@ -1963,52 +1963,11 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
                 e.stopPropagation();
                 setIsFullScreen(false);
               }}
-              className="absolute bottom-4 right-4 p-2.5 bg-white hover:bg-slate-50 text-slate-700 rounded-full shadow-lg border border-slate-200 z-40 transition-all hover:scale-110 active:scale-95 cursor-pointer"
+              className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 p-2 bg-white hover:bg-slate-50 text-slate-700 rounded-full shadow-lg border border-slate-200 z-40 transition-all hover:scale-110 active:scale-95 cursor-pointer"
               title="Salir de Pantalla Completa"
             >
-              <Minimize2 size={16} />
+              <Minimize2 size={14} />
             </button>
-          </div>
-
-          {/* Custom Question Analyzer Controls */}
-          <div className="w-80 sm:w-[400px] md:w-[480px] bg-white p-4 rounded-2xl shadow-xl border border-slate-100 flex flex-col gap-2 z-30 pointer-events-auto">
-            {isGenerating ? (
-              <div className="flex flex-col gap-2 py-3 px-1 animate-fadeIn">
-                <div className="flex justify-between items-center text-xs font-bold text-slate-500">
-                  <span className="truncate max-w-[80%]">{generationText}</span>
-                  <span className="font-mono text-emerald-600 shrink-0">{generationProgress}%</span>
-                </div>
-                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                  <div 
-                    className="h-full bg-gradient-to-r from-emerald-500 to-teal-600 transition-all duration-500 rounded-full"
-                    style={{ width: `${generationProgress}%` }}
-                  />
-                </div>
-                <span className="text-[10px] text-slate-400 italic text-center mt-1">El clon digital se está animando...</span>
-              </div>
-            ) : (
-              <>
-                <textarea
-                  value={question}
-                  onChange={(e) => setQuestion(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSendQuestion();
-                    }
-                  }}
-                  placeholder="Escribe tu pregunta aquí..."
-                  className="w-full h-20 px-4 py-3 text-xs sm:text-sm text-slate-700 bg-slate-50/50 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 resize-none"
-                />
-                <button
-                  onClick={handleSendQuestion}
-                  className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-semibold shadow-md flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]"
-                >
-                  <Send size={14} />
-                  <span>Enviar Pregunta</span>
-                </button>
-              </>
-            )}
           </div>
         </div>
       </div>,
