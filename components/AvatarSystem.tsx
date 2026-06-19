@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../supabase';
-import { Play, RotateCcw, VolumeX, Shuffle, Zap, Terminal, Send } from 'lucide-react';
+import { Play, RotateCcw, VolumeX, Shuffle, Zap, Terminal, Send, Maximize2, Minimize2 } from 'lucide-react';
 
 const getApiUrl = (path: string): string => {
   if (path.startsWith("http://") || path.startsWith("https://")) {
@@ -1478,6 +1479,7 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationProgress, setGenerationProgress] = useState(0);
   const [generationText, setGenerationText] = useState("");
+  const [isFullScreen, setIsFullScreen] = useState(false);
 
   const handleSendQuestion = async () => {
     if (!question.trim() || isGenerating) return;
@@ -1861,10 +1863,175 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
   ];
   const activeFilter = isSpeaking ? filterPresets[frameIndex % 5] : "contrast(102%) saturate(105%) brightness(100%)";
 
+  if (typeof window !== 'undefined' && isFullScreen) {
+    return createPortal(
+      <div className="fixed inset-0 bg-white z-[999999] flex flex-col items-center justify-center overflow-y-auto p-4 md:p-8 select-none animate-fadeIn">
+        {/* Fullscreen Close/Exit Button at top-right of screen */}
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            setIsFullScreen(false);
+          }}
+          className="fixed top-6 right-6 p-3 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-full shadow-lg z-[1000000] hover:scale-110 active:scale-90 transition-all flex items-center gap-2 font-bold text-xs border border-slate-200/50 cursor-pointer"
+          title="Salir de Pantalla Completa"
+        >
+          <Minimize2 size={18} />
+          <span className="hidden sm:inline font-bold">Salir</span>
+        </button>
+
+        <div className="relative flex flex-col items-center max-w-full">
+          {/* Avatar Head Capsule and Vector Speech Sync Mouth Area */}
+          <div className="relative w-64 h-64 sm:w-[320px] sm:h-[320px] md:w-[450px] md:h-[450px] rounded-full transition-all duration-500 overflow-hidden z-20 bg-white shadow-2xl border border-slate-100 mb-6">
+            
+            {showGreetingIndicator && (
+                <div className="absolute inset-0 z-50 flex items-center justify-center pointer-events-none">
+                   <div className="absolute w-[300px] h-[300px] sm:w-[400px] sm:h-[400px] md:w-[500px] md:h-[500px] rounded-full border-4 border-green-400 animate-ping opacity-75"></div>
+                   <div className="absolute w-[350px] h-[350px] sm:w-[450px] sm:h-[450px] md:w-[550px] md:h-[550px] rounded-full border-2 border-green-400 animate-pulse opacity-50"></div>
+                </div>
+            )}
+
+            <div className="w-full h-full rounded-full overflow-hidden flex items-center justify-center relative bg-white">
+              {/* Previous Video Transition Layer for Seamless Crossfading */}
+              {transitionState.prevUrl && (
+                <video
+                  key={`prev-video-${transitionState.transitionKey}`}
+                  src={transitionState.prevUrl}
+                  autoPlay={false}
+                  loop={false}
+                  muted
+                  playsInline
+                  controls={false}
+                  ref={(el) => {
+                    if (el) {
+                      el.currentTime = transitionState.prevTime;
+                      el.pause();
+                      const handlePlayBypass = () => el.pause();
+                      el.addEventListener('play', handlePlayBypass);
+                      if (el.currentTime !== transitionState.prevTime) {
+                        el.currentTime = transitionState.prevTime;
+                      }
+                    }
+                  }}
+                  style={{ 
+                    filter: activeFilter,
+                    transform: activeCameraStyle.transform,
+                  }}
+                  className={`absolute inset-0 w-full h-full object-cover z-30 pointer-events-none transition-opacity duration-[1500ms] ease-in-out ${
+                    transitionState.transitionActive ? "opacity-0" : "opacity-100"
+                  }`}
+                />
+              )}
+              {/* The photographic face physical layer (Image or Autoplay Video) */}
+              {finalVideoSource ? (
+                <video
+                  key={finalVideoSource}
+                  ref={videoRef}
+                  src={finalVideoSource}
+                  autoPlay
+                  loop={false}
+                  onEnded={(e) => handleVideoEnded(finalVideoSource, e)}
+                  muted={!isSpeaking}
+                  playsInline
+                  controls={false}
+                  style={{ 
+                    filter: activeFilter,
+                    transform: activeCameraStyle.transform
+                  }}
+                  className={`w-full h-full object-cover transition-all ease-out transition-opacity duration-[1500ms] ease-in-out ${currentOpacityClass}`}
+                  onClick={(e) => {
+                    const video = e.currentTarget;
+                    video.muted = !video.muted;
+                  }}
+                />
+              ) : (
+                <img
+                  src={currentImageFromSeq}
+                  alt="Smart Avatar Face"
+                  style={{ 
+                    filter: activeFilter,
+                    transform: activeCameraStyle.transform
+                  }}
+                  className={`w-full h-full object-cover transition-all ease-out transition-opacity duration-[1500ms] ease-in-out ${currentOpacityClass}`}
+                  referrerPolicy="no-referrer"
+                />
+              )}
+            </div>
+
+            {/* Minimize button overlay on avatar circle bottom right corner */}
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsFullScreen(false);
+              }}
+              className="absolute bottom-4 right-4 p-2.5 bg-white hover:bg-slate-50 text-slate-700 rounded-full shadow-lg border border-slate-200 z-40 transition-all hover:scale-110 active:scale-95 cursor-pointer"
+              title="Salir de Pantalla Completa"
+            >
+              <Minimize2 size={16} />
+            </button>
+          </div>
+
+          {/* Custom Question Analyzer Controls */}
+          <div className="w-80 sm:w-[400px] md:w-[480px] bg-white p-4 rounded-2xl shadow-xl border border-slate-100 flex flex-col gap-2 z-30 pointer-events-auto">
+            {isGenerating ? (
+              <div className="flex flex-col gap-2 py-3 px-1 animate-fadeIn">
+                <div className="flex justify-between items-center text-xs font-bold text-slate-500">
+                  <span className="truncate max-w-[80%]">{generationText}</span>
+                  <span className="font-mono text-emerald-600 shrink-0">{generationProgress}%</span>
+                </div>
+                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div 
+                    className="h-full bg-gradient-to-r from-emerald-500 to-teal-600 transition-all duration-500 rounded-full"
+                    style={{ width: `${generationProgress}%` }}
+                  />
+                </div>
+                <span className="text-[10px] text-slate-400 italic text-center mt-1">El clon digital se está animando...</span>
+              </div>
+            ) : (
+              <>
+                <textarea
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSendQuestion();
+                    }
+                  }}
+                  placeholder="Escribe tu pregunta aquí..."
+                  className="w-full h-20 px-4 py-3 text-xs sm:text-sm text-slate-700 bg-slate-50/50 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 resize-none"
+                />
+                <button
+                  onClick={handleSendQuestion}
+                  className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-semibold shadow-md flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]"
+                >
+                  <Send size={14} />
+                  <span>Enviar Pregunta</span>
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      </div>,
+      document.body
+    );
+  }
+
   return (
     <div className="relative flex flex-col items-center justify-center select-none">
       
       <div className="relative flex flex-col items-center">
+        {/* Fullscreen Button shown on top right of the normal Avatar capsule container layout */}
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            setIsFullScreen(true);
+          }}
+          className="absolute -top-3 -right-3 p-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-full shadow-lg z-30 transition-all hover:scale-110 active:scale-95 cursor-pointer"
+          title="Ver en Pantalla Completa"
+        >
+          <Maximize2 size={15} />
+        </button>
+
         {/* Avatar Head Capsule and Vector Speech Sync Mouth Area */}
         <div className={`relative w-48 h-48 md:w-72 md:h-72 rounded-full transition-all duration-500 overflow-hidden z-20 bg-white`}>
           
