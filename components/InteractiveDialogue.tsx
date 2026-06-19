@@ -2,6 +2,21 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { SmartAvatarBubble, getStoredConfig } from './AvatarSystem';
 
+const getApiUrl = (path: string): string => {
+  if (path.startsWith("http://") || path.startsWith("https://")) {
+    return path;
+  }
+  if (typeof window !== "undefined") {
+    const hostname = window.location.hostname;
+    const isLocalOrPreview = hostname === "localhost" || hostname === "127.0.0.1" || hostname.includes("run.app") || hostname.includes("webcontainer.io");
+    if (!isLocalOrPreview) {
+      const cleanPath = path.startsWith("/") ? path : `/${path}`;
+      return `https://apiavatar.onrender.com${cleanPath}`;
+    }
+  }
+  return path;
+};
+
 interface InteractiveDialogueProps {
   isOpen: boolean;
   onClose: () => void;
@@ -246,7 +261,7 @@ export const InteractiveDialogue: React.FC<InteractiveDialogueProps> = ({
     setIsSpeaking(true);
 
     try {
-      const response = await fetch("/api/tts", {
+      const response = await fetch(getApiUrl("/api/tts"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text, voice: "Zephyr" })
@@ -403,7 +418,7 @@ export const InteractiveDialogue: React.FC<InteractiveDialogueProps> = ({
 
     // Attempt real-time Gemini AI response first for total dialog effectiveness
     try {
-      const response = await fetch("/api/chat", {
+      const response = await fetch(getApiUrl("/api/chat"), {
         method: "POST",
         headers: {
           "Content-Type": "application/json"

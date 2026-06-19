@@ -3,6 +3,21 @@ import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../supabase';
 import { Play, RotateCcw, VolumeX, Shuffle, Zap, Terminal, Send } from 'lucide-react';
 
+const getApiUrl = (path: string): string => {
+  if (path.startsWith("http://") || path.startsWith("https://")) {
+    return path;
+  }
+  if (typeof window !== "undefined") {
+    const hostname = window.location.hostname;
+    const isLocalOrPreview = hostname === "localhost" || hostname === "127.0.0.1" || hostname.includes("run.app") || hostname.includes("webcontainer.io");
+    if (!isLocalOrPreview) {
+      const cleanPath = path.startsWith("/") ? path : `/${path}`;
+      return `https://apiavatar.onrender.com${cleanPath}`;
+    }
+  }
+  return path;
+};
+
 // System configuration and structures
 export interface AvatarConfig {
   id?: string;
@@ -273,7 +288,7 @@ export const generateImageSequence = (initialImgUrl: string, finalImgUrl: string
  */
 export const generateAvatarImage = async (prompt: string, personality: string): Promise<{ url: string; fallbackActive: boolean; message?: string }> => {
   const BACKEND_URL = (import.meta as any).env?.VITE_BACKEND_URL || (import.meta as any).env?.BACKEND_URL || "";
-  const endpoint = `${BACKEND_URL ? BACKEND_URL.replace(/\/$/, '') : ''}/imagen`;
+  const endpoint = BACKEND_URL ? `${BACKEND_URL.replace(/\/$/, '')}/imagen` : getApiUrl("/imagen");
   
   try {
     const response = await fetch(endpoint, {
@@ -370,7 +385,7 @@ export const AdminAvatarPanel: React.FC<AdminAvatarPanelProps> = ({ user, onConf
       const activeImg = config.initial_image_url || config.image_url || DEFAULT_AVATAR_IMAGE;
       const combinedPrompt = `${config.permanent_animation_prompt || 'Professional friendly Salvadoran banker matching reference model detail, moving naturally, smiling slightly, looking at camera, solid white background, high definition video'} ${config.prompt || ''}`.trim().substring(0, 4096);
       
-      const initRes = await fetch("/api/video-start", {
+      const initRes = await fetch(getApiUrl("/api/video-start"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ 
@@ -395,7 +410,7 @@ export const AdminAvatarPanel: React.FC<AdminAvatarPanelProps> = ({ user, onConf
       // Start Polling
       const pollInterval = setInterval(async () => {
         try {
-          const statusRes = await fetch(`/api/video-status/${generationId}`);
+          const statusRes = await fetch(getApiUrl(`/api/video-status/${generationId}`));
           if (!statusRes.ok) {
             throw new Error("Error consultando estado del video.");
           }
@@ -537,7 +552,7 @@ export const AdminAvatarPanel: React.FC<AdminAvatarPanelProps> = ({ user, onConf
       if (dbSeqs) setSequences(dbSeqs);
       
       try {
-        const response = await fetch('/api/videos');
+        const response = await fetch(getApiUrl('/api/videos'));
         if (response.ok) {
           const result = await response.json();
           if (result.success && result.videos) {
@@ -1502,7 +1517,7 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
       try {
         const promptToAi = `Analiza semánticamente esta pregunta en relación con la empresa NewBank Store (que ofrece microcréditos rápidos/inmediatos en El Salvador en 5 minutos por WhatsApp para comprar celulares, electrodomésticos y artículos militares/tácticos en https://www.newbank.store/#/). Brinda una respuesta natural, profesional, muy breve y coherente basada exclusivamente en esta información empresarial. IMPORTANTE: Resume al máximo la respuesta, limitándola a un máximo de 8 a 12 palabras (aproximadamente una frase sumamente corta) para que la lectura por voz quepa perfectamente en un video de exactamente 4 segundos de duración. No agregues introducciones ni explicaciones de relleno. \n\nPregunta: ${question}`;
         
-        const response = await fetch("/api/chat", {
+        const response = await fetch(getApiUrl("/api/chat"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -1526,7 +1541,7 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
         const videoPrompt = `Asesor virtual o representante oficial de NewBank. El personaje principal de la imagen responde de forma natural y conversacional, diciendo: "${respuestaGenerada}". Debe mantener movimientos corporales realistas, sincronizar expresiones faciales con el contenido de la respuesta, mirar hacia la cámara como si estuviera interactuando directamente con el usuario, utilizar un tono profesional, amigable y persuasivo en español de El Salvador.`;
 
         const activeImg = config.initial_image_url || config.image_url || DEFAULT_AVATAR_IMAGE;
-        const initRes = await fetch("/api/video-start", {
+        const initRes = await fetch(getApiUrl("/api/video-start"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ 
@@ -1551,7 +1566,7 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
         // Start Polling
         const pollInterval = setInterval(async () => {
           try {
-            const statusRes = await fetch(`/api/video-status/${generationId}`);
+            const statusRes = await fetch(getApiUrl(`/api/video-status/${generationId}`));
             if (!statusRes.ok) {
               throw new Error("Error consultando estado del video.");
             }
