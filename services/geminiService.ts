@@ -14,6 +14,34 @@ const getGenAI = () => {
   return genAIInstance;
 };
 
+async function retryWithExponentialBackoff<T>(
+  fn: () => Promise<T>,
+  retries = 3,
+  delay = 1000
+): Promise<T> {
+  try {
+    return await fn();
+  } catch (error: any) {
+    const isRetriable =
+      retries > 0 &&
+      (error?.status === 503 ||
+       error?.error?.code === 503 ||
+       error?.status === 429 ||
+       error?.error?.code === 429 ||
+       error?.message?.includes("503") ||
+       error?.message?.includes("UNAVAILABLE") ||
+       error?.message?.includes("high demand") ||
+       error?.message?.includes("429"));
+
+    if (isRetriable) {
+      console.warn(`[Gemini Service Retry] Rate limit or high demand detected (${error.message || error}). Retrying in ${delay}ms... (${retries} attempts left)`);
+      await new Promise(resolve => setTimeout(resolve, delay));
+      return retryWithExponentialBackoff(fn, retries - 1, delay * 2);
+    }
+    throw error;
+  }
+}
+
 export interface ReliabilityAnalysis {
   is_trustworthy: boolean;
   confidence_score: number;
@@ -29,14 +57,16 @@ export interface AIResponse {
 export const getResponse = async (prompt: string, context?: string): Promise<AIResponse> => {
   try {
     const ai = getGenAI();
-    const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
-      contents: `${context ? `Contexto del catálogo (ID | Nombre | Descripción | Precio): ${context}\n\n` : ""}Pregunta del usuario: ${prompt}`,
-      config: {
-        systemInstruction: "Eres el asistente inteligente de NewBank Store en El Salvador. Ayudas a encontrar productos y resuelves dudas sobre microcréditos. Responde estrictamente en formato JSON con los campos: 'text' (tu mensaje descriptivo y entusiasta) y 'product_ids' (un array con los IDs de los productos sugeridos si el usuario busca algo específico). Si no hay productos que coincidan, deja 'product_ids' vacío e invita a consultar por WhatsApp.",
-        responseMimeType: "application/json",
-        temperature: 0.7,
-      }
+    const response = await retryWithExponentialBackoff(async () => {
+      return await ai.models.generateContent({
+        model: "gemini-3.5-flash",
+        contents: `${context ? `Contexto del catálogo (ID | Nombre | Descripción | Precio): ${context}\n\n` : ""}Pregunta del usuario: ${prompt}`,
+        config: {
+          systemInstruction: "Eres el asistente inteligente de NewBank Store en El Salvador. Ayudas a encontrar productos y resuelves dudas sobre microcréditos. Responde estrictamente en formato JSON con los campos: 'text' (tu mensaje descriptivo y entusiasta) y 'product_ids' (un array con los IDs de los productos sugeridos si el usuario busca algo específico). Si no hay productos que coincidan, deja 'product_ids' vacío e invita a consultar por WhatsApp.",
+          responseMimeType: "application/json",
+          temperature: 0.7,
+        }
+      });
     });
 
     const data = JSON.parse(response.text || "{}");
@@ -72,13 +102,15 @@ export const analyzeReliability = async (
       });
     }
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
-      contents: { parts: contents },
-      config: {
-        systemInstruction: "Analiza la confiabilidad, honestidad y estado emocional del solicitante basándote en su entrevista y/o imagen. Responde estrictamente en formato JSON con los campos: is_trustworthy (boolean), confidence_score (0-100), summary (string corto), detected_emotions (string array).",
-        responseMimeType: "application/json"
-      }
+    const response = await retryWithExponentialBackoff(async () => {
+      return await ai.models.generateContent({
+        model: "gemini-3.5-flash",
+        contents: { parts: contents },
+        config: {
+          systemInstruction: "Analiza la confiabilidad, honestidad y estado emocional del solicitante basándote en su entrevista y/o imagen. Responde estrictamente en formato JSON con los campos: is_trustworthy (boolean), confidence_score (0-100), summary (string corto), detected_emotions (string array).",
+          responseMimeType: "application/json"
+        }
+      });
     });
 
     const data = JSON.parse(response.text || "{}");

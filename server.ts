@@ -12,6 +12,34 @@ import nodemailer from "nodemailer";
 import { GoogleGenAI } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
 
+async function retryWithExponentialBackoff<T>(
+  fn: () => Promise<T>,
+  retries = 3,
+  delay = 1000
+): Promise<T> {
+  try {
+    return await fn();
+  } catch (error: any) {
+    const isRetriable =
+      retries > 0 &&
+      (error?.status === 503 ||
+       error?.error?.code === 503 ||
+       error?.status === 429 ||
+       error?.error?.code === 429 ||
+       error?.message?.includes("503") ||
+       error?.message?.includes("UNAVAILABLE") ||
+       error?.message?.includes("high demand") ||
+       error?.message?.includes("429"));
+
+    if (isRetriable) {
+      console.warn(`[Gemini Retry] Rate limit or high demand detected (${error.message || error}). Retrying in ${delay}ms... (${retries} attempts left)`);
+      await new Promise(resolve => setTimeout(resolve, delay));
+      return retryWithExponentialBackoff(fn, retries - 1, delay * 2);
+    }
+    throw error;
+  }
+}
+
 async function startServer() {
   const app = express();
   
@@ -517,13 +545,15 @@ Mantén tus respuestas sumamente cortas, de máximo 2 o 3 frases. Ve al grano, n
         parts: [{ text: message }]
       });
 
-      const response = await ai.models.generateContent({
-        model: "gemini-3.5-flash",
-        contents: contents,
-        config: {
-          systemInstruction,
-          temperature: 0.75,
-        }
+      const response = await retryWithExponentialBackoff(async () => {
+        return await ai.models.generateContent({
+          model: "gemini-3.5-flash",
+          contents: contents,
+          config: {
+            systemInstruction,
+            temperature: 0.75,
+          }
+        });
       });
 
       const replyText = response.text || "¡Hola! Un gusto platicar contigo hoy.";
@@ -557,17 +587,19 @@ Mantén tus respuestas sumamente cortas, de máximo 2 o 3 frases. Ve al grano, n
 
       const chosenVoice = voice || "Zephyr"; // Puck, Charon, Kore, Fenrir, Zephyr
 
-      const response = await ai.models.generateContent({
-        model: "gemini-3.1-flash-tts-preview",
-        contents: [{ parts: [{ text }] }],
-        config: {
-          responseModalities: ["AUDIO"],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: { voiceName: chosenVoice },
+      const response = await retryWithExponentialBackoff(async () => {
+        return await ai.models.generateContent({
+          model: "gemini-3.1-flash-tts-preview",
+          contents: [{ parts: [{ text }] }],
+          config: {
+            responseModalities: ["AUDIO"],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName: chosenVoice },
+              },
             },
           },
-        },
+        });
       });
 
       const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
