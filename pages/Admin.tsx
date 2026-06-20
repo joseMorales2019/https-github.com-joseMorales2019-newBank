@@ -2,10 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { supabase } from '../supabase';
 import AliadoOrders from './AliadoOrders';
-import { AdminAvatarPanel } from '../components/AvatarSystem';
+import { AdminAvatarPanel, AvataresAdminPanel } from '../components/AvatarSystem';
 
 const Admin: React.FC<{ user: any }> = ({ user }) => {
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'disputes' | 'approvals' | 'active_loans' | 'verify_payments' | 'saving_vouchers' | 'active_savings' | 'return_vouchers' | 'validacion_pagos' | 'all_loans' | 'control_total' | 'control_global_pagos' | 'projects' | 'payment_requests' | 'store_admin' | 'orders_admin'>(user?.profile_type === 'aliado' ? 'store_admin' : 'dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'disputes' | 'approvals' | 'active_loans' | 'verify_payments' | 'saving_vouchers' | 'active_savings' | 'return_vouchers' | 'validacion_pagos' | 'all_loans' | 'control_total' | 'control_global_pagos' | 'projects' | 'payment_requests' | 'store_admin' | 'orders_admin' | 'avatares'>(user?.profile_type === 'aliado' ? 'store_admin' : 'dashboard');
   const [stats, setStats] = useState({
     total_loans: 0,
     active_loans: 0,
@@ -853,7 +853,8 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
             { id: 'projects', label: 'Proyectos', icon: '🚀', roles: ['admin'] },
             { id: 'store_admin', label: 'Tienda', icon: '🛒', roles: ['admin', 'aliado'] },
             { id: 'orders_admin', label: 'Pedidos', icon: '📦', roles: ['admin', 'aliado'] },
-            { id: 'users', label: 'Usuarios', icon: '👥', roles: ['admin'] }
+            { id: 'users', label: 'Usuarios', icon: '👥', roles: ['admin'] },
+            { id: 'avatares', label: 'Avatares', icon: '🤖', roles: ['admin'] }
           ].filter(tab => tab.roles.includes(user?.profile_type) || user?.is_admin).map(tab => (
             <button
               key={tab.id}
@@ -2026,6 +2027,10 @@ const Admin: React.FC<{ user: any }> = ({ user }) => {
             </table>
           </div>
         </div>
+      )}
+
+      {activeTab === 'avatares' && (
+        <AvataresAdminPanel user={user} />
       )}
 
       {activeTab === 'active_loans' && (

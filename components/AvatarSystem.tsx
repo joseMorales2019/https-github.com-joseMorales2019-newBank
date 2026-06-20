@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../supabase';
-import { Play, RotateCcw, VolumeX, Shuffle, Zap, Terminal, Send, Maximize2, Minimize2, Mic, MicOff } from 'lucide-react';
+import { Play, RotateCcw, VolumeX, Shuffle, Zap, Terminal, Send, Maximize2, Minimize2, Mic, MicOff, Plus, Trash2, Check, Copy, Sparkles, CheckCircle } from 'lucide-react';
 
 const getApiUrl = (path: string): string => {
   if (path.startsWith("http://") || path.startsWith("https://")) {
@@ -352,14 +352,10 @@ export const AdminAvatarPanel: React.FC<AdminAvatarPanelProps> = ({ user, onConf
   const [config, setConfig] = useState<AvatarConfig>(getStoredConfig());
   const [sequences, setSequences] = useState<AvatarSequence[]>(getStoredSequences());
 
+  const isOpenRef = React.useRef(isOpen);
   useEffect(() => {
-    const sync = () => {
-      setConfig(getStoredConfig());
-      setSequences(getStoredSequences());
-    };
-    window.addEventListener('avatar-config-updated', sync);
-    return () => window.removeEventListener('avatar-config-updated', sync);
-  }, []);
+    isOpenRef.current = isOpen;
+  }, [isOpen]);
   const [previewScenario, setPreviewScenario] = useState<'greeting' | 'interaction' | 'scanner'>('greeting');
   const [activePreviewIndex, setActivePreviewIndex] = useState(0);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -458,6 +454,7 @@ export const AdminAvatarPanel: React.FC<AdminAvatarPanelProps> = ({ user, onConf
   useEffect(() => {
     // Synchronize configuration adjustments
     const sync = () => {
+      if (isOpenRef.current) return; // Skip syncing if currently open/editing to prevent overwriting user changes!
       setConfig(getStoredConfig());
       setSequences(getStoredSequences());
     };
@@ -1842,19 +1839,21 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
     };
   }, []);
 
-  // Keep synced with local storage updates in case administrator altered config
+  // 1. Trigger proactive async fetch from Supabase to load high-fidelity generated database sequences on mount
+  useEffect(() => {
+    syncFromDatabase().then(({ config: dbConfig, sequences: dbSeqs }) => {
+      if (dbConfig) setConfig(dbConfig);
+      if (dbSeqs) setSequences(dbSeqs);
+    }).catch(e => console.warn("Failed to sync avatar database tables:", e));
+  }, []);
+
+  // 2. Keep synced with local storage updates in case administrator altered config
   useEffect(() => {
     const handleSync = () => {
       setConfig(getStoredConfig());
       setSequences(getStoredSequences());
     };
     handleSync();
-
-    // Trigger proactive async fetch from Supabase to load high-fidelity generated database sequences
-    syncFromDatabase().then(({ config: dbConfig, sequences: dbSeqs }) => {
-      if (dbConfig) setConfig(dbConfig);
-      if (dbSeqs) setSequences(dbSeqs);
-    }).catch(e => console.warn("Failed to sync avatar database tables:", e));
     
     window.addEventListener('storage', handleSync);
     window.addEventListener('avatar-config-updated', handleSync);
@@ -1885,10 +1884,10 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
 
   const finalVideoSource = activeSource;
 
-  // Play video with sound automatically when speaking or active, watching the actual video source
+  // Play video automatically when speaking or active, watching the actual video source
   useEffect(() => {
     if (videoRef.current) {
-      videoRef.current.muted = false;
+      videoRef.current.muted = !isSpeaking;
       const playPromise = videoRef.current.play();
       if (playPromise !== undefined) {
         playPromise.catch(error => {
@@ -2327,6 +2326,1084 @@ export const SmartAvatarBubble: React.FC<SmartAvatarBubbleProps> = ({
                 </button>
               </div>
             </>
+          )}
+        </div>
+
+      </div>
+    </div>
+  );
+};
+
+export const AvataresAdminPanel: React.FC<{ user: any }> = ({ user }) => {
+  const [avatars, setAvatars] = useState<AvatarConfig[]>([]);
+  const [selectedAvatar, setSelectedAvatar] = useState<AvatarConfig | null>(null);
+  const [sequences, setSequences] = useState<AvatarSequence[]>([]);
+  const [masterActiveId, setMasterActiveId] = useState<string | null>(null);
+  
+  const [loading, setLoading] = useState(true);
+  const [successMsg, setSuccessMsg] = useState("");
+  const [apiMessage, setApiMessage] = useState("");
+  const [isFallbackActive, setIsFallbackActive] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [storedVideos, setStoredVideos] = useState<{name: string, url: string, created_at: string}[]>([]);
+  
+  // Scenarios preview states
+  const [previewScenario, setPreviewScenario] = useState<'greeting' | 'interaction' | 'scanner'>('interaction');
+  const [activePreviewIndex, setActivePreviewIndex] = useState(0);
+
+  // Grok video states
+  const [videoStatus, setVideoStatus] = useState<'idle' | 'generating' | 'completed' | 'error'>('idle');
+  const [videoProgress, setVideoProgress] = useState(0);
+  const [videoProgressText, setVideoProgressText] = useState("");
+  const [generatedVideoUrl, setGeneratedVideoUrl] = useState<string | null>(null);
+  const [videoError, setVideoError] = useState<string | null>(null);
+
+  // Fetch all avatars and master active ID on mount
+  const fetchAvatars = async () => {
+    try {
+      setLoading(true);
+      const { data, error } = await supabase.from('avatar_configs').select('*').order('created_at', { ascending: true });
+      if (error) throw error;
+      setAvatars(data || []);
+      
+      // Determine the primary active avatar (the oldest/first row in db)
+      if (data && data.length > 0) {
+        setMasterActiveId(data[0].id || null);
+        // If nothing is selected, select the first one
+        if (!selectedAvatar) {
+          setSelectedAvatar(data[0]);
+        } else {
+          // Keep selection synchronized with updated data
+          const updatedSelected = data.find(a => a.id === selectedAvatar.id);
+          if (updatedSelected) {
+            setSelectedAvatar(updatedSelected);
+          }
+        }
+      }
+    } catch (err) {
+      console.error("Error fetching avatars:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Fetch sequences for selected avatar
+  const fetchSequences = async (avatarId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('avatar_sequences')
+        .select('*')
+        .eq('user_id', avatarId);
+      
+      if (!error && data) {
+        const loaded: AvatarSequence[] = data.map((dbSeq: any) => ({
+          id: dbSeq.id,
+          userId: dbSeq.user_id || avatarId,
+          scenario: dbSeq.scenario,
+          image_urls: dbSeq.image_urls || [],
+          appliedPrompt: dbSeq.applied_prompt || "",
+          personality: dbSeq.personality || "hospitalaria",
+          createdAt: dbSeq.created_at || new Date().toISOString()
+        }));
+        setSequences(loaded);
+      } else {
+        setSequences([]);
+      }
+    } catch (err) {
+      console.warn("Could not load sequences for avatar:", err);
+      setSequences([]);
+    }
+  };
+
+  // Fetch bucket videos
+  const fetchBucketVideos = async () => {
+    try {
+      const response = await fetch(getApiUrl('/api/videos'));
+      if (response.ok) {
+        const result = await response.json();
+        if (result.success && result.videos) {
+          const data = result.videos;
+          const videos = data
+            .filter((f: any) => f.name && !f.name.startsWith('.') && f.name !== '.emptyFolderPlaceholder')
+            .map((f: any) => ({
+              name: f.name,
+              url: `https://stqthrzbvuqcavtsonba.supabase.co/storage/v1/object/public/newbankVideoAnimadoAvatar/${f.name}`,
+              created_at: f.created_at
+            }))
+            .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+          setStoredVideos(videos);
+        }
+      }
+    } catch (err) {
+      console.warn('Error fetching bucket videos:', err);
+    }
+  };
+
+  useEffect(() => {
+    fetchAvatars();
+    fetchBucketVideos();
+  }, []);
+
+  useEffect(() => {
+    if (selectedAvatar?.id) {
+      fetchSequences(selectedAvatar.id);
+      // reset video status when selection changes
+      setVideoStatus('idle');
+      setGeneratedVideoUrl(null);
+    }
+  }, [selectedAvatar?.id]);
+
+  // Previews animation loop
+  useEffect(() => {
+    const activeSeq = sequences.find(s => s.scenario === previewScenario) || sequences[0];
+    if (!activeSeq || !activeSeq.image_urls.length) return;
+    
+    const firstUrl = activeSeq.image_urls[0] || "";
+    const isVideoSequence = firstUrl.match(/\.(mp4|webm|ogg)$/i) || firstUrl.includes('VideoAnimadoAvatar');
+    if (isVideoSequence) return;
+    
+    const interval = setInterval(() => {
+      setActivePreviewIndex(prev => (prev + 1) % activeSeq.image_urls.length);
+    }, 450);
+    return () => clearInterval(interval);
+  }, [previewScenario, sequences]);
+
+  const handleCreateAvatar = async () => {
+    try {
+      setSuccessMsg("Creando nuevo avatar independiente...");
+      const newId = crypto.randomUUID();
+      const newAvatar: Partial<AvatarConfig> = {
+        id: newId,
+        image_url: DEFAULT_AVATAR_IMAGE,
+        prompt: "Professional friendly Salvadoran banker matching reference model detail",
+        show_after_greeting: true,
+        show_on_home: true,
+        trigger_keywords: "hola, precio, comprar, celular, whatsapp",
+        selected_personality: "hospitalaria",
+        selected_behavior: "proactivo",
+        permanent_animation_prompt: "Professional friendly Salvadoran banker matching reference model detail, moving naturally, smiling slightly, looking at camera, solid white background, high definition",
+        video_emotions: {},
+        video_triggers: {},
+        is_tiktoker_mode_enabled: false
+      };
+
+      const { error } = await supabase.from('avatar_configs').insert(newAvatar);
+      if (error) throw error;
+
+      setSuccessMsg("¡Avatar creado con éxito!");
+      setTimeout(() => setSuccessMsg(""), 3000);
+      
+      // select the newly created avatar
+      setSelectedAvatar(newAvatar as AvatarConfig);
+      await fetchAvatars();
+    } catch (err) {
+      console.error("Error creating avatar:", err);
+      setSuccessMsg("Error al crear avatar: " + (err as Error).message);
+    }
+  };
+
+  const handleSaveSelected = async () => {
+    if (!selectedAvatar) return;
+    try {
+      setSuccessMsg("Guardando cambios del avatar...");
+      const { error } = await supabase.from('avatar_configs').upsert({
+        id: selectedAvatar.id,
+        prompt: selectedAvatar.prompt,
+        image_url: selectedAvatar.image_url,
+        show_after_greeting: selectedAvatar.show_after_greeting,
+        show_on_home: selectedAvatar.show_on_home,
+        trigger_keywords: selectedAvatar.trigger_keywords,
+        selected_personality: selectedAvatar.selected_personality,
+        selected_behavior: selectedAvatar.selected_behavior,
+        permanent_animation_prompt: selectedAvatar.permanent_animation_prompt,
+        video_emotions: selectedAvatar.video_emotions,
+        video_settings: selectedAvatar.video_settings,
+        video_triggers: selectedAvatar.video_triggers,
+        is_tiktoker_mode_enabled: selectedAvatar.is_tiktoker_mode_enabled,
+        video_url: selectedAvatar.video_url
+      });
+
+      if (error) throw error;
+
+      // Ensure each of the 5-photogram sequences are synchronized inside database
+      for (const seq of sequences) {
+        const { data: existingSeq } = await supabase
+          .from('avatar_sequences')
+          .select('id')
+          .eq('scenario', seq.scenario)
+          .eq('user_id', selectedAvatar.id)
+          .limit(1)
+          .maybeSingle();
+
+        const { error: seqErr } = await supabase.from('avatar_sequences').upsert({
+          id: existingSeq?.id || seq.id || crypto.randomUUID(),
+          user_id: selectedAvatar.id,
+          scenario: seq.scenario,
+          image_urls: seq.image_urls,
+          applied_prompt: seq.appliedPrompt || selectedAvatar.prompt,
+          personality: seq.personality || selectedAvatar.selected_personality,
+          created_at: seq.createdAt || new Date().toISOString()
+        });
+        if (seqErr) console.warn("Error saving sequence:", seqErr);
+      }
+
+      setSuccessMsg("¡Cambios guardados con éxito en la base de datos!");
+      setTimeout(() => setSuccessMsg(""), 3000);
+      await fetchAvatars();
+    } catch (err) {
+      console.error("Error saving avatar config:", err);
+      setSuccessMsg("Error al guardar: " + (err as Error).message);
+    }
+  };
+
+  const handleDeleteAvatar = async (id: string) => {
+    if (id === masterActiveId) {
+      alert("No se puede eliminar el avatar por defecto del sistema.");
+      return;
+    }
+    if (!confirm("¿Está seguro de que desea eliminar este avatar? Esta acción no se puede deshacer.")) {
+      return;
+    }
+
+    try {
+      setSuccessMsg("Eliminando avatar...");
+      
+      // Delete sequences first
+      await supabase.from('avatar_sequences').delete().eq('user_id', id);
+
+      const { error } = await supabase.from('avatar_configs').delete().eq('id', id);
+      if (error) throw error;
+
+      setSuccessMsg("¡Avatar eliminado con éxito!");
+      setTimeout(() => setSuccessMsg(""), 3000);
+
+      if (selectedAvatar?.id === id) {
+        setSelectedAvatar(null);
+      }
+      await fetchAvatars();
+    } catch (err) {
+      console.error("Error deleting avatar:", err);
+      setSuccessMsg("Error al eliminar: " + (err as Error).message);
+    }
+  };
+
+  const handleActivateAvatar = async (id: string, avatarData: AvatarConfig) => {
+    if (!masterActiveId) return;
+    try {
+      setSuccessMsg("Activando avatar como principal...");
+      
+      // Update the master row with selected avatar's fields
+      const { error } = await supabase.from('avatar_configs').update({
+        prompt: avatarData.prompt,
+        image_url: avatarData.image_url,
+        show_after_greeting: avatarData.show_after_greeting,
+        show_on_home: avatarData.show_on_home,
+        trigger_keywords: avatarData.trigger_keywords,
+        selected_personality: avatarData.selected_personality,
+        selected_behavior: avatarData.selected_behavior,
+        permanent_animation_prompt: avatarData.permanent_animation_prompt,
+        video_emotions: avatarData.video_emotions,
+        video_settings: avatarData.video_settings,
+        video_triggers: avatarData.video_triggers,
+        is_tiktoker_mode_enabled: avatarData.is_tiktoker_mode_enabled,
+        video_url: avatarData.video_url
+      }).eq('id', masterActiveId);
+
+      if (error) throw error;
+
+      // Copy sequences from selected avatar row to master row
+      // Load sequences of selected avatar
+      const { data: sourceSeqs } = await supabase
+        .from('avatar_sequences')
+        .select('*')
+        .eq('user_id', id);
+
+      if (sourceSeqs) {
+        for (const src of sourceSeqs) {
+          const { data: targetSeq } = await supabase
+            .from('avatar_sequences')
+            .select('id')
+            .eq('scenario', src.scenario)
+            .eq('user_id', masterActiveId)
+            .limit(1)
+            .maybeSingle();
+
+          await supabase.from('avatar_sequences').upsert({
+            id: targetSeq?.id || crypto.randomUUID(),
+            user_id: masterActiveId,
+            scenario: src.scenario,
+            image_urls: src.image_urls,
+            applied_prompt: src.applied_prompt,
+            personality: src.personality,
+            created_at: new Date().toISOString()
+          });
+        }
+      }
+
+      setSuccessMsg("¡Avatar asignado como el Activo de NewBank!");
+      setTimeout(() => setSuccessMsg(""), 4000);
+      
+      // trigger event to hot-reload local buffers on open screens
+      window.dispatchEvent(new Event('avatar-config-updated'));
+      await fetchAvatars();
+    } catch (err) {
+      console.error("Error activating avatar:", err);
+      setSuccessMsg("Error al activar: " + (err as Error).message);
+    }
+  };
+
+  // AI Sequences Generator
+  const handleGenerateEffect = async () => {
+    if (!selectedAvatar) return;
+    setIsGenerating(true);
+    setSuccessMsg("");
+    setApiMessage("");
+    setIsFallbackActive(false);
+
+    try {
+      const basePrompt = `High-quality photorealistic portrait of a professional Salvadoran banker, based on the style, facial features, and professional look of the reference model image: ${DEFAULT_AVATAR_IMAGE}. highly realistic details, looking at the camera, wearing a matching formal navy blue blazer and white dress shirt, on a soft warm cybernetic digital blue office lighting backdrop, optimized WEBP image format. Extremely consistent character style, clothing, haircut, face, and visual look.`;
+      setSuccessMsg("Generando imagen única de tu avatar inteligente...");
+      
+      const singlePrompt = `${basePrompt} Formato webp de alta definición, iluminación profesional, fondo limpio.`;
+      const res = await generateAvatarImage(singlePrompt, selectedAvatar.selected_personality);
+
+      const fallbackActive = res.fallbackActive;
+      setIsFallbackActive(fallbackActive);
+
+      let f0 = res.url;
+      if (fallbackActive) {
+        let msg = "Contingencia: Se asignó un avatar de alta cohesión estética local debido a los límites de cuota.";
+        f0 = DEFAULT_AVATAR_IMAGE;
+        setApiMessage(msg);
+      } else {
+        setApiMessage("🔌 Vínculo remoto exitoso: ¡Avatar único generado!");
+      }
+
+      const updatedAvatar = {
+        ...selectedAvatar,
+        image_url: f0,
+        initial_image_url: f0,
+        final_image_url: f0,
+        frame_0_url: f0,
+        frame_1_url: f0,
+        frame_2_url: f0,
+        frame_3_url: f0,
+        frame_4_url: f0
+      };
+
+      setSelectedAvatar(updatedAvatar);
+
+      // Save sequences
+      const scenarioList: ('greeting' | 'interaction' | 'scanner')[] = ['greeting', 'interaction', 'scanner'];
+      const newSeqs: AvatarSequence[] = [];
+      scenarioList.forEach(sc => {
+        const generatedFrames = [f0, f0, f0, f0, f0];
+        newSeqs.push({
+          id: `seq-${sc}-${Date.now()}`,
+          userId: selectedAvatar.id || "admin",
+          scenario: sc,
+          image_urls: generatedFrames,
+          appliedPrompt: updatedAvatar.prompt,
+          personality: updatedAvatar.selected_personality,
+          createdAt: new Date().toISOString()
+        });
+      });
+
+      setSequences(newSeqs);
+
+      // Save to DB immediately
+      await supabase.from('avatar_configs').update({
+        image_url: f0,
+        initial_image_url: f0,
+        final_image_url: f0,
+        frame_0_url: f0,
+        frame_1_url: f0,
+        frame_2_url: f0,
+        frame_3_url: f0,
+        frame_4_url: f0
+      }).eq('id', selectedAvatar.id);
+
+      for (const seq of newSeqs) {
+        const { data: existingSeq } = await supabase
+          .from('avatar_sequences')
+          .select('id')
+          .eq('scenario', seq.scenario)
+          .eq('user_id', selectedAvatar.id)
+          .limit(1)
+          .maybeSingle();
+
+        await supabase.from('avatar_sequences').upsert({
+          id: existingSeq?.id || crypto.randomUUID(),
+          user_id: selectedAvatar.id,
+          scenario: seq.scenario,
+          image_urls: seq.image_urls,
+          applied_prompt: seq.appliedPrompt,
+          personality: seq.personality,
+          created_at: new Date().toISOString()
+        });
+      }
+
+      setSuccessMsg("¡Efecto e imagen única para el avatar generados!");
+      await fetchAvatars();
+    } catch (err: any) {
+      console.error("Error generating avatar image:", err);
+      setApiMessage(`Error: ${err.message || 'Error desconocido'}`);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  // Grok Video Generator
+  const handleGenerateVideoGrok = async () => {
+    if (!selectedAvatar) return;
+    setVideoStatus('generating');
+    setVideoProgress(15);
+    setVideoProgressText("Conectando con xAI Grok...");
+    setVideoError(null);
+    setGeneratedVideoUrl(null);
+
+    try {
+      const activeImg = selectedAvatar.initial_image_url || selectedAvatar.image_url || DEFAULT_AVATAR_IMAGE;
+      const combinedPrompt = `${selectedAvatar.permanent_animation_prompt || 'Professional friendly Salvadoran banker matching reference model detail, moving naturally, smiling slightly, looking at camera, solid white background, high definition video'} ${selectedAvatar.prompt || ''}`.trim().substring(0, 4096);
+      
+      const initRes = await fetch(getApiUrl("/api/video-start"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ 
+          imageUrl: activeImg,
+          prompt: combinedPrompt
+        })
+      });
+
+      if (!initRes.ok) {
+        throw new Error("No se pudo iniciar el proceso de video en el servidor.");
+      }
+
+      const initData = await initRes.json();
+      if (!initData.success) {
+        throw new Error(initData.error || "Falla al registrar ticket de animación Grok.");
+      }
+
+      const generationId = initData.id;
+      setVideoProgress(30);
+      setVideoProgressText(initData.message || "Ticket registrado. Preparando modelo Grok-Imagine-Video...");
+
+      const pollInterval = setInterval(async () => {
+        try {
+          const statusRes = await fetch(getApiUrl(`/api/video-status/${generationId}`));
+          if (!statusRes.ok) {
+            throw new Error("Error consultando estado del video.");
+          }
+
+          const statusData = await statusRes.json();
+          if (statusData.error) {
+            throw new Error(statusData.error);
+          }
+
+          if (statusData.status === "completed") {
+            clearInterval(pollInterval);
+            setVideoStatus('completed');
+            setVideoProgress(100);
+            setVideoProgressText("¡Video generado exitosamente por Grok Imagine Video!");
+            setGeneratedVideoUrl(statusData.video_url);
+
+            const updatedSelected = { ...selectedAvatar, video_url: statusData.video_url };
+            setSelectedAvatar(updatedSelected);
+
+            // update in DB specifically for this row ID
+            await supabase.from('avatar_configs').update({
+              video_url: statusData.video_url
+            }).eq('id', selectedAvatar.id);
+
+            setSuccessMsg("¡Vídeo de avatar Grok generado con éxito!");
+            setTimeout(() => setSuccessMsg(""), 4000);
+            await fetchAvatars();
+          } else if (statusData.status === "in-progress") {
+            setVideoProgress(statusData.progress || 60);
+            setVideoProgressText(statusData.progress_text || "Generando animación en Grok...");
+          }
+        } catch (pollErr: any) {
+          clearInterval(pollInterval);
+          setVideoStatus('error');
+          setVideoError(pollErr.message || "Falla durante el monitoreo o descarga de Grok.");
+        }
+      }, 3000);
+
+    } catch (err: any) {
+      setVideoStatus('error');
+      setVideoError(err.message || "Falla al iniciar la síntesis de video en Grok.");
+    }
+  };
+
+  if (!user || (!user.is_admin && user.profile_type !== 'admin')) {
+    return (
+      <div className="p-8 text-center text-slate-500 font-bold uppercase">
+        Acceso restringido para administradores.
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-white rounded-[2.5rem] shadow-xl border overflow-hidden animate-fade-in mb-12">
+      <div className="p-8 border-b bg-slate-50 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <h3 className="text-xl font-black uppercase text-slate-900 flex items-center gap-2">
+            🤖 Multi-Gestor de Avatares Independientes
+          </h3>
+          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1">
+            Crea, configura y gestiona múltiplos gemelos digitales independientes salvadoreños.
+          </p>
+        </div>
+        <button
+          onClick={handleCreateAvatar}
+          className="bg-blue-600 text-white px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest hover:bg-blue-700 transition shadow-lg shadow-blue-100 flex items-center gap-1.5"
+        >
+          <Plus size={14} /> Crear Nuevo Avatar
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-100">
+        
+        {/* LEFT COLUMN: AVATAR LIST (spanning 4 of 12 columns) */}
+        <div className="lg:col-span-4 p-6 bg-slate-50/20 max-h-[800px] overflow-y-auto custom-scrollbar">
+          <span className="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-3 px-1">
+            Lista de Avatares ({avatars.length})
+          </span>
+          
+          {loading ? (
+            <div className="p-8 text-center text-slate-400 font-medium text-xs">Cargando avatares...</div>
+          ) : avatars.length === 0 ? (
+            <div className="p-8 text-center text-slate-400 font-medium text-xs">No hay avatares registrados.</div>
+          ) : (
+            <div className="space-y-3">
+              {avatars.map((av, index) => {
+                const isActive = av.id === masterActiveId;
+                const isSelected = selectedAvatar?.id === av.id;
+                return (
+                  <div
+                    key={av.id}
+                    onClick={() => setSelectedAvatar(av)}
+                    className={`p-4 rounded-2xl border-2 transition-all cursor-pointer relative group flex items-start gap-3.5 ${
+                      isSelected
+                        ? 'bg-blue-50/40 border-blue-500 shadow-md shadow-blue-500/5'
+                        : 'bg-white border-slate-100 hover:border-slate-300'
+                    }`}
+                  >
+                    {/* Avatar image frame */}
+                    <div className="w-12 h-12 rounded-xl bg-slate-100 border overflow-hidden flex-shrink-0 relative shadow-sm">
+                      {av.image_url?.match(/\.(mp4|webm|ogg)$/i) || av.image_url?.includes('VideoAnimadoAvatar') ? (
+                        <video src={av.image_url} autoPlay loop muted playsInline className="w-full h-full object-cover" />
+                      ) : (
+                        <img src={av.image_url || DEFAULT_AVATAR_IMAGE} alt="Avatar profile" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                      )}
+                    </div>
+
+                    <div className="flex-grow min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-xs font-black text-slate-800 capitalize leading-none">
+                          Avatar {index + 1}
+                        </span>
+                        {isActive && (
+                          <span className="px-1.5 py-0.5 bg-emerald-100 text-emerald-800 text-[8px] font-black uppercase tracking-wider rounded">
+                            ACTIVO REALTIME
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-slate-400 font-black uppercase mt-1 tracking-tighter capitalize font-bold">
+                        {AVATAR_PERSONALITIES.find(p => p.id === av.selected_personality)?.name.split('(')[0] || av.selected_personality}
+                      </p>
+                      <p className="text-[9px] text-slate-500 truncate mt-1 italic max-w-[200px]">
+                        "{av.prompt}"
+                      </p>
+
+                      <div className="flex items-center gap-2 mt-3" onClick={e => e.stopPropagation()}>
+                        {!isActive && (
+                          <button
+                            onClick={() => handleActivateAvatar(av.id!, av)}
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-lg text-[8px] font-black uppercase tracking-wider transition flex items-center gap-1"
+                          >
+                            <CheckCircle size={10} /> Activar en App
+                          </button>
+                        )}
+                        {!isActive && (
+                          <button
+                            onClick={() => handleDeleteAvatar(av.id!)}
+                            className="bg-red-50 hover:bg-red-100 text-red-600 p-1.5 rounded-lg transition"
+                            title="Eliminar de la base de datos"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* RIGHT COLUMN: DETAIL FORM / CORE SYSTEM LAYOUT (spanning 8 of 12 columns) */}
+        <div className="lg:col-span-8 p-6 md:p-8">
+          {selectedAvatar ? (
+            <div className="space-y-6">
+              
+              {/* Top Details info and status indicators */}
+              <div className="flex justify-between items-center pb-4 border-b border-slate-100 flex-wrap gap-4">
+                <div>
+                  <h4 className="font-black text-slate-800 text-base uppercase tracking-tight">
+                    Configuración de Avatar Independiente
+                  </h4>
+                  <p className="text-[10px] font-bold text-blue-600 uppercase tracking-widest mt-0.5">
+                    ID: {selectedAvatar.id?.substring(0, 8)}... {selectedAvatar.id === masterActiveId ? "(PRINCIPAL)" : "(SECUNDARIO)"}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    onClick={handleSaveSelected}
+                    className="px-4 py-2 bg-slate-900 hover:bg-black text-white text-[10px] font-black uppercase tracking-wider rounded-xl transition flex items-center gap-1.5 shadow-md font-bold"
+                  >
+                    Guardar Cambios
+                  </button>
+                </div>
+              </div>
+
+              {/* Success Notification Alert */}
+              <AnimatePresence>
+                {successMsg && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -5 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -5 }}
+                    className="p-3 bg-green-50 border border-green-200 text-green-700 text-[10px] rounded-xl font-bold uppercase tracking-wider leading-tight"
+                  >
+                    🚀 {successMsg}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* API Feedback and Fallback Educational Notice */}
+              <AnimatePresence>
+                {apiMessage && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -5 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -5 }}
+                    className={`p-3 text-[10px] rounded-xl font-bold border leading-normal ${
+                      isFallbackActive 
+                        ? "bg-amber-50 border-amber-200 text-amber-800 animate-fade-in"
+                        : "bg-blue-50 border-blue-200 text-blue-800 animate-fade-in"
+                    }`}
+                  >
+                    {isFallbackActive ? (
+                      <div>
+                        <div className="font-black flex items-center gap-1.5 text-amber-900 mb-1 uppercase tracking-wider">
+                          ⚠️ MODO LOCAL ACTIVADO (ACCESO DE RESPALDO)
+                        </div>
+                        <p>{apiMessage}</p>
+                      </div>
+                    ) : (
+                      <div>
+                        <div className="font-black flex items-center gap-1.5 text-blue-900 mb-1 uppercase tracking-wider">
+                          🔌 Vínculo Remoto Sincronizado
+                        </div>
+                        <p>{apiMessage}</p>
+                      </div>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                
+                {/* Visual Settings and text field details */}
+                <div className="space-y-4">
+                  
+                  {/* Prompt Text input */}
+                  <div>
+                    <label className="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1">
+                      Texto (Instrucción para Animación Grok):
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={selectedAvatar.prompt}
+                      onChange={(e) => setSelectedAvatar({ ...selectedAvatar, prompt: e.target.value })}
+                      className="w-full px-4 py-3 rounded-xl border bg-slate-50 text-xs font-semibold outline-none focus:ring-1 focus:ring-slate-900 focus:bg-white"
+                      placeholder="Instrucción que se ejecutará al Iniciar Animación Grok..."
+                    />
+                  </div>
+
+                  {/* Permanent Prompt */}
+                  <div>
+                    <label className="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1">
+                      Prompt Permanente (Reglas de Animación en todo momento):
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={selectedAvatar.permanent_animation_prompt || ""}
+                      onChange={(e) => setSelectedAvatar({ ...selectedAvatar, permanent_animation_prompt: e.target.value })}
+                      className="w-full px-4 py-3 rounded-xl border bg-slate-50 text-xs font-semibold outline-none focus:ring-1 focus:ring-blue-500 focus:bg-blue-50/20"
+                      placeholder="Ej. El avatar debe mantener siempre una postura formal y sonreír levemente..."
+                    />
+                  </div>
+
+                  {/* Highlight keywords triggers */}
+                  <div>
+                    <label className="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1">
+                      Mostrar al detectar las palabras:
+                    </label>
+                    <input
+                      type="text"
+                      value={selectedAvatar.trigger_keywords}
+                      onChange={(e) => setSelectedAvatar({ ...selectedAvatar, trigger_keywords: e.target.value })}
+                      className="w-full px-4 py-3 rounded-xl border bg-slate-50 text-xs font-semibold outline-none focus:ring-1 focus:ring-slate-900 focus:bg-white"
+                      placeholder="Celular, tarjeta, precio..."
+                    />
+                  </div>
+
+                  {/* Personality and behavior selectors */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1">Personalidad</label>
+                      <select
+                        value={selectedAvatar.selected_personality}
+                        onChange={(e) => setSelectedAvatar({ ...selectedAvatar, selected_personality: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg border bg-slate-50 text-[11px] font-bold outline-none"
+                      >
+                        {AVATAR_PERSONALITIES.map(p => (
+                          <option key={p.id} value={p.id}>{p.name.split('(')[0]}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1">Comportamiento</label>
+                      <select
+                        value={selectedAvatar.selected_behavior}
+                        onChange={(e) => setSelectedAvatar({ ...selectedAvatar, selected_behavior: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg border bg-slate-50 text-[11px] font-bold outline-none"
+                      >
+                        {AVATAR_BEHAVIORS.map(b => (
+                          <option key={b.id} value={b.id}>{b.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Checkboxes settings */}
+                  <div className="p-3 bg-slate-50 rounded-xl space-y-2.5">
+                    <label className="flex items-center gap-3 cursor-pointer text-xs font-semibold text-slate-700 select-none">
+                      <input
+                        type="checkbox"
+                        checked={selectedAvatar.show_on_home !== false}
+                        onChange={(e) => setSelectedAvatar({ ...selectedAvatar, show_on_home: e.target.checked })}
+                        className="w-4 h-4 accent-slate-950"
+                      />
+                      Mostrar avatar en el inicio
+                    </label>
+                    <label className="flex items-center gap-3 cursor-pointer text-xs font-semibold text-slate-700 select-none">
+                      <input
+                        type="checkbox"
+                        checked={selectedAvatar.show_after_greeting}
+                        onChange={(e) => setSelectedAvatar({ ...selectedAvatar, show_after_greeting: e.target.checked })}
+                        className="w-4 h-4 accent-slate-950"
+                      />
+                      Mostrar después de cada saludo
+                    </label>
+                  </div>
+
+                  {/* Tiktoker Mode Toggle */}
+                  <div className="flex items-center justify-between p-4 rounded-2xl border border-slate-100 bg-gradient-to-br from-slate-50 to-white shadow-sm">
+                    <div className="flex items-center gap-3">
+                      <div className={`p-2 rounded-lg ${selectedAvatar.is_tiktoker_mode_enabled ? 'bg-pink-100 text-pink-600' : 'bg-slate-100 text-slate-400'}`}>
+                        <Zap size={14} />
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">Modo TikToker</p>
+                        <p className="text-[9px] text-slate-400 font-medium italic">Algoritmo de Prioridad Viral</p>
+                      </div>
+                    </div>
+                    <button 
+                      onClick={() => {
+                        setSelectedAvatar({ ...selectedAvatar, is_tiktoker_mode_enabled: !selectedAvatar.is_tiktoker_mode_enabled });
+                      }}
+                      className={`w-9 h-5 rounded-full transition-all duration-300 relative ${selectedAvatar.is_tiktoker_mode_enabled ? 'bg-pink-500' : 'bg-slate-200'}`}
+                    >
+                      <motion.div 
+                        layout
+                        className={`absolute top-1 w-3 h-3 bg-white rounded-full transition-all ${selectedAvatar.is_tiktoker_mode_enabled ? 'right-1' : 'left-1'}`} 
+                      />
+                    </button>
+                  </div>
+
+                </div>
+
+                {/* VISUAL & AI SEQUENCE PREVIEWS */}
+                <div className="space-y-4">
+                  
+                  {/* Preview scenario selector */}
+                  <div>
+                    <label className="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-2">
+                      Previsualizar Animaciones
+                    </label>
+                    <div className="flex gap-2">
+                      {['greeting', 'interaction', 'scanner'].map(sc => (
+                        <button
+                          key={sc}
+                          onClick={() => {
+                            setPreviewScenario(sc as any);
+                            setActivePreviewIndex(0);
+                          }}
+                          className={`flex-1 px-2.5 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider border transition ${
+                            previewScenario === sc 
+                              ? 'bg-slate-900 text-white border-slate-900' 
+                              : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'
+                          }`}
+                        >
+                          {sc === 'greeting' ? 'Saludo' : sc === 'interaction' ? 'Interacción' : 'Escáner'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Active Animation preview box */}
+                  <div className="relative w-full h-44 bg-slate-100 rounded-2xl border flex items-center justify-center overflow-hidden">
+                    {sequences.some(s => s.scenario === previewScenario) || selectedAvatar.video_url ? (
+                      (() => {
+                        const activeSeq = sequences.find(s => s.scenario === previewScenario) || sequences[0] || { image_urls: [selectedAvatar.image_url] };
+                        const filterPresets = [
+                          "contrast(115%) saturate(120%) brightness(105%) hue-rotate(5deg)",
+                          "contrast(110%) saturate(130%) brightness(110%) hue-rotate(15deg) sepia(10%)",
+                          "contrast(120%) saturate(125%) brightness(100%) hue-rotate(25deg)",
+                          "contrast(115%) saturate(115%) brightness(108%) hue-rotate(15deg)"
+                        ];
+                        const filterToApply = filterPresets[activePreviewIndex % filterPresets.length];
+                        const resolvedImg = resolveImageUrl(activeSeq?.image_urls?.[activePreviewIndex % activeSeq.image_urls.length] || selectedAvatar.image_url, selectedAvatar);
+                        const isVideo = resolvedImg.match(/\.(mp4|webm|ogg)$/i) || resolvedImg.includes('VideoAnimadoAvatar') || resolvedImg.includes('video');
+                        
+                        return (
+                          <div className="relative w-32 h-32 rounded-full border-2 border-blue-500 overflow-hidden shadow-lg bg-white flex items-center justify-center">
+                            {isVideo ? (
+                              <video
+                                src={resolvedImg}
+                                autoPlay
+                                loop
+                                muted
+                                playsInline
+                                className="w-full h-full object-cover pointer-events-none"
+                              />
+                            ) : selectedAvatar.video_url && (!activeSeq || !activeSeq.image_urls.length || activeSeq.image_urls[0] === selectedAvatar.image_url) ? (
+                              <video
+                                src={selectedAvatar.video_url}
+                                autoPlay
+                                loop
+                                muted
+                                playsInline
+                                className="w-full h-full object-cover pointer-events-none"
+                              />
+                            ) : (
+                              <>
+                                <img
+                                  src={resolvedImg}
+                                  alt="Avatar frame preview"
+                                  style={{ filter: filterToApply }}
+                                  className="w-full h-full object-cover transition-all duration-300"
+                                  referrerPolicy="no-referrer"
+                                />
+                                <div className="absolute inset-x-0 bottom-4 flex justify-center gap-0.5 pointer-events-none">
+                                  <span className="w-1.5 h-3 bg-blue-400 rounded-full animate-bounce"></span>
+                                  <span className="w-1.5 h-4.5 bg-blue-500 rounded-full animate-bounce delay-75"></span>
+                                  <span className="w-1.5 h-2 bg-blue-400 rounded-full animate-bounce delay-150"></span>
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        );
+                      })()
+                    ) : (
+                      <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
+                        Sin secuencias activas generadas.
+                      </p>
+                    )}
+                    <span className="absolute bottom-2 right-3 text-[8px] font-mono text-slate-400 uppercase tracking-widest leading-none">Previsualización</span>
+                  </div>
+
+                  {/* Buttons for Generating Sequence */}
+                  <div className="flex gap-2">
+                    <button
+                      onClick={handleGenerateEffect}
+                      disabled={isGenerating}
+                      className="flex-1 py-3 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-blue-700 transition active:scale-95 disabled:opacity-50 font-bold"
+                    >
+                      {isGenerating ? "Generando Secuencia..." : "Generar Efecto (Secuencias)"}
+                    </button>
+                    <button
+                      onClick={handleSaveSelected}
+                      className="px-4 py-3 bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-black transition active:scale-95 font-bold"
+                    >
+                      Guardar Config
+                    </button>
+                  </div>
+
+                  {/* AI Grok Video Loop Synthesizer section */}
+                  <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100 space-y-3">
+                    <span className="block text-[9px] font-black uppercase tracking-wider text-slate-400">
+                      🎬 ANIMACIÓN DE VIDEO INTELIGENTE (xAI GROK)
+                    </span>
+
+                    {videoStatus === 'idle' && (
+                      <button
+                        onClick={handleGenerateVideoGrok}
+                        className="w-full py-2.5 bg-slate-900 text-white rounded-xl text-[9px] font-black uppercase tracking-widest hover:bg-black transition active:scale-95 shadow-md flex items-center justify-center gap-1.5 font-bold"
+                      >
+                        <span>🎬</span> Iniciar Animación Grok
+                      </button>
+                    )}
+
+                    {videoStatus === 'generating' && (
+                      <div className="space-y-2 p-2.5 bg-white rounded-xl border border-blue-100 shadow-sm">
+                        <div className="flex justify-between items-center text-[9px] font-black uppercase">
+                          <span className="text-blue-700 animate-pulse">{videoProgressText}</span>
+                          <span className="text-slate-500">{videoProgress}%</span>
+                        </div>
+                        <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                          <div 
+                            style={{ width: `${videoProgress}%` }}
+                            className="h-full bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full transition-all duration-500"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {videoStatus === 'completed' && (
+                      <div className="space-y-2">
+                        <span className="block text-[8px] font-black uppercase text-emerald-600 tracking-wider">¡Éxito! Video Generado por Grok</span>
+                        
+                        <div className="relative w-full aspect-video rounded-xl bg-slate-950 border overflow-hidden shadow-inner flex items-center justify-center">
+                          {generatedVideoUrl && (
+                            <video src={generatedVideoUrl} autoPlay loop muted playsInline className="absolute inset-0 w-full h-full object-cover" />
+                          )}
+                        </div>
+
+                        <div className="flex gap-2">
+                          <button
+                            onClick={handleGenerateVideoGrok}
+                            className="flex-1 py-1.5 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg text-[8px] font-black uppercase tracking-wider transition font-bold"
+                          >
+                            🔄 Regenerar
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {videoStatus === 'error' && (
+                      <div className="p-2.5 bg-red-50 border border-red-200 text-red-700 rounded-xl space-y-1">
+                        <span className="block text-[8px] font-black uppercase text-red-800">Error en el Generador Grok</span>
+                        <p className="text-[9px] font-semibold leading-relaxed">{videoError}</p>
+                        <button
+                          onClick={() => setVideoStatus('idle')}
+                          className="w-full mt-1.5 py-1.5 bg-red-600 text-white hover:bg-red-700 rounded-lg text-[8px] font-black uppercase tracking-wide transition font-bold"
+                        >
+                          Intentar Nuevamente
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                </div>
+
+              </div>
+
+              {/* STORES VIDEOS GALLERY CONFIG FOR THIS AVATAR */}
+              <div className="pt-6 border-t border-slate-100">
+                <span className="block text-[10px] font-black uppercase tracking-wide text-slate-400 mb-3 px-1">
+                  🎥 Asignar Videos Almacenados y Disparadores Emocionales
+                </span>
+                
+                {storedVideos.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[350px] overflow-y-auto p-1 bg-slate-50/50 rounded-2xl border border-slate-100 custom-scrollbar">
+                    {storedVideos.map((video, idx) => {
+                      const isAssigned = selectedAvatar.video_url === video.url;
+                      return (
+                        <div key={idx} className="bg-white rounded-xl border border-slate-200/60 p-3 shadow-sm hover:shadow-md transition flex items-start gap-3">
+                          <div className="w-20 aspect-video rounded-lg overflow-hidden bg-slate-900 flex-shrink-0 relative">
+                            <video src={video.url} muted loop className="w-full h-full object-cover" onMouseEnter={e => (e.target as HTMLVideoElement).play().catch(() => {})} onMouseLeave={e => { (e.target as HTMLVideoElement).pause(); }} />
+                          </div>
+                          
+                          <div className="flex-grow min-w-0 space-y-1">
+                            <p className="text-[9px] font-black text-slate-800 truncate mb-1" title={video.name}>{video.name}</p>
+                            
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                onClick={async () => {
+                                  const updated = { ...selectedAvatar, video_url: video.url };
+                                  setSelectedAvatar(updated);
+                                  await supabase.from('avatar_configs').update({ video_url: video.url }).eq('id', selectedAvatar.id!);
+                                  setSuccessMsg("Video principal del avatar asignado.");
+                                  setTimeout(() => setSuccessMsg(""), 3000);
+                                }}
+                                className={`px-2 py-1 rounded text-[8px] font-black uppercase tracking-wider transition ${
+                                  isAssigned 
+                                    ? 'bg-blue-600 text-white' 
+                                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                                }`}
+                              >
+                                {isAssigned ? "✔️ Asignado" : "Asignar Base"}
+                              </button>
+                            </div>
+
+                            <div className="pt-2 flex flex-col gap-1.5" onClick={e => e.stopPropagation()}>
+                              <div className="flex items-center gap-1">
+                                <span className="text-[8px] font-bold text-slate-400 uppercase font-bold">Tríger:</span>
+                                <input
+                                  type="text"
+                                  value={selectedAvatar.video_triggers?.[video.name] || ""}
+                                  onChange={async (e) => {
+                                    const newTrigs = { ...(selectedAvatar.video_triggers || {}), [video.name]: e.target.value };
+                                    const updated = { ...selectedAvatar, video_triggers: newTrigs };
+                                    setSelectedAvatar(updated);
+                                    await supabase.from('avatar_configs').update({ video_triggers: newTrigs }).eq('id', selectedAvatar.id!);
+                                  }}
+                                  className="flex-grow px-1.5 py-0.5 text-[8px] rounded border border-slate-200 outline-none focus:ring-1 focus:ring-blue-500 font-bold bg-slate-50"
+                                  placeholder="ej. compra, precio..."
+                                />
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <span className="text-[8px] font-bold text-slate-400 uppercase font-bold">Emoción:</span>
+                                <input
+                                  type="text"
+                                  value={selectedAvatar.video_emotions?.[video.name] || ""}
+                                  onChange={async (e) => {
+                                    const newEmots = { ...(selectedAvatar.video_emotions || {}), [video.name]: e.target.value };
+                                    const updated = { ...selectedAvatar, video_emotions: newEmots };
+                                    setSelectedAvatar(updated);
+                                    await supabase.from('avatar_configs').update({ video_emotions: newEmots }).eq('id', selectedAvatar.id!);
+                                  }}
+                                  className="flex-grow px-1.5 py-0.5 text-[8px] rounded border border-slate-200 outline-none focus:ring-1 focus:ring-blue-500 font-bold bg-slate-50"
+                                  placeholder="ej. feliz, seria..."
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-[9px] text-slate-400 font-bold mt-1 uppercase">No hay videos en el bucket / storage.</p>
+                )}
+              </div>
+
+            </div>
+          ) : (
+            <div className="py-24 text-center">
+              <span className="text-3xl">🤖</span>
+              <h4 className="font-black text-slate-800 text-lg uppercase mt-3">
+                Selecciona un Avatar
+              </h4>
+              <p className="text-xs text-slate-400 max-w-sm mx-auto mt-2 font-medium">
+                Selecciona uno de los avatares de la lista de la izquierda para configurar su personalidad, prompt de IA y videos, o presiona "Crear Nuevo Avatar".
+              </p>
+            </div>
           )}
         </div>
 
