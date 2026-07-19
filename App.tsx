@@ -130,6 +130,7 @@ const SmartSlideMenu: React.FC<{ user: any; onSignOut: () => void }> = ({ user, 
     { to: "/payment-requests", label: "Cobros", icon: "💸", category: 'Operaciones', roles: ['admin', 'especialista', 'estudiante', 'inversionista', 'MYPE', 'jugador'] },
     { to: "/admin", label: "Gestión", icon: "⚙️", category: 'Gestión', roles: ['admin', 'aliado'] }
   ].filter(link => {
+    if (link.to === "/games") return false;
     if (!user) return link.to === "/" || link.to === "/games";
     // Si es administrador, tiene acceso a todas las rutas relevantes
     if (user.is_admin) return true;
